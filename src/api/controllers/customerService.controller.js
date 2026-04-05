@@ -1,8 +1,8 @@
 // 客服控制器 - 在线客服 + AI自动回复
-import prisma from '../database/prisma/client.js';
-import { success, paginate } from '../utils/response.js';
+import prisma from '../../database/prisma/client.js';
+import { success, paginate } from '../../utils/response.js';
 import { generateReply, getAvailableProviders } from '../../services/ai.service.js';
-import { logger } from '../utils/logger.js';
+import { logger } from '../../utils/logger.js';
 
 /**
  * 访客发起客服会话（前台）

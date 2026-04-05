@@ -1,7 +1,7 @@
 // 抽奖控制器 - 支持转盘/刮刮卡/九宫格/老虎机/红包雨
-import prisma from '../database/prisma/client.js';
-import { success, paginate } from '../utils/response.js';
-import { logger } from '../utils/logger.js';
+import prisma from '../../database/prisma/client.js';
+import { success, paginate } from '../../utils/response.js';
+import { logger } from '../../utils/logger.js';
 
 // ========== 活动管理 ==========
 
