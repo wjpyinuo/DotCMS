@@ -1,0 +1,79 @@
+{# 基础布局模板 #}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% if title %}{{ title }} - {% endif %}{{ site.name }}</title>
+  {% if seo and seo.description %}<meta name="description" content="{{ seo.description }}">{% endif %}
+  {% if seo and seo.keywords %}<meta name="keywords" content="{{ seo.keywords }}">{% endif %}
+  <link rel="stylesheet" href="/templates/default/css/style.css">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  {# 顶部导航 #}
+  <header class="site-header">
+    <div class="container">
+      <div class="header-inner">
+        <a href="/" class="logo">
+          {% if site.logo %}
+            <img src="{{ site.logo }}" alt="{{ site.name }}">
+          {% else %}
+            <span class="logo-text">{{ site.name }}</span>
+          {% endif %}
+        </a>
+        <nav class="main-nav">
+          <button class="menu-toggle" aria-label="菜单">
+            <span></span><span></span><span></span>
+          </button>
+          <ul class="nav-list">
+            {% for item in headerNav %}
+            <li><a href="{{ item.url }}" target="{{ item.target or '_self' }}">{{ item.label }}</a></li>
+            {% endfor %}
+          </ul>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  {# 主内容 #}
+  <main class="site-main">
+    {% block content %}{% endblock %}
+  </main>
+
+  {# 底部 #}
+  <footer class="site-footer">
+    <div class="container">
+      <nav class="footer-nav">
+        {% for item in footerNav %}
+        <a href="{{ item.url }}">{{ item.label }}</a>
+        {% endfor %}
+      </nav>
+      {% if links.length %}
+      <div class="friend-links">
+        <span>友情链接：</span>
+        {% for link in links %}
+        <a href="{{ link.url }}" target="_blank">{{ link.name }}</a>
+        {% endfor %}
+      </div>
+      {% endif %}
+      <div class="footer-info">
+        {% if site.copyright %}<p>{{ site.copyright }}</p>{% endif %}
+        {% if site.icp %}<p>{{ site.icp }}</p>{% endif %}
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // 移动端菜单
+    document.querySelector('.menu-toggle')?.addEventListener('click', function() {
+      document.querySelector('.nav-list').classList.toggle('active');
+    });
+  </script>
+
+  {# 在线客服悬浮窗 #}
+  {% include "default/partials/cs-widget.njk" %}
+
+  {% block scripts %}{% endblock %}
+</body>
+</html>

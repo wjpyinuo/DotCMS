@@ -1,0 +1,22 @@
+{
+  "apps": [{
+    "name": "qidian-cms",
+    "script": "src/app.js",
+    "cwd": "/opt/qidian-cms",
+    "instances": 1,
+    "exec_mode": "fork",
+    "env": {
+      "NODE_ENV": "production",
+      "PORT": 3000
+    },
+    "max_memory_restart": "512M",
+    "error_file": "/var/log/qidian-cms/error.log",
+    "out_file": "/var/log/qidian-cms/out.log",
+    "merge_logs": true,
+    "log_date_format": "YYYY-MM-DD HH:mm:ss",
+    "autorestart": true,
+    "watch": false,
+    "max_restarts": 10,
+    "restart_delay": 5000
+  }]
+}

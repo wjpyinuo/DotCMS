@@ -1,0 +1,74 @@
+{% extends "default/layout.njk" %}
+
+{% block content %}
+<section class="page-header">
+  <div class="container">
+    <h1>{{ title }}</h1>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container content-layout">
+    <!-- 侧边栏分类 -->
+    <aside class="sidebar">
+      <h3>文章分类</h3>
+      <ul class="category-list">
+        <li {% if not currentCategory %}class="active"{% endif %}>
+          <a href="/articles">全部</a>
+        </li>
+        {% for cat in categories %}
+        <li {% if currentCategory == cat.id %}class="active"{% endif %}>
+          <a href="/articles?categoryId={{ cat.id }}">{{ cat.name }}</a>
+        </li>
+        {% endfor %}
+      </ul>
+    </aside>
+
+    <!-- 文章列表 -->
+    <div class="main-content">
+      <div class="article-list">
+        {% for item in articles %}
+        <div class="article-item">
+          <a href="/articles/{{ item.slug }}">
+            {% if item.cover %}
+            <div class="article-thumb">
+              <img src="{{ item.cover }}" alt="{{ item.title }}" loading="lazy">
+            </div>
+            {% endif %}
+            <div class="article-body">
+              <h2>{{ item.title }}</h2>
+              {% if item.excerpt %}<p class="article-excerpt">{{ item.excerpt }}</p>{% endif %}
+              <div class="article-meta">
+                {% if item.category %}<span class="tag">{{ item.category.name }}</span>{% endif %}
+                {% if item.author %}<span>{{ item.author.nickname }}</span>{% endif %}
+                <time>{{ item.createdAt | date('YYYY-MM-DD') }}</time>
+                <span>{{ item.viewCount }} 阅读</span>
+              </div>
+            </div>
+          </a>
+        </div>
+        {% endfor %}
+
+        {% if not articles.length %}
+        <div class="empty-state">暂无文章</div>
+        {% endif %}
+      </div>
+
+      <!-- 分页 -->
+      {% if pagination.totalPages > 1 %}
+      <div class="pagination">
+        {% if pagination.page > 1 %}
+        <a href="?page={{ pagination.page - 1 }}{% if currentCategory %}&categoryId={{ currentCategory }}{% endif %}">上一页</a>
+        {% endif %}
+        {% for p in range(1, pagination.totalPages + 1) %}
+        <a href="?page={{ p }}{% if currentCategory %}&categoryId={{ currentCategory }}{% endif %}" {% if p == pagination.page %}class="active"{% endif %}>{{ p }}</a>
+        {% endfor %}
+        {% if pagination.page < pagination.totalPages %}
+        <a href="?page={{ pagination.page + 1 }}{% if currentCategory %}&categoryId={{ currentCategory }}{% endif %}">下一页</a>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

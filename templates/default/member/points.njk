@@ -1,0 +1,126 @@
+{# 积分记录 #}
+{% extends "default/layout.njk" %}
+{% block head %}
+<style>
+.member-wrap { padding: 40px 0; min-height: 60vh; }
+.member-layout { display: grid; grid-template-columns: 220px 1fr; gap: 32px; }
+.member-sidebar { background: #fff; border-radius: 12px; box-shadow: var(--shadow); padding: 24px; height: fit-content; position: sticky; top: 84px; }
+.member-avatar { text-align: center; margin-bottom: 20px; }
+.member-avatar .avatar { width: 72px; height: 72px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), #7c3aed); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; font-weight: 700; margin: 0 auto 12px; }
+.member-avatar .name { font-size: 1.1rem; font-weight: 600; }
+.sidebar-nav { list-style: none; }
+.sidebar-nav li { margin-bottom: 4px; }
+.sidebar-nav a { display: flex; align-items: center; gap: 10px; padding: 10px 14px; color: var(--text); border-radius: var(--radius); font-size: .9rem; }
+.sidebar-nav a:hover, .sidebar-nav a.active { background: var(--bg-light); color: var(--primary); }
+.sidebar-nav .nav-icon { font-size: 1.1rem; width: 24px; text-align: center; }
+.member-main { background: #fff; border-radius: 12px; box-shadow: var(--shadow); padding: 32px; }
+.member-main h2 { font-size: 1.3rem; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.points-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px; }
+.points-card { background: var(--bg-light); border-radius: var(--radius); padding: 20px; text-align: center; }
+.points-card .num { font-size: 1.8rem; font-weight: 700; }
+.points-card .label { font-size: .85rem; color: var(--text-light); margin-top: 4px; }
+.points-card .positive .num { color: #16a34a; }
+.points-card .negative .num { color: #dc2626; }
+.filter-bar { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+.filter-bar a { padding: 6px 16px; border-radius: 20px; font-size: .85rem; color: var(--text); border: 1px solid var(--border); cursor: pointer; }
+.filter-bar a.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+.points-table { width: 100%; border-collapse: collapse; }
+.points-table th, .points-table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); font-size: .9rem; }
+.points-table th { color: var(--text-light); font-weight: 500; }
+.points-table .pts-earned { color: #16a34a; font-weight: 600; }
+.points-table .pts-spent { color: #dc2626; font-weight: 600; }
+.empty-state { text-align: center; padding: 60px 0; color: var(--text-light); }
+.pagination { display: flex; gap: 8px; justify-content: center; margin-top: 32px; }
+.pagination a { display: inline-block; padding: 8px 14px; border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-size: .9rem; cursor: pointer; }
+.pagination a.active, .pagination a:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+@media (max-width: 768px) { .member-layout { grid-template-columns: 1fr; } .member-sidebar { position: static; } .points-summary { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+{% block content %}
+<div class="member-wrap"><div class="container"><div class="member-layout">
+  <aside class="member-sidebar">
+    <div class="member-avatar"><div class="avatar" id="avatar-letter">U</div><div class="name" id="member-name"></div></div>
+    <ul class="sidebar-nav">
+      <li><a href="/member"><span class="nav-icon">📊</span> 仪表盘</a></li>
+      <li><a href="/member/profile"><span class="nav-icon">👤</span> 个人资料</a></li>
+      <li><a href="/member/favorites"><span class="nav-icon">❤️</span> 我的收藏</a></li>
+      <li><a href="/member/inquiries"><span class="nav-icon">📋</span> 我的询价</a></li>
+      <li><a href="/member/points" class="active"><span class="nav-icon">⭐</span> 积分记录</a></li>
+      <li><a href="/member/messages"><span class="nav-icon">🔔</span> 我的消息</a></li>
+      <li><a href="#" id="logout-btn"><span class="nav-icon">🚪</span> 退出登录</a></li>
+    </ul>
+  </aside>
+  <div class="member-main">
+    <h2>⭐ 积分记录</h2>
+    <div class="points-summary">
+      <div class="points-card"><div class="num" id="pts-earned">0</div><div class="label">累计获得</div></div>
+      <div class="points-card"><div class="num" id="pts-spent">0</div><div class="label">累计消耗</div></div>
+      <div class="points-card"><div class="num" id="pts-balance">0</div><div class="label">当前余额</div></div>
+    </div>
+    <div class="filter-bar" id="type-filter">
+      <a class="active" data-type="">全部</a>
+      <a data-type="register">注册</a>
+      <a data-type="daily_login">签到</a>
+      <a data-type="comment">评论</a>
+      <a data-type="favorite">收藏</a>
+      <a data-type="inquiry">询价</a>
+    </div>
+    <table class="points-table">
+      <thead><tr><th>时间</th><th>类型</th><th>说明</th><th>积分变动</th><th>余额</th></tr></thead>
+      <tbody id="points-tbody"></tbody>
+    </table>
+    <div id="points-empty" class="empty-state" style="display:none">暂无积分记录</div>
+    <div id="pagination" class="pagination"></div>
+  </div>
+</div></div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+const token = localStorage.getItem('token');
+if (!token) window.location.href = '/member/login';
+const headers = { 'Authorization': 'Bearer ' + token };
+const user = JSON.parse(localStorage.getItem('user') || '{}');
+document.getElementById('avatar-letter').textContent = (user.nickname || user.username || 'U')[0].toUpperCase();
+document.getElementById('member-name').textContent = user.nickname || user.username || '';
+const typeMap = { register:'注册', daily_login:'签到', comment:'评论', favorite:'收藏', inquiry:'询价', admin_adjust:'管理员调整', exchange:'兑换' };
+let currentType = '';
+document.getElementById('type-filter').addEventListener('click', e => {
+  if (e.target.tagName !== 'A') return;
+  document.querySelectorAll('#type-filter a').forEach(a => a.classList.remove('active'));
+  e.target.classList.add('active');
+  currentType = e.target.dataset.type;
+  loadPoints(1);
+});
+async function loadPoints(page = 1) {
+  let url = `/api/member/points?page=${page}`;
+  if (currentType) url += `&type=${currentType}`;
+  const res = await fetch(url, { headers });
+  const data = await res.json();
+  if (data.stats) {
+    document.getElementById('pts-earned').textContent = data.stats.earned;
+    document.getElementById('pts-spent').textContent = data.stats.spent;
+    const balance = data.stats.earned - data.stats.spent;
+    document.getElementById('pts-balance').textContent = balance;
+  }
+  const tbody = document.getElementById('points-tbody');
+  const empty = document.getElementById('points-empty');
+  if (!data.data || data.data.length === 0) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  tbody.innerHTML = data.data.map(p => `<tr>
+    <td>${new Date(p.createdAt).toLocaleString()}</td>
+    <td>${typeMap[p.type] || p.type}</td>
+    <td>${p.detail}</td>
+    <td class="${p.points > 0 ? 'pts-earned' : 'pts-spent'}">${p.points > 0 ? '+' : ''}${p.points}</td>
+    <td>${p.balance}</td>
+  </tr>`).join('');
+  const pg = document.getElementById('pagination');
+  if (data.pagination.totalPages > 1) {
+    let html = '';
+    for (let i = 1; i <= data.pagination.totalPages; i++) html += `<a class="${i===page?'active':''}" onclick="loadPoints(${i})">${i}</a>`;
+    pg.innerHTML = html;
+  } else pg.innerHTML = '';
+}
+document.getElementById('logout-btn').addEventListener('click', e => { e.preventDefault(); localStorage.removeItem('token'); localStorage.removeItem('user'); window.location.href='/member/login'; });
+loadPoints();
+</script>
+{% endblock %}

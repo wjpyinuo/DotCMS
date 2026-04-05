@@ -1,0 +1,61 @@
+{% extends "default/layout.njk" %}
+
+{% block content %}
+<section class="page-header">
+  <div class="container">
+    <h1>产品中心</h1>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container">
+    {% if categories.length %}
+    <div class="filter-bar">
+      <a href="/products" {% if not currentCategory %}class="active"{% endif %}>全部</a>
+      {% for cat in categories %}
+      <a href="/products?categoryId={{ cat.id }}" {% if currentCategory == cat.id %}class="active"{% endif %}>{{ cat.name }}</a>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="product-grid">
+      {% for product in products %}
+      <div class="product-card">
+        <a href="/products/{{ product.slug }}">
+          <div class="product-image">
+            {% if product.cover %}
+            <img src="{{ product.cover }}" alt="{{ product.title }}" loading="lazy">
+            {% else %}
+            <div class="product-placeholder">暂无图片</div>
+            {% endif %}
+            {% if product.isRecommend %}<span class="badge">推荐</span>{% endif %}
+          </div>
+          <div class="product-info">
+            <h3>{{ product.title }}</h3>
+            {% if product.excerpt %}<p>{{ product.excerpt }}</p>{% endif %}
+          </div>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+
+    {% if not products.length %}
+    <div class="empty-state">暂无产品</div>
+    {% endif %}
+
+    {% if pagination.totalPages > 1 %}
+    <div class="pagination">
+      {% if pagination.page > 1 %}
+      <a href="?page={{ pagination.page - 1 }}{% if currentCategory %}&categoryId={{ currentCategory }}{% endif %}">上一页</a>
+      {% endif %}
+      {% for p in range(1, pagination.totalPages + 1) %}
+      <a href="?page={{ p }}{% if currentCategory %}&categoryId={{ currentCategory }}{% endif %}" {% if p == pagination.page %}class="active"{% endif %}>{{ p }}</a>
+      {% endfor %}
+      {% if pagination.page < pagination.totalPages %}
+      <a href="?page={{ pagination.page + 1 }}{% if currentCategory %}&categoryId={{ currentCategory }}{% endif %}">下一页</a>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

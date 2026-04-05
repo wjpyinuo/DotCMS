@@ -1,0 +1,176 @@
+{# 会员中心 - 仪表盘 #}
+{% extends "default/layout.njk" %}
+
+{% block head %}
+<style>
+.member-wrap { padding: 40px 0; min-height: 60vh; }
+.member-layout { display: grid; grid-template-columns: 220px 1fr; gap: 32px; }
+.member-sidebar { background: #fff; border-radius: 12px; box-shadow: var(--shadow); padding: 24px; height: fit-content; position: sticky; top: 84px; }
+.member-avatar { text-align: center; margin-bottom: 20px; }
+.member-avatar .avatar { width: 72px; height: 72px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), #7c3aed); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; font-weight: 700; margin: 0 auto 12px; }
+.member-avatar .name { font-size: 1.1rem; font-weight: 600; }
+.member-avatar .level-badge { display: inline-block; padding: 2px 10px; background: linear-gradient(135deg, #f59e0b, #ef4444); color: #fff; border-radius: 12px; font-size: .75rem; margin-top: 6px; }
+.sidebar-nav { list-style: none; }
+.sidebar-nav li { margin-bottom: 4px; }
+.sidebar-nav a { display: flex; align-items: center; gap: 10px; padding: 10px 14px; color: var(--text); border-radius: var(--radius); font-size: .9rem; }
+.sidebar-nav a:hover, .sidebar-nav a.active { background: var(--bg-light); color: var(--primary); }
+.sidebar-nav .nav-icon { font-size: 1.1rem; width: 24px; text-align: center; }
+
+.member-main { background: #fff; border-radius: 12px; box-shadow: var(--shadow); padding: 32px; }
+.member-main h2 { font-size: 1.3rem; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+
+/* 仪表盘卡片 */
+.stat-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 32px; }
+.stat-card { background: var(--bg-light); border-radius: var(--radius); padding: 20px; text-align: center; }
+.stat-card .number { font-size: 2rem; font-weight: 700; color: var(--primary); }
+.stat-card .label { font-size: .85rem; color: var(--text-light); margin-top: 4px; }
+
+/* 等级进度 */
+.level-progress { background: var(--bg-light); border-radius: var(--radius); padding: 20px; margin-bottom: 24px; }
+.level-bar { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; margin: 12px 0; }
+.level-bar-fill { height: 100%; background: linear-gradient(90deg, var(--primary), #7c3aed); border-radius: 4px; transition: width .5s ease; }
+.level-info { display: flex; justify-content: space-between; font-size: .85rem; color: var(--text-light); }
+
+/* 快捷操作 */
+.quick-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; }
+.quick-action { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); transition: var(--transition); }
+.quick-action:hover { border-color: var(--primary); color: var(--primary); background: #f0f5ff; }
+.quick-action .icon { font-size: 1.5rem; }
+
+/* 消息提示 */
+.msg-badge { background: #ef4444; color: #fff; font-size: .7rem; padding: 1px 6px; border-radius: 8px; margin-left: auto; }
+
+@media (max-width: 768px) {
+  .member-layout { grid-template-columns: 1fr; }
+  .member-sidebar { position: static; }
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="member-wrap">
+  <div class="container">
+    <div class="member-layout">
+      <aside class="member-sidebar">
+        <div class="member-avatar">
+          <div class="avatar" id="avatar-letter">U</div>
+          <div class="name" id="member-name">加载中...</div>
+          <div class="level-badge" id="member-level">普通会员</div>
+        </div>
+        <ul class="sidebar-nav">
+          <li><a href="/member" class="active"><span class="nav-icon">📊</span> 仪表盘</a></li>
+          <li><a href="/member/profile"><span class="nav-icon">👤</span> 个人资料</a></li>
+          <li><a href="/member/favorites"><span class="nav-icon">❤️</span> 我的收藏</a></li>
+          <li><a href="/member/inquiries"><span class="nav-icon">📋</span> 我的询价</a></li>
+          <li><a href="/member/points"><span class="nav-icon">⭐</span> 积分记录</a></li>
+          <li><a href="/member/messages"><span class="nav-icon">🔔</span> 我的消息 <span class="msg-badge" id="msg-badge" style="display:none">0</span></a></li>
+          <li><a href="#" id="logout-btn"><span class="nav-icon">🚪</span> 退出登录</a></li>
+        </ul>
+      </aside>
+      <div class="member-main">
+        <h2>📊 会员中心</h2>
+        <div id="dashboard-content">
+          <div class="stat-cards">
+            <div class="stat-card"><div class="number" id="stat-points">-</div><div class="label">可用积分</div></div>
+            <div class="stat-card"><div class="number" id="stat-favorites">-</div><div class="label">收藏文章</div></div>
+            <div class="stat-card"><div class="number" id="stat-inquiries">-</div><div class="label">询价记录</div></div>
+            <div class="stat-card"><div class="number" id="stat-messages">-</div><div class="label">未读消息</div></div>
+          </div>
+          <div class="level-progress">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong id="level-name">普通会员</strong>
+              <span id="level-next" style="font-size:.85rem;color:var(--text-light)"></span>
+            </div>
+            <div class="level-bar"><div class="level-bar-fill" id="level-bar" style="width:0%"></div></div>
+            <div class="level-info">
+              <span id="level-points">0 积分</span>
+              <span id="level-remaining"></span>
+            </div>
+          </div>
+          <h3 style="margin-bottom:16px;">快捷操作</h3>
+          <div class="quick-actions">
+            <a href="/member/profile" class="quick-action"><span class="icon">✏️</span>编辑资料</a>
+            <a href="/member/favorites" class="quick-action"><span class="icon">❤️</span>我的收藏</a>
+            <a href="/member/inquiries" class="quick-action"><span class="icon">📋</span>询价记录</a>
+            <a href="#" class="quick-action" id="checkin-btn"><span class="icon">📅</span>每日签到</a>
+            <a href="/member/points" class="quick-action"><span class="icon">⭐</span>积分明细</a>
+            <a href="/member/messages" class="quick-action"><span class="icon">🔔</span>消息中心</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const token = localStorage.getItem('token');
+if (!token) { window.location.href = '/member/login'; }
+
+const headers = { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' };
+const user = JSON.parse(localStorage.getItem('user') || '{}');
+
+// 设置侧栏信息
+document.getElementById('avatar-letter').textContent = (user.nickname || user.username || 'U')[0].toUpperCase();
+document.getElementById('member-name').textContent = user.nickname || user.username || '用户';
+
+async function loadDashboard() {
+  try {
+    const [dashRes, msgRes] = await Promise.all([
+      fetch('/api/member/dashboard', { headers }),
+      fetch('/api/member/messages/unread', { headers }),
+    ]);
+    const dash = await dashRes.json();
+    const msg = await msgRes.json();
+
+    if (dash.code !== 0) { window.location.href = '/member/login'; return; }
+
+    const { level, stats } = dash.data;
+    document.getElementById('stat-points').textContent = level.points;
+    document.getElementById('stat-favorites').textContent = stats.favorites;
+    document.getElementById('stat-inquiries').textContent = stats.inquiries;
+    document.getElementById('stat-messages').textContent = msg.data?.count || 0;
+    document.getElementById('member-level').textContent = level.name;
+    document.getElementById('level-name').textContent = level.name;
+    document.getElementById('level-points').textContent = level.points + ' 积分';
+    document.getElementById('level-bar').style.width = level.progress + '%';
+
+    if (level.nextLevel) {
+      document.getElementById('level-next').textContent = '距 ' + level.nextLevel.name + ' 还需 ' + level.nextLevel.remaining + ' 积分';
+      document.getElementById('level-remaining').textContent = '目标: ' + level.nextLevel.pointsRequired + ' 积分';
+    } else {
+      document.getElementById('level-next').textContent = '已达到最高等级 🎉';
+    }
+
+    if (msg.data?.count > 0) {
+      document.getElementById('msg-badge').textContent = msg.data.count;
+      document.getElementById('msg-badge').style.display = 'inline';
+    }
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+// 签到
+document.getElementById('checkin-btn').addEventListener('click', async (e) => {
+  e.preventDefault();
+  try {
+    const res = await fetch('/api/member/checkin', { method: 'POST', headers });
+    const data = await res.json();
+    alert(data.message || data.data?.message || '操作完成');
+    if (data.code === 0 && !data.data?.checked) loadDashboard();
+  } catch { alert('网络错误'); }
+});
+
+// 退出
+document.getElementById('logout-btn').addEventListener('click', (e) => {
+  e.preventDefault();
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+  window.location.href = '/member/login';
+});
+
+loadDashboard();
+</script>
+{% endblock %}

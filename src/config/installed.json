@@ -1,0 +1,8 @@
+{
+  "installed": true,
+  "version": "1.0.0",
+  "installedAt": "2026-04-06T06:51:00.000Z",
+  "siteName": "奇点全站",
+  "adminUser": "admin",
+  "dbType": "sqlite"
+}

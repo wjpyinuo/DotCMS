@@ -1,0 +1,294 @@
+{# 抽奖活动页面 #}
+{% extends "default/layout.njk" %}
+
+{% block head %}
+<style>
+.lottery-page { padding: 40px 0; }
+.lottery-hero {
+  text-align: center; padding: 60px 20px; border-radius: 16px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff; margin-bottom: 40px;
+}
+.lottery-hero h1 { font-size: 2.2rem; margin-bottom: 12px; }
+.lottery-hero p { opacity: .9; font-size: 1.1rem; }
+
+/* 转盘样式 */
+.wheel-container { position: relative; width: 320px; height: 320px; margin: 30px auto; }
+.wheel-bg {
+  width: 100%; height: 100%; border-radius: 50%; position: relative;
+  background: conic-gradient(
+    #ff6b6b 0deg 45deg, #feca57 45deg 90deg, #48dbfb 90deg 135deg, #ff9ff3 135deg 180deg,
+    #54a0ff 180deg 225deg, #5f27cd 225deg 270deg, #01a3a4 270deg 315deg, #f368e0 315deg 360deg
+  );
+  box-shadow: 0 0 0 8px #fff, 0 0 20px rgba(0,0,0,.2);
+  transition: transform 4s cubic-bezier(.17,.67,.12,.99);
+}
+.wheel-center {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  width: 70px; height: 70px; border-radius: 50%; background: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.1rem; font-weight: 700; color: #667eea; cursor: pointer;
+  box-shadow: 0 4px 15px rgba(0,0,0,.2); z-index: 2; border: 3px solid #667eea;
+  transition: transform .2s;
+}
+.wheel-center:hover { transform: translate(-50%,-50%) scale(1.05); }
+.wheel-pointer {
+  position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
+  width: 0; height: 0; border-left: 15px solid transparent; border-right: 15px solid transparent;
+  border-top: 30px solid #e74c3c; z-index: 3;
+}
+
+/* 九宫格样式 */
+.grid-container { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 360px; margin: 30px auto; }
+.grid-item {
+  aspect-ratio: 1; border-radius: 12px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; font-size: .85rem;
+  background: #f0f5ff; border: 2px solid #d4e0ff; cursor: pointer;
+  transition: all .3s; font-weight: 600;
+}
+.grid-item:hover { background: #d4e0ff; transform: scale(1.03); }
+.grid-item.active { background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; border-color: transparent; }
+.grid-item .prize-icon { font-size: 1.8rem; margin-bottom: 4px; }
+
+/* 老虎机样式 */
+.slot-machine { display: flex; gap: 8px; justify-content: center; margin: 30px auto; }
+.slot-reel {
+  width: 100px; height: 120px; border-radius: 12px; background: #1a1a2e;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 2.5rem; overflow: hidden; position: relative;
+}
+.slot-reel .symbol { transition: transform .1s; }
+
+/* 刮刮卡样式 */
+.scratch-card {
+  position: relative; width: 320px; height: 200px; margin: 30px auto;
+  border-radius: 16px; overflow: hidden; background: linear-gradient(135deg, #667eea, #764ba2);
+}
+.scratch-canvas {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; cursor: crosshair;
+}
+.scratch-prize {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  display: flex; align-items: center; justify-content: center;
+  background: #fff; font-size: 1.4rem; font-weight: 700; color: #e74c3c;
+}
+
+/* 红包雨 */
+.redbag-field { position: relative; height: 400px; background: linear-gradient(180deg, #c0392b, #e74c3c); border-radius: 16px; overflow: hidden; }
+.redbag {
+  position: absolute; font-size: 2.5rem; cursor: pointer;
+  animation: redbagFall 3s linear forwards;
+  transition: transform .2s;
+}
+.redbag:hover { transform: scale(1.2); }
+@keyframes redbagFall {
+  from { top: -60px; }
+  to { top: 110%; }
+}
+
+/* 通用 */
+.draw-btn {
+  display: inline-block; background: linear-gradient(135deg, #667eea, #764ba2); color: #fff;
+  border: none; border-radius: 30px; padding: 14px 48px; font-size: 1.1rem;
+  cursor: pointer; margin: 20px 0; box-shadow: 0 4px 20px rgba(102,126,234,.4);
+  transition: transform .2s, box-shadow .2s;
+}
+.draw-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(102,126,234,.5); }
+.draw-btn:disabled { opacity: .6; cursor: not-allowed; transform: none; }
+.conditions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 16px 0; }
+.condition-tag {
+  background: rgba(255,255,255,.2); padding: 6px 16px; border-radius: 20px;
+  font-size: .85rem; backdrop-filter: blur(4px);
+}
+.prize-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin: 24px 0; }
+.prize-card {
+  background: #fff; border-radius: 12px; padding: 20px; text-align: center;
+  box-shadow: 0 2px 12px rgba(0,0,0,.06);
+}
+.prize-card .icon { font-size: 2rem; margin-bottom: 8px; }
+.prize-card .name { font-weight: 600; }
+.prize-card .level { color: #e74c3c; font-size: .8rem; margin-top: 4px; }
+.winners-marquee {
+  background: #fff9e6; border-radius: 8px; padding: 12px; margin: 24px 0;
+  overflow: hidden; white-space: nowrap;
+}
+.winners-marquee .scroll {
+  display: inline-block; animation: marquee 20s linear infinite;
+}
+@keyframes marquee { from { transform: translateX(100%); } to { transform: translateX(-100%); } }
+.result-modal {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,.5);
+  display: flex; align-items: center; justify-content: center; z-index: 10000;
+}
+.result-box {
+  background: #fff; border-radius: 20px; padding: 40px; text-align: center;
+  max-width: 400px; animation: popIn .3s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes popIn { from { transform: scale(0); } to { transform: scale(1); } }
+.result-box .icon { font-size: 3rem; }
+.result-box h3 { margin: 16px 0 8px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container lottery-page">
+  <div class="lottery-hero">
+    <h1>{{ activity.name }}</h1>
+    <p>{{ activity.description or '幸运抽奖，赢取好礼！' }}</p>
+    <div class="conditions">
+      {% if activity.pointsCost > 0 %}<span class="condition-tag">🎫 {{ activity.pointsCost }}积分/次</span>{% endif %}
+      {% if activity.dailyLimit > 0 %}<span class="condition-tag">📅 每天{{ activity.dailyLimit }}次</span>{% endif %}
+      {% if activity.userLevel > 0 %}<span class="condition-tag">⭐ 等级≥{{ activity.userLevel }}</span>{% endif %}
+    </div>
+  </div>
+
+  {# 中奖公告 #}
+  <div class="winners-marquee" id="winnersMarquee">
+    <div class="scroll" id="winnersScroll">
+      🎉 恭喜各位幸运儿中奖！快来参与吧！
+    </div>
+  </div>
+
+  {# 奖品展示 #}
+  <h2 style="text-align:center;margin-bottom:20px;">🎁 奖品展示</h2>
+  <div class="prize-list">
+    {% for prize in activity.prizes %}
+    <div class="prize-card">
+      <div class="icon">{{ prize.image or '🎁' }}</div>
+      <div class="name">{{ prize.name }}</div>
+      {% if prize.level %}<div class="level">{{ prize.level }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+
+  {# 抽奖区域 #}
+  <div style="text-align:center;" id="drawArea">
+    {% if activity.type === 'wheel' %}
+      <div class="wheel-container">
+        <div class="wheel-pointer"></div>
+        <div class="wheel-bg" id="wheelBg">
+          {% for prize in activity.prizes %}
+          <div style="position:absolute;top:50%;left:50%;transform:rotate({{ loop.index0 * 45 }}deg) translateY(-120px) rotate(-{{ loop.index0 * 45 }}deg);font-size:.7rem;font-weight:700;color:#fff;text-shadow:1px 1px 2px rgba(0,0,0,.3);">
+            {{ prize.name[:6] }}
+          </div>
+          {% endfor %}
+        </div>
+        <div class="wheel-center" id="wheelBtn" onclick="doDraw()">抽奖</div>
+      </div>
+
+    {% elif activity.type === 'grid' %}
+      <div class="grid-container" id="gridContainer">
+        {% for prize in activity.prizes %}
+        <div class="grid-item" data-idx="{{ loop.index0 }}">
+          <div class="prize-icon">🎁</div>
+          {{ prize.name[:8] }}
+        </div>
+        {% endfor %}
+        {% if activity.prizes|length < 9 %}
+        {% for i in range(activity.prizes|length, 9) %}
+        <div class="grid-item" data-idx="{{ i }}" style="opacity:.5;">
+          <div class="prize-icon">❓</div>
+          ？
+        </div>
+        {% endfor %}
+        {% endif %}
+      </div>
+      <button class="draw-btn" onclick="doDraw()">🎯 开始抽奖</button>
+
+    {% elif activity.type === 'slot' %}
+      <div class="slot-machine">
+        <div class="slot-reel" id="reel1">🎰</div>
+        <div class="slot-reel" id="reel2">🎰</div>
+        <div class="slot-reel" id="reel3">🎰</div>
+      </div>
+      <button class="draw-btn" onclick="doDraw()">🎰 拉杆抽奖</button>
+
+    {% elif activity.type === 'redbag' %}
+      <div class="redbag-field" id="redbagField">
+        <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#fff;text-align:center;">
+          <h2>🧧 红包雨</h2>
+          <p>点击屏幕上的红包领取！</p>
+          <button class="draw-btn" onclick="startRedbagRain()">开始红包雨</button>
+        </div>
+      </div>
+
+    {% else %}
+      {# 刮刮卡 #}
+      <div class="scratch-card">
+        <div class="scratch-prize" id="scratchPrize">
+          <span id="prizeText">❓ 刮开查看</span>
+        </div>
+        <canvas class="scratch-canvas" id="scratchCanvas"></canvas>
+      </div>
+      <p style="color:#999;font-size:.85rem;margin-top:8px;">用鼠标/手指刮开灰色区域</p>
+    {% endif %}
+  </div>
+
+  {# 结果弹窗 #}
+  <div class="result-modal" id="resultModal" style="display:none;" onclick="this.style.display='none'">
+    <div class="result-box" onclick="event.stopPropagation()">
+      <div class="icon" id="resultIcon">🎉</div>
+      <h3 id="resultTitle">恭喜中奖！</h3>
+      <p id="resultPrize">奖品名称</p>
+      <button class="draw-btn" style="margin-top:16px;" onclick="document.getElementById('resultModal').style.display='none'">确定</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const ACTIVITY_ID = '{{ activity.id }}';
+let isDrawing = false;
+
+async function doDraw() {
+  if (isDrawing) return;
+  isDrawing = true;
+
+  // 动画效果
+  const type = '{{ activity.type }}';
+  if (type === 'wheel') {
+    document.getElementById('wheelBg').style.transform = `rotate(${1440 + Math.random() * 360}deg)`;
+  }
+
+  try {
+    const res = await fetch(`/api/lottery/activities/${ACTIVITY_ID}/draw`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
+    });
+    const data = await res.json();
+
+    setTimeout(() => {
+      if (data.code === 0) {
+        showResult(data.data.isWin, data.data.prize?.name || '谢谢参与');
+      } else {
+        alert(data.message);
+      }
+      isDrawing = false;
+    }, type === 'wheel' ? 4000 : 1000);
+  } catch (e) {
+    alert('网络错误，请重试');
+    isDrawing = false;
+  }
+}
+
+function showResult(isWin, prizeName) {
+  const modal = document.getElementById('resultModal');
+  document.getElementById('resultIcon').textContent = isWin ? '🎉' : '😢';
+  document.getElementById('resultTitle').textContent = isWin ? '恭喜中奖！' : '很遗憾';
+  document.getElementById('resultPrize').textContent = isWin ? `获得：${prizeName}` : '谢谢参与，下次好运！';
+  modal.style.display = 'flex';
+}
+
+// 加载最近中奖者
+async function loadWinners() {
+  try {
+    const res = await fetch(`/api/lottery/activities/${ACTIVITY_ID}/winners`);
+    const data = await res.json();
+    if (data.code === 0 && data.data.length > 0) {
+      const text = data.data.map(w => `🎉 匿名用户 获得了 ${w.prizeName}`).join('  |  ');
+      document.getElementById('winnersScroll').textContent = text;
+    }
+  } catch {}
+}
+loadWinners();
+</script>
+{% endblock %}

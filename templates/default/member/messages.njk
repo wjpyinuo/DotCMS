@@ -1,0 +1,118 @@
+{# 我的消息 #}
+{% extends "default/layout.njk" %}
+{% block head %}
+<style>
+.member-wrap { padding: 40px 0; min-height: 60vh; }
+.member-layout { display: grid; grid-template-columns: 220px 1fr; gap: 32px; }
+.member-sidebar { background: #fff; border-radius: 12px; box-shadow: var(--shadow); padding: 24px; height: fit-content; position: sticky; top: 84px; }
+.member-avatar { text-align: center; margin-bottom: 20px; }
+.member-avatar .avatar { width: 72px; height: 72px; border-radius: 50%; background: linear-gradient(135deg, var(--primary), #7c3aed); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; font-weight: 700; margin: 0 auto 12px; }
+.member-avatar .name { font-size: 1.1rem; font-weight: 600; }
+.sidebar-nav { list-style: none; }
+.sidebar-nav li { margin-bottom: 4px; }
+.sidebar-nav a { display: flex; align-items: center; gap: 10px; padding: 10px 14px; color: var(--text); border-radius: var(--radius); font-size: .9rem; }
+.sidebar-nav a:hover, .sidebar-nav a.active { background: var(--bg-light); color: var(--primary); }
+.sidebar-nav .nav-icon { font-size: 1.1rem; width: 24px; text-align: center; }
+.member-main { background: #fff; border-radius: 12px; box-shadow: var(--shadow); padding: 32px; }
+.member-main h2 { font-size: 1.3rem; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.msg-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.msg-toolbar .count { font-size: .9rem; color: var(--text-light); }
+.msg-toolbar button { background: none; border: 1px solid var(--border); padding: 6px 14px; border-radius: var(--radius); cursor: pointer; font-size: .85rem; }
+.msg-toolbar button:hover { border-color: var(--primary); color: var(--primary); }
+.msg-item { display: flex; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+.msg-item.unread { background: #f0f5ff; margin: 0 -16px; padding: 16px; border-radius: var(--radius); border-bottom: none; margin-bottom: 4px; }
+.msg-icon { width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; flex-shrink: 0; }
+.msg-icon.system { background: #dbeafe; }
+.msg-icon.reply { background: #d1fae5; }
+.msg-icon.notification { background: #fef3c7; }
+.msg-body { flex: 1; }
+.msg-title { font-weight: 600; font-size: .95rem; margin-bottom: 4px; }
+.msg-content { color: var(--text-light); font-size: .9rem; line-height: 1.5; }
+.msg-meta { font-size: .8rem; color: var(--text-light); margin-top: 6px; }
+.msg-dot { width: 8px; height: 8px; background: var(--primary); border-radius: 50%; flex-shrink: 0; margin-top: 6px; }
+.msg-link { color: var(--primary); font-size: .85rem; margin-top: 4px; display: inline-block; }
+.empty-state { text-align: center; padding: 60px 0; color: var(--text-light); }
+.pagination { display: flex; gap: 8px; justify-content: center; margin-top: 32px; }
+.pagination a { display: inline-block; padding: 8px 14px; border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); font-size: .9rem; cursor: pointer; }
+.pagination a.active, .pagination a:hover { background: var(--primary); color: #fff; border-color: var(--primary); }
+@media (max-width: 768px) { .member-layout { grid-template-columns: 1fr; } .member-sidebar { position: static; } }
+</style>
+{% endblock %}
+{% block content %}
+<div class="member-wrap"><div class="container"><div class="member-layout">
+  <aside class="member-sidebar">
+    <div class="member-avatar"><div class="avatar" id="avatar-letter">U</div><div class="name" id="member-name"></div></div>
+    <ul class="sidebar-nav">
+      <li><a href="/member"><span class="nav-icon">📊</span> 仪表盘</a></li>
+      <li><a href="/member/profile"><span class="nav-icon">👤</span> 个人资料</a></li>
+      <li><a href="/member/favorites"><span class="nav-icon">❤️</span> 我的收藏</a></li>
+      <li><a href="/member/inquiries"><span class="nav-icon">📋</span> 我的询价</a></li>
+      <li><a href="/member/points"><span class="nav-icon">⭐</span> 积分记录</a></li>
+      <li><a href="/member/messages" class="active"><span class="nav-icon">🔔</span> 我的消息</a></li>
+      <li><a href="#" id="logout-btn"><span class="nav-icon">🚪</span> 退出登录</a></li>
+    </ul>
+  </aside>
+  <div class="member-main">
+    <h2>🔔 我的消息</h2>
+    <div class="msg-toolbar">
+      <span class="count" id="unread-count"></span>
+      <button id="read-all-btn">全部已读</button>
+    </div>
+    <div id="msg-list"></div>
+    <div id="msg-empty" class="empty-state" style="display:none">暂无消息</div>
+    <div id="pagination" class="pagination"></div>
+  </div>
+</div></div></div>
+{% endblock %}
+{% block scripts %}
+<script>
+const token = localStorage.getItem('token');
+if (!token) window.location.href = '/member/login';
+const headers = { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' };
+const user = JSON.parse(localStorage.getItem('user') || '{}');
+document.getElementById('avatar-letter').textContent = (user.nickname || user.username || 'U')[0].toUpperCase();
+document.getElementById('member-name').textContent = user.nickname || user.username || '';
+const iconMap = { system: '📢', notification: '📣', reply: '💬' };
+async function loadMessages(page = 1) {
+  const res = await fetch(`/api/member/messages?page=${page}`, { headers });
+  const data = await res.json();
+  if (data.unreadCount !== undefined) {
+    document.getElementById('unread-count').textContent = `未读消息: ${data.unreadCount}`;
+  }
+  const list = document.getElementById('msg-list');
+  const empty = document.getElementById('msg-empty');
+  if (!data.data || data.data.length === 0) { list.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+  list.innerHTML = data.data.map(m => `
+    <div class="msg-item ${m.isRead ? '' : 'unread'}" onclick="markRead('${m.id}', this)">
+      <div class="msg-icon ${m.type}">${iconMap[m.type] || '📢'}</div>
+      <div class="msg-body">
+        <div class="msg-title">${m.title}</div>
+        <div class="msg-content">${m.content}</div>
+        ${m.link ? `<a href="${m.link}" class="msg-link">查看详情 →</a>` : ''}
+        <div class="msg-meta">${new Date(m.createdAt).toLocaleString()}</div>
+      </div>
+      ${m.isRead ? '' : '<div class="msg-dot"></div>'}
+    </div>
+  `).join('');
+  const pg = document.getElementById('pagination');
+  if (data.pagination.totalPages > 1) {
+    let html = '';
+    for (let i = 1; i <= data.pagination.totalPages; i++) html += `<a class="${i===page?'active':''}" onclick="loadMessages(${i})">${i}</a>`;
+    pg.innerHTML = html;
+  } else pg.innerHTML = '';
+}
+async function markRead(id, el) {
+  await fetch(`/api/member/messages/${id}/read`, { method: 'PUT', headers });
+  el.classList.remove('unread');
+  const dot = el.querySelector('.msg-dot');
+  if (dot) dot.remove();
+}
+document.getElementById('read-all-btn').addEventListener('click', async () => {
+  await fetch('/api/member/messages/read-all', { method: 'PUT', headers });
+  loadMessages(1);
+});
+document.getElementById('logout-btn').addEventListener('click', e => { e.preventDefault(); localStorage.removeItem('token'); localStorage.removeItem('user'); window.location.href='/member/login'; });
+loadMessages();
+</script>
+{% endblock %}

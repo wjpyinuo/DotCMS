@@ -1,0 +1,70 @@
+{% extends "default/layout.njk" %}
+
+{% block content %}
+<!-- Hero Banner -->
+<section class="hero">
+  <div class="container">
+    <h1>{{ site.name }}</h1>
+    <p>{{ site.description or '专业 · 可靠 · 值得信赖' }}</p>
+  </div>
+</section>
+
+<!-- 推荐产品 -->
+{% if products.length %}
+<section class="section products-section">
+  <div class="container">
+    <h2 class="section-title">产品中心</h2>
+    <div class="product-grid">
+      {% for product in products %}
+      <div class="product-card">
+        <a href="/products/{{ product.slug }}">
+          <div class="product-image">
+            {% if product.cover %}
+            <img src="{{ product.cover }}" alt="{{ product.title }}" loading="lazy">
+            {% else %}
+            <div class="product-placeholder">暂无图片</div>
+            {% endif %}
+          </div>
+          <div class="product-info">
+            <h3>{{ product.title }}</h3>
+            {% if product.excerpt %}<p>{{ product.excerpt }}</p>{% endif %}
+          </div>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="section-more"><a href="/products" class="btn btn-outline">查看全部产品 →</a></div>
+  </div>
+</section>
+{% endif %}
+
+<!-- 最新文章 -->
+{% if articles.length %}
+<section class="section articles-section">
+  <div class="container">
+    <h2 class="section-title">新闻动态</h2>
+    <div class="article-grid">
+      {% for item in articles %}
+      <div class="article-card">
+        <a href="/articles/{{ item.slug }}">
+          {% if item.cover %}
+          <div class="article-cover">
+            <img src="{{ item.cover }}" alt="{{ item.title }}" loading="lazy">
+          </div>
+          {% endif %}
+          <div class="article-info">
+            <h3>{{ item.title }}</h3>
+            <p class="article-meta">
+              {% if item.category %}<span class="tag">{{ item.category.name }}</span>{% endif %}
+              <time>{{ item.createdAt | date('YYYY-MM-DD') }}</time>
+            </p>
+          </div>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="section-more"><a href="/articles" class="btn btn-outline">查看更多新闻 →</a></div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

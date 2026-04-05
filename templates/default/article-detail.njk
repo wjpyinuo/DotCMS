@@ -1,0 +1,46 @@
+{% extends "default/layout.njk" %}
+
+{% block content %}
+<section class="page-header">
+  <div class="container">
+    <h1>{{ article.title }}</h1>
+    <div class="article-meta">
+      {% if article.category %}<span class="tag">{{ article.category.name }}</span>{% endif %}
+      {% if article.author %}<span>{{ article.author.nickname }}</span>{% endif %}
+      <time>{{ article.createdAt | date('YYYY-MM-DD HH:mm') }}</time>
+      <span>{{ article.viewCount }} 阅读</span>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="container content-layout">
+    <article class="main-content article-detail">
+      <div class="article-content">
+        {{ article.content | safe }}
+      </div>
+
+      {% if article.tags.length %}
+      <div class="article-tags">
+        <span>标签：</span>
+        {% for tag in article.tags %}
+        <span class="tag">{{ tag.name }}</span>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </article>
+
+    <!-- 相关文章 -->
+    {% if related.length %}
+    <aside class="sidebar">
+      <h3>相关文章</h3>
+      <ul class="related-list">
+        {% for item in related %}
+        <li><a href="/articles/{{ item.slug }}">{{ item.title }}</a></li>
+        {% endfor %}
+      </ul>
+    </aside>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

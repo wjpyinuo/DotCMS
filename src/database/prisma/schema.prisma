@@ -1,0 +1,529 @@
+// WebBuilder CMS - 数据库模型（P2 扩展）
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ========== 系统 ==========
+model SystemConfig {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique
+  value     String   @default("")
+  group     String   @default("general")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ========== 用户与权限 ==========
+model User {
+  id            String    @id @default(uuid())
+  username      String    @unique
+  email         String    @unique
+  password      String
+  nickname      String    @default("")
+  avatar        String    @default("")
+  phone         String    @default("")
+  company       String    @default("")
+  address       String    @default("")
+  status        Int       @default(1) // 1=正常 0=禁用
+  roleId        String
+  role          Role      @relation(fields: [roleId], references: [id])
+  level         Int       @default(1) // 会员等级
+  points        Int       @default(0) // 积分
+  lastLoginAt   DateTime?
+  lastLoginIp   String    @default("")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  articles      Article[]
+  comments      Comment[]
+  mediaFiles    Media[]
+  operationLogs OperationLog[]
+  inquiries     Inquiry[]
+  favorites     Favorite[]
+  pointsLogs    PointsLog[]
+  messages      Message[]
+  pages         Page[]
+}
+
+model Role {
+  id          String       @id @default(uuid())
+  name        String       @unique
+  description String       @default("")
+  permissions String       @default("[]")
+  isSystem    Boolean      @default(false)
+  users       User[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+// ========== 内容管理 ==========
+model Category {
+  id          String    @id @default(uuid())
+  name        String
+  slug        String    @unique
+  description String    @default("")
+  cover       String    @default("")
+  parentId    String?
+  sortOrder   Int       @default(0)
+  type        String    @default("article") // article | product | custom
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  articles    Article[]
+}
+
+model Tag {
+  id        String    @id @default(uuid())
+  name      String    @unique
+  slug      String    @unique
+  createdAt DateTime  @default(now())
+  articles  Article[]
+}
+
+model Article {
+  id           String      @id @default(uuid())
+  title        String
+  slug         String      @unique
+  excerpt      String      @default("")
+  content      String      @default("")
+  cover        String      @default("")
+  gallery      String      @default("[]") // 相册 JSON: ["url1","url2"]
+  video        String      @default("") // 视频URL
+  price        Float       @default(0) // 产品价格
+  priceMax     Float       @default(0) // 最高价
+  unit         String      @default("") // 单位
+  stock        Int         @default(0) // 库存
+  specs        String      @default("[]") // 规格参数 JSON
+  attachments  String      @default("[]") // 附件 JSON
+  status       Int         @default(0) // 0=草稿 1=已发布 2=定时发布 -1=回收站
+  publishAt    DateTime?
+  viewCount    Int         @default(0)
+  isTop        Boolean     @default(false)
+  isRecommend  Boolean     @default(false)
+  isHot        Boolean     @default(false)
+  sortOrder    Int         @default(0)
+  seoTitle     String      @default("")
+  seoKeywords  String      @default("")
+  seoDesc      String      @default("")
+  categoryId   String?
+  category     Category?   @relation(fields: [categoryId], references: [id])
+  authorId     String
+  author       User        @relation(fields: [authorId], references: [id])
+  tags         Tag[]
+  comments     Comment[]
+  skus         ProductSku[]
+  favorites    Favorite[]
+  customFields String      @default("{}") // 自定义字段值 JSON
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+}
+
+model Page {
+  id          String   @id @default(uuid())
+  title       String
+  slug        String   @unique
+  content     String   @default("")
+  template    String   @default("default")
+  status      Int      @default(0)
+  isHome      Boolean  @default(false)
+  seoTitle    String   @default("")
+  seoKeywords String   @default("")
+  seoDesc     String   @default("")
+  authorId    String
+  author      User     @relation(fields: [authorId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ========== 评论 ==========
+model Comment {
+  id        String   @id @default(uuid())
+  content   String
+  author    String   @default("匿名")
+  email     String   @default("")
+  ip        String   @default("")
+  status    Int      @default(0) // 0=待审 1=通过 -1=拒绝
+  parentId  String?
+  articleId String?
+  article   Article? @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+// ========== 产品SKU ==========
+model ProductSku {
+  id          String   @id @default(uuid())
+  articleId   String
+  article     Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  skuCode     String   @default("") // SKU编码
+  name        String   // SKU名称，如"红色-XL"
+  attributes  String   @default("{}") // {"颜色":"红色","尺码":"XL"}
+  price       Float    @default(0)
+  stock       Int      @default(0)
+  image       String   @default("")
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ========== 产品属性定义 ==========
+model ProductAttribute {
+  id          String   @id @default(uuid())
+  name        String   // 属性名，如"颜色""尺码"
+  type        String   @default("select") // select | text | number | color
+  values      String   @default("[]") // 可选值 ["红色","蓝色","绿色"]
+  sortOrder   Int      @default(0)
+  isFilter    Boolean  @default(false) // 是否可用于筛选
+  isSku       Boolean  @default(false) // 是否作为SKU维度
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ========== 自定义内容模型 ==========
+model ContentModel {
+  id          String          @id @default(uuid())
+  name        String
+  slug        String          @unique
+  description String          @default("")
+  icon        String          @default("document")
+  isSystem    Boolean         @default(false)
+  fields      CustomField[]
+  entries     ContentEntry[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+// ========== 自定义字段定义 ==========
+model CustomField {
+  id          String      @id @default(uuid())
+  modelId     String
+  model       ContentModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  name        String      // 字段名
+  label       String      // 显示名
+  type        String      // text | textarea | number | date | select | radio | checkbox | image | file | richtext | url | email | color
+  options     String      @default("[]") // select/radio/checkbox 的选项
+  default     String      @default("")
+  required    Boolean     @default(false)
+  placeholder String      @default("")
+  sortOrder   Int         @default(0)
+  group       String      @default("default") // 分组
+  createdAt   DateTime    @default(now())
+}
+
+// ========== 自定义内容条目 ==========
+model ContentEntry {
+  id          String       @id @default(uuid())
+  modelId     String
+  model       ContentModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  title       String
+  slug        String       @default("")
+  data        String       @default("{}") // 自定义字段数据 JSON
+  status      Int          @default(1)
+  sortOrder   Int          @default(0)
+  authorId    String       @default("")
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+// ========== 媒体 ==========
+model Media {
+  id           String   @id @default(uuid())
+  filename     String
+  originalName String
+  path         String
+  url          String
+  mimetype     String
+  size         Int
+  width        Int      @default(0)
+  height       Int      @default(0)
+  folder       String   @default("/")
+  uploaderId   String
+  uploader     User     @relation(fields: [uploaderId], references: [id])
+  createdAt    DateTime @default(now())
+}
+
+// ========== 导航 ==========
+model Navigation {
+  id        String   @id @default(uuid())
+  name      String
+  location  String   @default("header")
+  items     String   @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ========== 友情链接 ==========
+model Link {
+  id        Int      @id @default(autoincrement())
+  name      String
+  url       String
+  logo      String   @default("")
+  sortOrder Int      @default(0)
+  status    Int      @default(1)
+  createdAt DateTime @default(now())
+}
+
+// ========== 询价 ==========
+model Inquiry {
+  id          String   @id @default(uuid())
+  name        String   // 联系人
+  phone       String   @default("")
+  email       String   @default("")
+  company     String   @default("")
+  content     String   // 询价内容
+  articleId   String   @default("") // 关联产品
+  articleTitle String  @default("")
+  attachments String   @default("[]") // 附件 JSON
+  ip          String   @default("")
+  status      Int      @default(0) // 0=未处理 1=已回复 2=已完成
+  reply       String   @default("") // 管理员回复
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ========== 表单 ==========
+model Form {
+  id          String       @id @default(uuid())
+  name        String
+  slug        String       @unique
+  description String       @default("")
+  fields      String       @default("[]") // 表单字段定义 JSON
+  settings    String       @default("{}") // 表单设置 JSON
+  isActive    Boolean      @default(true)
+  submissions FormSubmission[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+// ========== 表单提交 ==========
+model FormSubmission {
+  id        String   @id @default(uuid())
+  formId    String
+  form      Form     @relation(fields: [formId], references: [id], onDelete: Cascade)
+  data      String   @default("{}") // 提交数据 JSON
+  ip        String   @default("")
+  status    Int      @default(0) // 0=未读 1=已读 2=已处理
+  createdAt DateTime @default(now())
+}
+
+// ========== 收藏 ==========
+model Favorite {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  articleId String
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, articleId])
+}
+
+// ========== 第三方登录 ==========
+// SocialAccount 通过 raw SQL 创建（SQLite 兼容）
+
+// ========== 短信日志 ==========
+// SmsLog 通过 raw SQL 创建（SQLite 兼容）
+
+// ========== Session ==========
+// Session 通过 raw SQL 创建（SQLite 兼容）
+
+// ========== 积分日志 ==========
+model PointsLog {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  points    Int      // 正=获得, 负=消耗
+  type      String   // register | login | article_view | favorite | comment | admin_adjust | exchange
+  detail    String   @default("")
+  balance   Int      @default(0) // 操作后余额
+  createdAt DateTime @default(now())
+}
+
+// ========== 站内消息 ==========
+model Message {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+  content   String   @default("")
+  type      String   @default("system") // system | notification | reply
+  isRead    Boolean  @default(false)
+  link      String   @default("") // 相关链接
+  createdAt DateTime @default(now())
+}
+
+// ========== 系统日志 ==========
+model OperationLog {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  action    String
+  module    String
+  detail    String   @default("")
+  ip        String   @default("")
+  createdAt DateTime @default(now())
+}
+
+// ========== 域名绑定 ==========
+model DomainBinding {
+  id        Int      @id @default(autoincrement())
+  domain    String   @unique
+  isMain    Boolean  @default(false)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+// ========== 重定向 ==========
+model Redirect {
+  id         Int      @id @default(autoincrement())
+  source     String   @unique // 源路径，如 /old-page
+  target     String   // 目标路径，如 /new-page
+  statusCode Int      @default(301) // 301 | 302
+  isActive   Boolean  @default(true)
+  hitCount   Int      @default(0) // 命中次数
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+// ========== 插件 ==========
+model Plugin {
+  id        Int      @id @default(autoincrement())
+  name      String
+  slug      String   @unique
+  version   String   @default("")
+  isActive  Boolean  @default(true)
+  config    String   @default("{}") // 插件配置 JSON
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ========== Webhook ==========
+model Webhook {
+  id        Int      @id @default(autoincrement())
+  name      String
+  url       String
+  secret    String   @default("")
+  events    String   @default("[]") // 订阅事件 JSON ["article.create","user.register"]
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ========== 在线客服 ==========
+model CustomerServiceSession {
+  id          String                @id @default(uuid())
+  visitorName String                @default("") // 访客名称
+  visitorIp   String                @default("")
+  visitorInfo String                @default("{}") // 浏览器/设备信息 JSON
+  userId      String?               // 登录用户（可选）
+  status      Int                   @default(0) // 0=等待中 1=AI处理中 2=人工服务中 3=已结束
+  channel     String                @default("web") // web | wechat | app
+  aiEnabled   Boolean               @default(true) // 是否启用AI
+  aiProvider  String                @default("mimo") // mimo | tongyi | deepseek
+  agentId     String?               // 分配的人工客服ID
+  rating      Int?                  // 满意度 1-5
+  ratingNote  String                @default("")
+  closedAt    DateTime?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  messages    CustomerServiceMessage[]
+}
+
+model CustomerServiceMessage {
+  id        String                  @id @default(uuid())
+  sessionId String
+  session   CustomerServiceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sender    String                  // visitor | ai | agent | system
+  content   String
+  msgType   String                  @default("text") // text | image | file | system
+  metadata  String                  @default("{}") // 额外数据 JSON
+  createdAt DateTime                @default(now())
+}
+
+// ========== 抽奖系统 ==========
+model LotteryActivity {
+  id            String          @id @default(uuid())
+  name          String          // 活动名称
+  description   String          @default("")
+  type          String          @default("wheel") // wheel=转盘 | scratch=刮刮卡 | grid=九宫格 | slot=老虎机 | redbag=红包雨
+  cover         String          @default("") // 活动封面图
+  status        Int             @default(0) // 0=草稿 1=进行中 2=已暂停 3=已结束
+  startTime     DateTime?
+  endTime       DateTime?
+  // 参与条件
+  userLevel     Int             @default(0) // 最低用户等级 0=不限
+  pointsCost    Int             @default(0) // 消耗积分 0=免费
+  dailyLimit    Int             @default(0) // 每人每天次数 0=不限
+  totalLimit    Int             @default(0) // 每人总次数 0=不限
+  newUserOnly   Boolean         @default(false) // 仅新用户
+  needSignin    Boolean         @default(false) // 需要签到
+  minAmount     Float           @default(0) // 最低消费金额 0=不限
+  // 红包雨专属
+  redbagTotal   Float           @default(0) // 红包总金额
+  redbagCount   Int             @default(0) // 红包个数
+  redbagMin     Float           @default(0) // 单个红包最小金额
+  redbagMax     Float           @default(0) // 单个红包最大金额
+  // 设置
+  sortOrder     Int             @default(0)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  prizes        LotteryPrize[]
+  records       LotteryRecord[]
+}
+
+model LotteryPrize {
+  id          String          @id @default(uuid())
+  activityId  String
+  activity    LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  name        String          // 奖品名称
+  image       String          @default("") // 奖品图片
+  level       String          @default("") // 特等奖/一等奖/二等奖/三等奖/谢谢参与
+  type        String          @default("virtual") // virtual=虚拟 | physical=实物 | coupon=优惠券 | points=积分 | cash=现金 | thanks=谢谢参与
+  value       String          @default("") // 奖品值（积分数量/优惠券码/金额等）
+  probability Float           @default(0) // 中奖概率 0-100
+  stock       Int             @default(0) // 库存数量 -1=无限
+  drawn       Int             @default(0) // 已抽取数量
+  dailyLimit  Int             @default(0) // 每日发放上限 0=不限
+  sortOrder   Int             @default(0)
+  isActive    Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  records     LotteryRecord[]
+}
+
+model LotteryDraw {
+  id          String          @id @default(uuid())
+  activityId  String
+  userId      String
+  drawCount   Int             @default(1) // 本次抽奖消耗次数
+  pointsUsed  Int             @default(0) // 消耗积分
+  prizeId     String?         // 中奖奖品ID
+  prizeName   String          @default("") // 冗余存储
+  isWin       Boolean         @default(false)
+  ip          String          @default("")
+  createdAt   DateTime        @default(now())
+}
+
+model LotteryRecord {
+  id          String          @id @default(uuid())
+  activityId  String
+  activity    LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  prizeId     String?
+  prize       LotteryPrize?   @relation(fields: [prizeId], references: [id], onDelete: SetNull)
+  userId      String          // 中奖用户
+  prizeName   String          // 冗余
+  prizeType   String          @default("")
+  prizeValue  String          @default("")
+  status      Int             @default(0) // 0=待领取 1=已领取 2=已发放 3=已过期
+  claimInfo   String          @default("{}") // 领取信息 JSON（地址/联系方式）
+  expiresAt   DateTime?
+  claimedAt   DateTime?
+  createdAt   DateTime        @default(now())
+}

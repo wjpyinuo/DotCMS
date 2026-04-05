@@ -1,0 +1,51 @@
+{
+  "name": "webbuilder-cms",
+  "version": "1.0.0",
+  "description": "企业级智能建站系统 - 一套后端，多模板切换",
+  "main": "src/app.js",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/app.js",
+    "start": "NODE_ENV=production node src/app.js",
+    "install:setup": "node src/core/installer/index.js",
+    "db:generate": "npx prisma generate --schema=src/database/prisma/schema.prisma",
+    "db:push": "npx prisma db push --schema=src/database/prisma/schema.prisma",
+    "db:migrate": "npx prisma migrate dev --schema=src/database/prisma/schema.prisma",
+    "db:seed": "node src/database/seed.js",
+    "admin:dev": "cd admin && npm run dev",
+    "admin:build": "cd admin && npm run build",
+    "encrypt": "node src/core/security/encrypt-cli.js",
+    "test": "node --test tests/*.test.js",
+    "test:watch": "node --test --watch tests/*.test.js"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.20.0",
+    "express": "^4.21.0",
+    "cors": "^2.8.5",
+    "helmet": "^8.0.0",
+    "express-rate-limit": "^7.4.0",
+    "jsonwebtoken": "^9.0.2",
+    "bcryptjs": "^2.4.3",
+    "multer": "^1.4.5-lts.1",
+    "sharp": "^0.33.5",
+    "nunjucks": "^3.2.4",
+    "dotenv": "^16.4.5",
+    "winston": "^3.14.0",
+    "archiver": "^7.0.1",
+    "extract-zip": "^2.0.1",
+    "crypto-js": "^4.2.0",
+    "uuid": "^10.0.0",
+    "better-sqlite3": "^11.3.0",
+    "cookie-parser": "^1.4.6",
+    "morgan": "^1.10.0",
+    "express-validator": "^7.2.0",
+    "node-cache": "^5.1.2",
+    "compression": "^1.7.4",
+    "sitemap": "^8.0.0",
+    "rss": "^1.2.2"
+  },
+  "devDependencies": {
+    "prisma": "^5.20.0",
+    "nodemon": "^3.1.4"
+  }
+}
