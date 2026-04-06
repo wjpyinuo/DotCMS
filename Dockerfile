@@ -29,14 +29,16 @@ WORKDIR /app
 
 RUN apk add --no-cache tini
 
+# 创建非 root 用户（安全加固）
+RUN addgroup -S app && adduser -S app -G app
+
 # 复制依赖
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package*.json ./
 
-# 复制编译产物（替代复制 TS 源码）
+# 复制编译产物（不复制源码和部署脚本）
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/templates ./templates
-COPY --from=builder /app/scripts ./scripts
 COPY --from=builder /app/config ./config
 
 # 复制 Prisma schema 和生成的 client
@@ -46,8 +48,12 @@ COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 # 复制后台前端（构建产物）
 COPY --from=builder /app/admin/dist ./admin/dist
 
-# 创建必要目录
-RUN mkdir -p uploads logs data
+# 创建必要目录并设置权限
+RUN mkdir -p uploads logs data && \
+    chown -R app:app /app/uploads /app/logs /app/data
+
+# 切换到非 root 用户
+USER app
 
 # 健康检查
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
