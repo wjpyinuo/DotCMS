@@ -23,8 +23,28 @@ const ROOT = path.resolve(__dirname, '../../..');
 
 const router = express.Router();
 
+// ---- 安装锁中间件：已安装则拒绝所有写操作 ----
+router.use(async (req, res, next) => {
+  // GET 请求允许（显示"已安装"页面）
+  if (req.method === 'GET') return next();
+
+  // POST 请求：检查是否已安装
+  const installed = await checkInstallation();
+  if (installed) {
+    return res.status(403).json({
+      code: 403,
+      message: '系统已安装，安装入口已锁定。如需重装请联系管理员。',
+    });
+  }
+  next();
+});
+
 // ---- 安装向导页面 ----
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
+  const installed = await checkInstallation();
+  if (installed) {
+    return res.status(403).send('<h1>403</h1><p>系统已安装，安装入口已锁定。</p>');
+  }
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 

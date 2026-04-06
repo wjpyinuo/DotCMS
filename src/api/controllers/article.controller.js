@@ -80,8 +80,10 @@ export async function list(req, res, next) {
 export async function detail(req, res, next) {
   try {
     const { id } = req.params;
-    const article = await prisma.article.findFirst({
-      where: { OR: [{ id }, { slug: id }] },
+    // UUID 格式按 ID 查，否则按 slug 查，避免 slug 传 UUID 泄露数据
+    const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+    const article = await prisma.article.findUnique({
+      where: isUUID ? { id } : { slug: id },
       include: {
         category: true,
         author: { select: { id: true, nickname: true, avatar: true } },

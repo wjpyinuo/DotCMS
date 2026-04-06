@@ -300,7 +300,20 @@ export async function remove(req, res, next) {
 
     if (id === req.user.id) throw AppError.badRequest('不能删除自己');
 
-    await prisma.user.delete({ where: { id } });
+    // 事务：清理用户关联数据后删除用户
+    await prisma.$transaction([
+      prisma.favorite.deleteMany({ where: { userId: id } }),
+      prisma.pointsLog.deleteMany({ where: { userId: id } }),
+      prisma.message.deleteMany({ where: { userId: id } }),
+      prisma.operationLog.deleteMany({ where: { userId: id } }),
+      prisma.lotteryDraw.deleteMany({ where: { userId: id } }),
+      prisma.lotteryRecord.deleteMany({ where: { userId: id } }),
+      prisma.comment.updateMany({ where: { userId: id }, data: { userId: null } }),
+      prisma.inquiry.updateMany({ where: { userId: id }, data: { userId: null } }),
+      prisma.article.updateMany({ where: { authorId: id }, data: { authorId: req.user.id } }),
+      prisma.user.delete({ where: { id } }),
+    ]);
+
     res.json(success(null, '删除成功'));
   } catch (err) { next(err); }
 }
