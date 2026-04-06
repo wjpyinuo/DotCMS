@@ -1,132 +1,271 @@
-{# 抽奖活动页面 #}
+{# 抽奖活动页面 - 增强版 #}
 {% extends "default/layout.njk" %}
 
 {% block head %}
 <style>
 .lottery-page { padding: 40px 0; }
+
+/* ========== Hero ========== */
 .lottery-hero {
   text-align: center; padding: 60px 20px; border-radius: 16px;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: #fff; margin-bottom: 40px;
+  color: #fff; margin-bottom: 40px; position: relative; overflow: hidden;
 }
-.lottery-hero h1 { font-size: 2.2rem; margin-bottom: 12px; }
-.lottery-hero p { opacity: .9; font-size: 1.1rem; }
+.lottery-hero::before {
+  content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+  background: radial-gradient(circle, rgba(255,255,255,.1) 0%, transparent 60%);
+  animation: heroGlow 6s ease-in-out infinite;
+}
+@keyframes heroGlow { 0%,100% { transform: translate(0,0); } 50% { transform: translate(10%,10%); } }
+.lottery-hero h1 { font-size: 2.2rem; margin-bottom: 12px; position: relative; z-index: 1; }
+.lottery-hero p { opacity: .9; font-size: 1.1rem; position: relative; z-index: 1; }
 
-/* 转盘样式 */
-.wheel-container { position: relative; width: 320px; height: 320px; margin: 30px auto; }
-.wheel-bg {
-  width: 100%; height: 100%; border-radius: 50%; position: relative;
+/* ========== 转盘 ========== */
+.wheel-wrapper { position: relative; width: 340px; height: 340px; margin: 30px auto; }
+.wheel-outer {
+  position: absolute; inset: 0; border-radius: 50%;
   background: conic-gradient(
     #ff6b6b 0deg 45deg, #feca57 45deg 90deg, #48dbfb 90deg 135deg, #ff9ff3 135deg 180deg,
-    #54a0ff 180deg 225deg, #5f27cd 225deg 270deg, #01a3a4 270deg 315deg, #f368e0 315deg 360deg
+    #54a0ff 180deg 225deg, #a29bfe 225deg 270deg, #01a3a4 270deg 315deg, #fd79a8 315deg 360deg
   );
-  box-shadow: 0 0 0 8px #fff, 0 0 20px rgba(0,0,0,.2);
+  box-shadow: 0 0 0 8px #fff, 0 0 0 12px #667eea, 0 0 40px rgba(102,126,234,.3);
   transition: transform 4s cubic-bezier(.17,.67,.12,.99);
+}
+.wheel-outer::after {
+  content: ''; position: absolute; inset: 15px; border-radius: 50%;
+  border: 3px dashed rgba(255,255,255,.3);
+}
+.wheel-label {
+  position: absolute; top: 50%; left: 50%;
+  transform-origin: 0 0;
+  font-size: .72rem; font-weight: 700; color: #fff;
+  text-shadow: 1px 1px 3px rgba(0,0,0,.4);
 }
 .wheel-center {
   position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
-  width: 70px; height: 70px; border-radius: 50%; background: #fff;
+  width: 72px; height: 72px; border-radius: 50%; background: #fff;
   display: flex; align-items: center; justify-content: center;
-  font-size: 1.1rem; font-weight: 700; color: #667eea; cursor: pointer;
-  box-shadow: 0 4px 15px rgba(0,0,0,.2); z-index: 2; border: 3px solid #667eea;
-  transition: transform .2s;
+  font-size: 1rem; font-weight: 800; color: #667eea; cursor: pointer;
+  box-shadow: 0 4px 20px rgba(0,0,0,.25); z-index: 10;
+  border: 4px solid #667eea;
+  transition: all .2s;
 }
-.wheel-center:hover { transform: translate(-50%,-50%) scale(1.05); }
+.wheel-center:hover { transform: translate(-50%,-50%) scale(1.08); box-shadow: 0 6px 30px rgba(0,0,0,.3); }
+.wheel-center:active { transform: translate(-50%,-50%) scale(.95); }
 .wheel-pointer {
-  position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
-  width: 0; height: 0; border-left: 15px solid transparent; border-right: 15px solid transparent;
-  border-top: 30px solid #e74c3c; z-index: 3;
+  position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
+  width: 0; height: 0; z-index: 11;
+  border-left: 14px solid transparent; border-right: 14px solid transparent;
+  border-top: 28px solid #e74c3c;
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,.3));
 }
+.wheel-lights {
+  position: absolute; inset: -6px; border-radius: 50%;
+  background: conic-gradient(
+    transparent 0deg, #fff 0deg, transparent 5deg, transparent 15deg,
+    #fff 15deg, transparent 20deg, transparent 30deg, #fff 30deg, transparent 35deg,
+    transparent 45deg, #fff 45deg, transparent 50deg, transparent 60deg,
+    #fff 60deg, transparent 65deg, transparent 75deg, #fff 75deg, transparent 80deg,
+    transparent 90deg, #fff 90deg, transparent 95deg, transparent 105deg,
+    #fff 105deg, transparent 110deg, transparent 120deg, #fff 120deg, transparent 125deg,
+    transparent 135deg, #fff 135deg, transparent 140deg, transparent 150deg,
+    #fff 150deg, transparent 155deg, transparent 165deg, #fff 165deg, transparent 170deg,
+    transparent 180deg, #fff 180deg, transparent 185deg, transparent 195deg,
+    #fff 195deg, transparent 200deg, transparent 210deg, #fff 210deg, transparent 215deg,
+    transparent 225deg, #fff 225deg, transparent 230deg, transparent 240deg,
+    #fff 240deg, transparent 245deg, transparent 255deg, #fff 255deg, transparent 260deg,
+    transparent 270deg, #fff 270deg, transparent 275deg, transparent 285deg,
+    #fff 285deg, transparent 290deg, transparent 300deg, #fff 300deg, transparent 305deg,
+    transparent 315deg, #fff 315deg, transparent 320deg, transparent 330deg,
+    #fff 330deg, transparent 335deg, transparent 345deg, #fff 345deg, transparent 350deg
+  );
+  animation: lightsRotate 3s linear infinite;
+  opacity: .5;
+}
+@keyframes lightsRotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
-/* 九宫格样式 */
-.grid-container { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 360px; margin: 30px auto; }
+/* ========== 九宫格 ========== */
+.grid-container {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+  max-width: 380px; margin: 30px auto;
+}
 .grid-item {
   aspect-ratio: 1; border-radius: 12px; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; font-size: .85rem;
-  background: #f0f5ff; border: 2px solid #d4e0ff; cursor: pointer;
-  transition: all .3s; font-weight: 600;
+  align-items: center; justify-content: center; font-size: .82rem;
+  background: linear-gradient(135deg, #f0f5ff, #e8ecff); border: 2px solid #d4e0ff;
+  cursor: pointer; transition: all .3s; font-weight: 600; user-select: none;
 }
-.grid-item:hover { background: #d4e0ff; transform: scale(1.03); }
-.grid-item.active { background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; border-color: transparent; }
+.grid-item:hover { background: linear-gradient(135deg, #d4e0ff, #c5d5ff); transform: scale(1.04); }
+.grid-item.active {
+  background: linear-gradient(135deg, #667eea, #764ba2); color: #fff;
+  border-color: transparent; animation: gridPulse .5s ease;
+}
+.grid-item.winner {
+  background: linear-gradient(135deg, #f39c12, #e74c3c); color: #fff;
+  border-color: transparent; transform: scale(1.08);
+  animation: gridWin .6s ease;
+}
 .grid-item .prize-icon { font-size: 1.8rem; margin-bottom: 4px; }
+@keyframes gridPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+@keyframes gridWin { 0% { transform: scale(1); } 50% { transform: scale(1.15); } 100% { transform: scale(1.08); } }
 
-/* 老虎机样式 */
-.slot-machine { display: flex; gap: 8px; justify-content: center; margin: 30px auto; }
+/* ========== 老虎机 ========== */
+.slot-machine { display: flex; gap: 10px; justify-content: center; margin: 30px auto; }
 .slot-reel {
-  width: 100px; height: 120px; border-radius: 12px; background: #1a1a2e;
+  width: 100px; height: 130px; border-radius: 14px;
+  background: linear-gradient(180deg, #1a1a2e, #16213e);
   display: flex; align-items: center; justify-content: center;
-  font-size: 2.5rem; overflow: hidden; position: relative;
+  font-size: 3rem; overflow: hidden; position: relative;
+  box-shadow: inset 0 2px 10px rgba(0,0,0,.5), 0 4px 15px rgba(0,0,0,.2);
+  border: 3px solid #e74c3c;
 }
-.slot-reel .symbol { transition: transform .1s; }
+.slot-reel .symbol {
+  transition: transform .1s;
+}
+.slot-reel.spinning .symbol {
+  animation: slotSpin .1s linear infinite;
+}
+@keyframes slotSpin {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(100%); }
+}
+.slot-reel.stopped .symbol {
+  animation: slotBounce .3s ease;
+}
+@keyframes slotBounce {
+  0% { transform: translateY(-20px); }
+  50% { transform: translateY(10px); }
+  100% { transform: translateY(0); } 
+}
 
-/* 刮刮卡样式 */
-.scratch-card {
-  position: relative; width: 320px; height: 200px; margin: 30px auto;
-  border-radius: 16px; overflow: hidden; background: linear-gradient(135deg, #667eea, #764ba2);
-}
-.scratch-canvas {
-  position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 2; cursor: crosshair;
-}
+/* ========== 刮刮卡 ========== */
+.scratch-container { position: relative; width: 340px; height: 220px; margin: 30px auto; border-radius: 16px; overflow: hidden; }
 .scratch-prize {
-  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
-  display: flex; align-items: center; justify-content: center;
-  background: #fff; font-size: 1.4rem; font-weight: 700; color: #e74c3c;
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #fff9e6, #fff3cd); font-size: 1.4rem; font-weight: 700; color: #e74c3c;
 }
+.scratch-prize .prize-emoji { font-size: 3rem; margin-bottom: 8px; }
+.scratch-canvas {
+  position: absolute; inset: 0; z-index: 2; cursor: crosshair; border-radius: 16px;
+}
+.scratch-hint {
+  text-align: center; margin-top: 8px; color: #999; font-size: .85rem;
+  animation: hintPulse 2s ease-in-out infinite;
+}
+@keyframes hintPulse { 0%,100% { opacity: .5; } 50% { opacity: 1; } }
 
-/* 红包雨 */
-.redbag-field { position: relative; height: 400px; background: linear-gradient(180deg, #c0392b, #e74c3c); border-radius: 16px; overflow: hidden; }
+/* ========== 红包雨 ========== */
+.redbag-field {
+  position: relative; height: 420px; border-radius: 16px; overflow: hidden;
+  background: linear-gradient(180deg, #c0392b 0%, #e74c3c 50%, #c0392b 100%);
+}
+.redbag-field::before {
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(circle at 30% 20%, rgba(255,255,255,.15), transparent 50%),
+              radial-gradient(circle at 70% 80%, rgba(255,255,255,.1), transparent 50%);
+}
 .redbag {
-  position: absolute; font-size: 2.5rem; cursor: pointer;
-  animation: redbagFall 3s linear forwards;
-  transition: transform .2s;
+  position: absolute; font-size: 2.8rem; cursor: pointer; z-index: 2;
+  transition: transform .15s; filter: drop-shadow(0 4px 8px rgba(0,0,0,.3));
 }
-.redbag:hover { transform: scale(1.2); }
+.redbag:hover { transform: scale(1.3); }
+.redbag.caught {
+  animation: redbagCatch .4s ease forwards;
+}
+@keyframes redbagCatch {
+  0% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.5); opacity: .8; }
+  100% { transform: scale(0); opacity: 0; }
+}
 @keyframes redbagFall {
-  from { top: -60px; }
-  to { top: 110%; }
+  from { top: -70px; transform: rotate(0deg); }
+  to { top: 110%; transform: rotate(360deg); }
+}
+.redbag-score {
+  position: absolute; top: 16px; right: 16px; background: rgba(0,0,0,.3);
+  padding: 8px 20px; border-radius: 20px; color: #fff; font-size: 1.1rem;
+  font-weight: 700; z-index: 3;
+}
+.redbag-timer {
+  position: absolute; top: 16px; left: 16px; background: rgba(0,0,0,.3);
+  padding: 8px 20px; border-radius: 20px; color: #fff; font-size: 1.1rem;
+  font-weight: 700; z-index: 3;
 }
 
-/* 通用 */
+/* ========== 通用 ========== */
 .draw-btn {
-  display: inline-block; background: linear-gradient(135deg, #667eea, #764ba2); color: #fff;
+  display: inline-flex; align-items: center; gap: 8px;
+  background: linear-gradient(135deg, #667eea, #764ba2); color: #fff;
   border: none; border-radius: 30px; padding: 14px 48px; font-size: 1.1rem;
-  cursor: pointer; margin: 20px 0; box-shadow: 0 4px 20px rgba(102,126,234,.4);
-  transition: transform .2s, box-shadow .2s;
+  font-weight: 600; cursor: pointer; margin: 20px 0;
+  box-shadow: 0 4px 20px rgba(102,126,234,.4);
+  transition: all .3s; position: relative; overflow: hidden;
 }
+.draw-btn::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.2), transparent);
+  transform: translateX(-100%);
+  transition: transform .6s;
+}
+.draw-btn:hover::before { transform: translateX(100%); }
 .draw-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(102,126,234,.5); }
-.draw-btn:disabled { opacity: .6; cursor: not-allowed; transform: none; }
+.draw-btn:active { transform: translateY(0); }
+.draw-btn:disabled { opacity: .5; cursor: not-allowed; transform: none !important; }
+
 .conditions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 16px 0; }
 .condition-tag {
   background: rgba(255,255,255,.2); padding: 6px 16px; border-radius: 20px;
   font-size: .85rem; backdrop-filter: blur(4px);
 }
-.prize-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin: 24px 0; }
+
+.prize-list {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px; margin: 24px 0;
+}
 .prize-card {
   background: #fff; border-radius: 12px; padding: 20px; text-align: center;
-  box-shadow: 0 2px 12px rgba(0,0,0,.06);
+  box-shadow: 0 2px 12px rgba(0,0,0,.06); transition: all .3s;
+  border: 2px solid transparent;
 }
-.prize-card .icon { font-size: 2rem; margin-bottom: 8px; }
-.prize-card .name { font-weight: 600; }
-.prize-card .level { color: #e74c3c; font-size: .8rem; margin-top: 4px; }
+.prize-card:hover { transform: translateY(-4px); box-shadow: 0 8px 25px rgba(0,0,0,.1); border-color: #667eea; }
+.prize-card .icon { font-size: 2.2rem; margin-bottom: 8px; }
+.prize-card .name { font-weight: 600; font-size: 1rem; }
+.prize-card .level { color: #e74c3c; font-size: .8rem; margin-top: 4px; font-weight: 600; }
+
 .winners-marquee {
-  background: #fff9e6; border-radius: 8px; padding: 12px; margin: 24px 0;
-  overflow: hidden; white-space: nowrap;
+  background: linear-gradient(90deg, #fff9e6, #fff3cd, #fff9e6);
+  border-radius: 10px; padding: 12px 16px; margin: 24px 0;
+  overflow: hidden; white-space: nowrap; border: 1px solid #f0e0a0;
 }
-.winners-marquee .scroll {
-  display: inline-block; animation: marquee 20s linear infinite;
-}
+.winners-marquee .scroll { display: inline-block; animation: marquee 25s linear infinite; }
 @keyframes marquee { from { transform: translateX(100%); } to { transform: translateX(-100%); } }
-.result-modal {
-  position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,.5);
+
+/* ========== 结果弹窗 ========== */
+.result-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.6);
   display: flex; align-items: center; justify-content: center; z-index: 10000;
+  backdrop-filter: blur(4px);
 }
 .result-box {
-  background: #fff; border-radius: 20px; padding: 40px; text-align: center;
-  max-width: 400px; animation: popIn .3s cubic-bezier(.34,1.56,.64,1);
+  background: #fff; border-radius: 24px; padding: 48px; text-align: center;
+  max-width: 420px; animation: resultPop .4s cubic-bezier(.34,1.56,.64,1);
+  box-shadow: 0 20px 60px rgba(0,0,0,.3);
 }
-@keyframes popIn { from { transform: scale(0); } to { transform: scale(1); } }
-.result-box .icon { font-size: 3rem; }
-.result-box h3 { margin: 16px 0 8px; }
+@keyframes resultPop { from { transform: scale(0) rotate(-10deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+.result-box .icon { font-size: 4rem; margin-bottom: 12px; }
+.result-box h3 { margin: 0 0 8px; font-size: 1.5rem; }
+.result-box .prize-name { color: #e74c3c; font-weight: 700; font-size: 1.2rem; margin: 12px 0; }
+
+/* ========== 五彩纸屑 ========== */
+.confetti-piece {
+  position: fixed; width: 10px; height: 10px; z-index: 10001;
+  animation: confettiFall 1.5s ease-out forwards;
+}
+@keyframes confettiFall {
+  0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+}
 </style>
 {% endblock %}
 
@@ -139,14 +278,13 @@
       {% if activity.pointsCost > 0 %}<span class="condition-tag">🎫 {{ activity.pointsCost }}积分/次</span>{% endif %}
       {% if activity.dailyLimit > 0 %}<span class="condition-tag">📅 每天{{ activity.dailyLimit }}次</span>{% endif %}
       {% if activity.userLevel > 0 %}<span class="condition-tag">⭐ 等级≥{{ activity.userLevel }}</span>{% endif %}
+      {% if activity.totalLimit > 0 %}<span class="condition-tag">🔢 共{{ activity.totalLimit }}次</span>{% endif %}
     </div>
   </div>
 
   {# 中奖公告 #}
   <div class="winners-marquee" id="winnersMarquee">
-    <div class="scroll" id="winnersScroll">
-      🎉 恭喜各位幸运儿中奖！快来参与吧！
-    </div>
+    <div class="scroll" id="winnersScroll">🎉 恭喜各位幸运儿中奖！快来参与吧！</div>
   </div>
 
   {# 奖品展示 #}
@@ -154,7 +292,7 @@
   <div class="prize-list">
     {% for prize in activity.prizes %}
     <div class="prize-card">
-      <div class="icon">{{ prize.image or '🎁' }}</div>
+      <div class="icon">{% if prize.type == 'cash' %}💰{% elif prize.type == 'points' %}⭐{% elif prize.type == 'coupon' %}🎟️{% elif prize.type == 'physical' %}📦{% elif prize.type == 'thanks' %}😊{% else %}🎁{% endif %}</div>
       <div class="name">{{ prize.name }}</div>
       {% if prize.level %}<div class="level">{{ prize.level }}</div>{% endif %}
     </div>
@@ -164,131 +302,354 @@
   {# 抽奖区域 #}
   <div style="text-align:center;" id="drawArea">
     {% if activity.type === 'wheel' %}
-      <div class="wheel-container">
-        <div class="wheel-pointer"></div>
-        <div class="wheel-bg" id="wheelBg">
-          {% for prize in activity.prizes %}
-          <div style="position:absolute;top:50%;left:50%;transform:rotate({{ loop.index0 * 45 }}deg) translateY(-120px) rotate(-{{ loop.index0 * 45 }}deg);font-size:.7rem;font-weight:700;color:#fff;text-shadow:1px 1px 2px rgba(0,0,0,.3);">
-            {{ prize.name[:6] }}
-          </div>
-          {% endfor %}
+    <div class="wheel-wrapper">
+      <div class="wheel-lights"></div>
+      <div class="wheel-pointer"></div>
+      <div class="wheel-outer" id="wheelOuter">
+        {% for prize in activity.prizes %}
+        <div class="wheel-label" style="transform: rotate({{ loop.index0 * (360 / activity.prizes|length) }}deg) translateY(-130px) rotate(-{{ loop.index0 * (360 / activity.prizes|length) }}deg);">
+          {{ prize.name[:6] }}
         </div>
-        <div class="wheel-center" id="wheelBtn" onclick="doDraw()">抽奖</div>
+        {% endfor %}
       </div>
+      <div class="wheel-center" id="drawBtn" onclick="doDraw()">抽奖</div>
+    </div>
 
     {% elif activity.type === 'grid' %}
-      <div class="grid-container" id="gridContainer">
-        {% for prize in activity.prizes %}
-        <div class="grid-item" data-idx="{{ loop.index0 }}">
-          <div class="prize-icon">🎁</div>
-          {{ prize.name[:8] }}
-        </div>
-        {% endfor %}
-        {% if activity.prizes|length < 9 %}
-        {% for i in range(activity.prizes|length, 9) %}
-        <div class="grid-item" data-idx="{{ i }}" style="opacity:.5;">
-          <div class="prize-icon">❓</div>
-          ？
-        </div>
-        {% endfor %}
-        {% endif %}
+    <div class="grid-container" id="gridContainer">
+      {% for prize in activity.prizes %}
+      <div class="grid-item" data-idx="{{ loop.index0 }}" data-prize-id="{{ prize.id }}">
+        <div class="prize-icon">{% if prize.type == 'thanks' %}😊{% else %}🎁{% endif %}</div>
+        {{ prize.name[:8] }}
       </div>
-      <button class="draw-btn" onclick="doDraw()">🎯 开始抽奖</button>
+      {% endfor %}
+      {% if activity.prizes|length < 9 %}
+      {% for i in range(activity.prizes|length, 9) %}
+      <div class="grid-item" data-idx="{{ i }}" style="opacity:.4;">
+        <div class="prize-icon">❓</div>
+        ？
+      </div>
+      {% endfor %}
+      {% endif %}
+    </div>
+    <button class="draw-btn" id="drawBtn" onclick="doDraw()">🎯 开始抽奖</button>
 
     {% elif activity.type === 'slot' %}
-      <div class="slot-machine">
-        <div class="slot-reel" id="reel1">🎰</div>
-        <div class="slot-reel" id="reel2">🎰</div>
-        <div class="slot-reel" id="reel3">🎰</div>
-      </div>
-      <button class="draw-btn" onclick="doDraw()">🎰 拉杆抽奖</button>
+    <div class="slot-machine" id="slotMachine">
+      <div class="slot-reel" id="reel1"><span class="symbol">🎰</span></div>
+      <div class="slot-reel" id="reel2"><span class="symbol">🎰</span></div>
+      <div class="slot-reel" id="reel3"><span class="symbol">🎰</span></div>
+    </div>
+    <button class="draw-btn" id="drawBtn" onclick="doDraw()">🎰 拉杆抽奖</button>
 
     {% elif activity.type === 'redbag' %}
-      <div class="redbag-field" id="redbagField">
-        <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#fff;text-align:center;">
-          <h2>🧧 红包雨</h2>
-          <p>点击屏幕上的红包领取！</p>
-          <button class="draw-btn" onclick="startRedbagRain()">开始红包雨</button>
-        </div>
+    <div class="redbag-field" id="redbagField">
+      <div class="redbag-timer" id="redbagTimer">⏱️ 0s</div>
+      <div class="redbag-score" id="redbagScore">💰 ¥0</div>
+      <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#fff;text-align:center;z-index:5;" id="redbagStart">
+        <div style="font-size:4rem;margin-bottom:16px;">🧧</div>
+        <h2>红包雨来啦！</h2>
+        <p>点击屏幕上的红包领取</p>
+        <button class="draw-btn" onclick="startRedbagRain()" id="redbagBtn">开始抢红包</button>
       </div>
+    </div>
 
-    {% else %}
-      {# 刮刮卡 #}
-      <div class="scratch-card">
-        <div class="scratch-prize" id="scratchPrize">
-          <span id="prizeText">❓ 刮开查看</span>
-        </div>
-        <canvas class="scratch-canvas" id="scratchCanvas"></canvas>
+    {% else %} {# 刮刮卡 #}
+    <div class="scratch-container">
+      <div class="scratch-prize" id="scratchPrize">
+        <span class="prize-emoji">❓</span>
+        <span id="prizeText">刮开查看</span>
       </div>
-      <p style="color:#999;font-size:.85rem;margin-top:8px;">用鼠标/手指刮开灰色区域</p>
+      <canvas class="scratch-canvas" id="scratchCanvas"></canvas>
+    </div>
+    <p class="scratch-hint">👆 用鼠标/手指刮开灰色区域</p>
+    <button class="draw-btn" id="drawBtn" onclick="initScratchCard()">🎫 获取新卡片</button>
     {% endif %}
   </div>
 
   {# 结果弹窗 #}
-  <div class="result-modal" id="resultModal" style="display:none;" onclick="this.style.display='none'">
+  <div class="result-overlay" id="resultOverlay" style="display:none;" onclick="closeResult()">
     <div class="result-box" onclick="event.stopPropagation()">
       <div class="icon" id="resultIcon">🎉</div>
       <h3 id="resultTitle">恭喜中奖！</h3>
-      <p id="resultPrize">奖品名称</p>
-      <button class="draw-btn" style="margin-top:16px;" onclick="document.getElementById('resultModal').style.display='none'">确定</button>
+      <div class="prize-name" id="resultPrize">奖品名称</div>
+      <p id="resultMsg" style="color:#999;margin-top:12px;"></p>
+      <button class="draw-btn" style="margin-top:20px;" onclick="closeResult()">确定</button>
     </div>
   </div>
 </div>
 
 <script>
 const ACTIVITY_ID = '{{ activity.id }}';
+const PRIZES = {{ activity.prizes | dump | safe }};
 let isDrawing = false;
 
+// ========== 抽奖核心 ==========
 async function doDraw() {
   if (isDrawing) return;
   isDrawing = true;
+  const btn = document.getElementById('drawBtn');
+  if (btn) btn.disabled = true;
 
-  // 动画效果
+  // 预动画
   const type = '{{ activity.type }}';
-  if (type === 'wheel') {
-    document.getElementById('wheelBg').style.transform = `rotate(${1440 + Math.random() * 360}deg)`;
-  }
+  if (type === 'wheel') startWheelSpin();
+  if (type === 'slot') startSlotSpin();
+  if (type === 'grid') startGridHighlight();
 
   try {
+    const token = localStorage.getItem('token') || '';
     const res = await fetch(`/api/lottery/activities/${ACTIVITY_ID}/draw`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token')}` },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     });
     const data = await res.json();
 
+    // 等待动画
+    const waitMs = type === 'wheel' ? 4000 : type === 'slot' ? 2500 : 1500;
     setTimeout(() => {
       if (data.code === 0) {
-        showResult(data.data.isWin, data.data.prize?.name || '谢谢参与');
+        showResult(data.data.isWin, data.data.prize?.name || '谢谢参与', data.data.message);
+        if (data.data.isWin) showConfetti();
+        // 更新刮刮卡
+        if (type === 'scratch' && data.data.prize) {
+          document.getElementById('prizeText').textContent = data.data.prize.name;
+        }
       } else {
-        alert(data.message);
+        alert(data.message || '抽奖失败');
       }
       isDrawing = false;
-    }, type === 'wheel' ? 4000 : 1000);
+      if (btn) btn.disabled = false;
+    }, waitMs);
   } catch (e) {
     alert('网络错误，请重试');
     isDrawing = false;
+    if (btn) btn.disabled = false;
   }
 }
 
-function showResult(isWin, prizeName) {
-  const modal = document.getElementById('resultModal');
-  document.getElementById('resultIcon').textContent = isWin ? '🎉' : '😢';
-  document.getElementById('resultTitle').textContent = isWin ? '恭喜中奖！' : '很遗憾';
-  document.getElementById('resultPrize').textContent = isWin ? `获得：${prizeName}` : '谢谢参与，下次好运！';
-  modal.style.display = 'flex';
+// ========== 转盘动画 ==========
+function startWheelSpin() {
+  const wheel = document.getElementById('wheelOuter');
+  if (!wheel) return;
+  const extraDeg = 1440 + Math.random() * 360;
+  wheel.style.transition = 'transform 4s cubic-bezier(.17,.67,.12,.99)';
+  wheel.style.transform = `rotate(${extraDeg}deg)`;
 }
 
-// 加载最近中奖者
+// ========== 老虎机动画 ==========
+const slotSymbols = ['🍒','🍋','🍊','🍇','💎','7️⃣','🎰','⭐'];
+function startSlotSpin() {
+  for (let i = 1; i <= 3; i++) {
+    const reel = document.getElementById('reel' + i);
+    if (!reel) continue;
+    reel.classList.add('spinning');
+    const symbol = reel.querySelector('.symbol');
+    let count = 0;
+    const interval = setInterval(() => {
+      symbol.textContent = slotSymbols[Math.floor(Math.random() * slotSymbols.length)];
+      count++;
+      if (count > 15 + i * 8) {
+        clearInterval(interval);
+        reel.classList.remove('spinning');
+        reel.classList.add('stopped');
+        setTimeout(() => reel.classList.remove('stopped'), 300);
+      }
+    }, 80);
+  }
+}
+
+// ========== 九宫格高亮 ==========
+function startGridHighlight() {
+  const items = document.querySelectorAll('.grid-item');
+  let current = 0;
+  const rounds = 2;
+  const total = items.length * rounds + Math.floor(Math.random() * items.length);
+  const interval = setInterval(() => {
+    items.forEach(it => it.classList.remove('active'));
+    items[current % items.length].classList.add('active');
+    current++;
+    if (current >= total) clearInterval(interval);
+  }, 100);
+}
+
+// ========== 刮刮卡 ==========
+function initScratchCard() {
+  const canvas = document.getElementById('scratchCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = rect.width;
+  canvas.height = rect.height;
+
+  // 灰色覆盖层
+  ctx.fillStyle = '#bdc3c7';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  // 添加纹理
+  for (let i = 0; i < 50; i++) {
+    ctx.fillStyle = `rgba(255,255,255,${Math.random() * .1})`;
+    ctx.fillRect(Math.random() * canvas.width, Math.random() * canvas.height, 30, 30);
+  }
+  // 文字
+  ctx.fillStyle = '#7f8c8d';
+  ctx.font = 'bold 20px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('🎫 刮开此处', canvas.width / 2, canvas.height / 2);
+
+  let isDrawing2 = false;
+  ctx.globalCompositeOperation = 'destination-out';
+
+  function getPos(e) {
+    const r = canvas.getBoundingClientRect();
+    const x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+    const y = (e.touches ? e.touches[0].clientY : e.clientY) - r.top;
+    return { x, y };
+  }
+
+  function start(e) { isDrawing2 = true; scratch(e); }
+  function end() { isDrawing2 = false; checkScratchComplete(); }
+  function scratch(e) {
+    if (!isDrawing2) return;
+    e.preventDefault();
+    const { x, y } = getPos(e);
+    ctx.beginPath();
+    ctx.arc(x, y, 20, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  canvas.onmousedown = canvas.ontouchstart = start;
+  canvas.onmousemove = canvas.ontouchmove = scratch;
+  canvas.onmouseup = canvas.ontouchend = end;
+
+  function checkScratchComplete() {
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let cleared = 0;
+    for (let i = 3; i < img.data.length; i += 4) {
+      if (img.data[i] === 0) cleared++;
+    }
+    if (cleared / (img.data.length / 4) > 0.4) {
+      canvas.style.transition = 'opacity .5s';
+      canvas.style.opacity = '0';
+      setTimeout(() => canvas.style.display = 'none', 500);
+    }
+  }
+}
+
+// ========== 红包雨 ==========
+let redbagScore = 0;
+let redbagTimer = null;
+let redbagTimeLeft = 15;
+
+function startRedbagRain() {
+  const field = document.getElementById('redbagField');
+  const startDiv = document.getElementById('redbagStart');
+  if (startDiv) startDiv.style.display = 'none';
+
+  redbagScore = 0;
+  redbagTimeLeft = 15;
+  document.getElementById('redbagScore').textContent = '💰 ¥0';
+
+  redbagTimer = setInterval(() => {
+    redbagTimeLeft--;
+    document.getElementById('redbagTimer').textContent = `⏱️ ${redbagTimeLeft}s`;
+    if (redbagTimeLeft <= 0) {
+      clearInterval(redbagTimer);
+      endRedbagRain();
+    }
+  }, 1000);
+
+  // 生成红包
+  const spawnInterval = setInterval(() => {
+    if (redbagTimeLeft <= 0) { clearInterval(spawnInterval); return; }
+    spawnRedbag();
+  }, 600);
+}
+
+function spawnRedbag() {
+  const field = document.getElementById('redbagField');
+  const bag = document.createElement('div');
+  bag.className = 'redbag';
+  bag.textContent = '🧧';
+  bag.style.left = (10 + Math.random() * 80) + '%';
+  const duration = 2 + Math.random() * 2;
+  bag.style.animation = `redbagFall ${duration}s linear forwards`;
+
+  bag.onclick = function() {
+    const amount = (Math.random() * 2 + 0.1).toFixed(2);
+    redbagScore += parseFloat(amount);
+    document.getElementById('redbagScore').textContent = `💰 ¥${redbagScore.toFixed(2)}`;
+    bag.classList.add('caught');
+    setTimeout(() => bag.remove(), 400);
+
+    // 显示金额
+    const tip = document.createElement('div');
+    tip.textContent = `+¥${amount}`;
+    tip.style.cssText = `position:absolute;left:${bag.style.left};top:${bag.style.top || '50%'};color:#f1c40f;font-weight:700;font-size:1.2rem;z-index:10;animation:confettiFall 1s ease forwards;`;
+    field.appendChild(tip);
+    setTimeout(() => tip.remove(), 1000);
+  };
+
+  field.appendChild(bag);
+  setTimeout(() => { if (bag.parentNode) bag.remove(); }, duration * 1000);
+}
+
+function endRedbagRain() {
+  showResult(redbagScore > 0, redbagScore > 0 ? `¥${redbagScore.toFixed(2)}` : '下次加油',
+    redbagScore > 0 ? `抢到了 ${redbagScore.toFixed(2)} 元红包！` : '手速不够快，下次加油！');
+  if (redbagScore > 0) showConfetti();
+}
+
+// ========== 结果与特效 ==========
+function showResult(isWin, prizeName, msg) {
+  document.getElementById('resultIcon').textContent = isWin ? '🎉' : '😢';
+  document.getElementById('resultTitle').textContent = isWin ? '恭喜中奖！' : '很遗憾';
+  document.getElementById('resultPrize').textContent = isWin ? prizeName : '谢谢参与';
+  document.getElementById('resultMsg').textContent = msg || (isWin ? '奖品将在审核后发放' : '下次好运！');
+  document.getElementById('resultOverlay').style.display = 'flex';
+}
+
+function closeResult() {
+  document.getElementById('resultOverlay').style.display = 'none';
+}
+
+function showConfetti() {
+  const colors = ['#ff6b6b','#feca57','#48dbfb','#ff9ff3','#54a0ff','#5f27cd','#01a3a4','#f368e0'];
+  for (let i = 0; i < 50; i++) {
+    const piece = document.createElement('div');
+    piece.className = 'confetti-piece';
+    piece.style.left = Math.random() * 100 + 'vw';
+    piece.style.top = '-10px';
+    piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+    piece.style.borderRadius = Math.random() > .5 ? '50%' : '2px';
+    piece.style.width = (6 + Math.random() * 8) + 'px';
+    piece.style.height = (6 + Math.random() * 8) + 'px';
+    piece.style.animationDuration = (1 + Math.random() * 1.5) + 's';
+    piece.style.animationDelay = Math.random() * .5 + 's';
+    document.body.appendChild(piece);
+    setTimeout(() => piece.remove(), 3000);
+  }
+}
+
+// ========== 中奖公告 ==========
 async function loadWinners() {
   try {
-    const res = await fetch(`/api/lottery/activities/${ACTIVITY_ID}/winners`);
+    const res = await fetch(`/api/lottery/activities/${ACTIVITY_ID}/winners?limit=30`);
     const data = await res.json();
     if (data.code === 0 && data.data.length > 0) {
-      const text = data.data.map(w => `🎉 匿名用户 获得了 ${w.prizeName}`).join('  |  ');
+      const text = data.data.map(w => {
+        const time = new Date(w.createdAt).toLocaleTimeString();
+        return `🎉 幸运用户 ${time} 获得了「${w.prizeName}」`;
+      }).join('    ');
       document.getElementById('winnersScroll').textContent = text;
     }
   } catch {}
 }
 loadWinners();
+setInterval(loadWinners, 30000);
+
+// 初始化刮刮卡
+{% if activity.type === 'scratch' %}
+setTimeout(initScratchCard, 500);
+{% endif %}
 </script>
 {% endblock %}

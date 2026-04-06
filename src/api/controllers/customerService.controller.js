@@ -4,6 +4,15 @@ import { success, paginate } from '../../utils/response.js';
 import { generateReply, getAvailableProviders } from '../../services/ai.service.js';
 import { logger } from '../../utils/logger.js';
 
+// 操作日志记录
+async function logAction(userId, action, detail, ip) {
+  try {
+    await prisma.operationLog.create({
+      data: { userId, action, module: 'customer_service', detail, ip: ip || '' },
+    });
+  } catch {}
+}
+
 /**
  * 访客发起客服会话（前台）
  */
@@ -244,6 +253,9 @@ export async function agentReply(req, res, next) {
         content,
       },
     });
+
+    // 记录操作日志
+    logAction(req.user.id, 'cs_agent_reply', `客服回复会话 ${sessionId}`, req.ip);
 
     res.json(success(message, '回复成功'));
   } catch (err) { next(err); }

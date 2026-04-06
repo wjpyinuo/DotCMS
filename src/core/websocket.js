@@ -1,64 +1,111 @@
-// 简单 WebSocket 实现 - 基于原生 HTTP Upgrade（无外部依赖）
+// WebSocket 服务器 - 客服实时通信 + 抽奖实时广播
 import { createHash } from 'crypto';
 import { logger } from '../utils/logger.js';
 
-// WebSocket 握手 magic string
 const WS_MAGIC_STRING = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
 export class WebSocketServer {
   constructor(httpServer) {
     this.clients = new Map(); // sessionId -> Set<socket>
     this.userSockets = new Map(); // userId -> Set<socket>
+    this.adminSockets = new Set(); // 管理端 WebSocket
+    this.lotteryRooms = new Map(); // activityId -> Set<socket>
 
     httpServer.on('upgrade', (req, socket, head) => {
-      if (!req.url.startsWith('/ws/customer-service')) {
-        socket.destroy();
-        return;
-      }
-
       try {
-        const key = req.headers['sec-websocket-key'];
-        const acceptKey = createHash('sha1')
-          .update(key + WS_MAGIC_STRING)
-          .digest('base64');
-
-        const headers = [
-          'HTTP/1.1 101 Switching Protocols',
-          'Upgrade: websocket',
-          'Connection: Upgrade',
-          `Sec-WebSocket-Accept: ${acceptKey}`,
-          '',
-          '',
-        ].join('\r\n');
-
-        socket.write(headers);
-
-        // 从 URL 解析 sessionId 和 userId
         const url = new URL(req.url, `http://${req.headers.host}`);
-        const sessionId = url.searchParams.get('sessionId') || 'anonymous';
-        const userId = url.searchParams.get('userId') || '';
 
-        const ws = new WSConnection(socket, sessionId, userId);
-        this.addClient(ws);
-
-        socket.on('error', (err) => {
-          logger.warn('WebSocket error:', err.message);
-          this.removeClient(ws);
-        });
+        // 客服 WebSocket
+        if (url.pathname === '/ws/customer-service') {
+          this._handleUpgrade(req, socket, 'customer-service', url);
+        }
+        // 抽奖 WebSocket
+        else if (url.pathname === '/ws/lottery') {
+          this._handleUpgrade(req, socket, 'lottery', url);
+        }
+        // 管理端 WebSocket
+        else if (url.pathname === '/ws/admin') {
+          this._handleUpgrade(req, socket, 'admin', url);
+        }
+        else {
+          socket.destroy();
+        }
       } catch (err) {
         logger.error('WebSocket upgrade error:', err.message);
         socket.destroy();
       }
     });
 
-    logger.info('✅ WebSocket 服务器初始化完成');
+    // 心跳检测（每30秒）
+    this._heartbeatInterval = setInterval(() => {
+      this._allSockets().forEach(ws => {
+        if (!ws.isAlive) {
+          ws.socket.destroy();
+          this._removeFromAll(ws);
+          return;
+        }
+        ws.isAlive = false;
+        try {
+          ws.send(JSON.stringify({ type: 'ping' }));
+        } catch {}
+      });
+    }, 30000);
+
+    logger.info('✅ WebSocket 服务器初始化完成 (客服+抽奖+管理)');
   }
 
-  addClient(ws) {
-    if (!this.clients.has(ws.sessionId)) {
-      this.clients.set(ws.sessionId, new Set());
+  _handleUpgrade(req, socket, type, url) {
+    const key = req.headers['sec-websocket-key'];
+    const acceptKey = createHash('sha1')
+      .update(key + WS_MAGIC_STRING)
+      .digest('base64');
+
+    const headers = [
+      'HTTP/1.1 101 Switching Protocols',
+      'Upgrade: websocket',
+      'Connection: Upgrade',
+      `Sec-WebSocket-Accept: ${acceptKey}`,
+      '',
+      '',
+    ].join('\r\n');
+
+    socket.write(headers);
+
+    const sessionId = url.searchParams.get('sessionId') || '';
+    const userId = url.searchParams.get('userId') || '';
+    const activityId = url.searchParams.get('activityId') || '';
+    const token = url.searchParams.get('token') || '';
+
+    const ws = new WSConnection(socket, {
+      type,
+      sessionId,
+      userId,
+      activityId,
+      token,
+    });
+
+    this._registerClient(ws);
+
+    socket.on('error', (err) => {
+      logger.warn(`WebSocket error (${type}):`, err.message);
+      this._removeFromAll(ws);
+    });
+
+    // 发送连接确认
+    ws.send({
+      type: 'connected',
+      channel: type,
+      timestamp: Date.now(),
+    });
+  }
+
+  _registerClient(ws) {
+    if (ws.sessionId) {
+      if (!this.clients.has(ws.sessionId)) {
+        this.clients.set(ws.sessionId, new Set());
+      }
+      this.clients.get(ws.sessionId).add(ws);
     }
-    this.clients.get(ws.sessionId).add(ws);
 
     if (ws.userId) {
       if (!this.userSockets.has(ws.userId)) {
@@ -66,71 +113,137 @@ export class WebSocketServer {
       }
       this.userSockets.get(ws.userId).add(ws);
     }
-  }
 
-  removeClient(ws) {
-    const sessionClients = this.clients.get(ws.sessionId);
-    if (sessionClients) {
-      sessionClients.delete(ws);
-      if (sessionClients.size === 0) this.clients.delete(ws.sessionId);
+    if (ws.type === 'admin') {
+      this.adminSockets.add(ws);
     }
 
-    if (ws.userId) {
-      const userClients = this.userSockets.get(ws.userId);
-      if (userClients) {
-        userClients.delete(ws);
-        if (userClients.size === 0) this.userSockets.delete(ws.userId);
+    if (ws.type === 'lottery' && ws.activityId) {
+      if (!this.lotteryRooms.has(ws.activityId)) {
+        this.lotteryRooms.set(ws.activityId, new Set());
       }
+      this.lotteryRooms.get(ws.activityId).add(ws);
     }
   }
 
-  // 向某个会话的所有客户端广播消息
+  _removeFromAll(ws) {
+    if (ws.sessionId) {
+      const s = this.clients.get(ws.sessionId);
+      if (s) { s.delete(ws); if (s.size === 0) this.clients.delete(ws.sessionId); }
+    }
+    if (ws.userId) {
+      const s = this.userSockets.get(ws.userId);
+      if (s) { s.delete(ws); if (s.size === 0) this.userSockets.delete(ws.userId); }
+    }
+    if (ws.type === 'admin') {
+      this.adminSockets.delete(ws);
+    }
+    if (ws.activityId) {
+      const s = this.lotteryRooms.get(ws.activityId);
+      if (s) { s.delete(ws); if (s.size === 0) this.lotteryRooms.delete(ws.activityId); }
+    }
+  }
+
+  _allSockets() {
+    const result = [];
+    for (const s of this.clients.values()) result.push(...s);
+    for (const s of this.lotteryRooms.values()) result.push(...s);
+    result.push(...this.adminSockets);
+    return result;
+  }
+
+  // ========== 客服相关 ==========
+
   broadcastToSession(sessionId, data) {
     const clients = this.clients.get(sessionId);
-    if (!clients) return;
-    const msg = JSON.stringify(data);
-    for (const ws of clients) {
-      ws.send(msg);
-    }
+    if (!clients) return 0;
+    let sent = 0;
+    for (const ws of clients) { ws.send(data); sent++; }
+    return sent;
   }
 
-  // 向某个用户的所有客户端发送消息
   sendToUser(userId, data) {
     const clients = this.userSockets.get(userId);
-    if (!clients) return;
-    const msg = JSON.stringify(data);
-    for (const ws of clients) {
-      ws.send(msg);
-    }
+    if (!clients) return 0;
+    let sent = 0;
+    for (const ws of clients) { ws.send(data); sent++; }
+    return sent;
   }
 
-  // 广播新会话通知（给所有管理端）
-  broadcastToAdmins(data) {
-    const msg = JSON.stringify(data);
-    for (const [key, clients] of this.userSockets) {
-      for (const ws of clients) {
-        if (ws.isAdmin) ws.send(msg);
-      }
-    }
+  notifyAdmins(data) {
+    let sent = 0;
+    for (const ws of this.adminSockets) { ws.send(data); sent++; }
+    return sent;
   }
 
-  getOnlineCount() {
-    let count = 0;
-    for (const clients of this.clients.values()) {
-      count += clients.size;
+  // ========== 抽奖相关 ==========
+
+  /**
+   * 向抽奖活动房间广播
+   */
+  broadcastToLottery(activityId, data) {
+    const clients = this.lotteryRooms.get(activityId);
+    if (!clients) return 0;
+    let sent = 0;
+    for (const ws of clients) { ws.send(data); sent++; }
+    return sent;
+  }
+
+  /**
+   * 广播中奖公告
+   */
+  broadcastWin(activityId, prizeName) {
+    return this.broadcastToLottery(activityId, {
+      type: 'lottery_win',
+      prizeName,
+      timestamp: Date.now(),
+    });
+  }
+
+  /**
+   * 广播红包雨
+   */
+  broadcastRedbag(activityId, redbag) {
+    return this.broadcastToLottery(activityId, {
+      type: 'redbag_drop',
+      id: redbag.id,
+      x: redbag.x,
+      amount: redbag.amount,
+      timestamp: Date.now(),
+    });
+  }
+
+  // ========== 统计 ==========
+
+  getStats() {
+    return {
+      customerServiceSessions: this.clients.size,
+      totalClients: this._allSockets().length,
+      adminClients: this.adminSockets.size,
+      lotteryRooms: this.lotteryRooms.size,
+    };
+  }
+
+  destroy() {
+    clearInterval(this._heartbeatInterval);
+    for (const ws of this._allSockets()) {
+      try { ws.socket.destroy(); } catch {}
     }
-    return count;
   }
 }
 
 class WSConnection {
-  constructor(socket, sessionId, userId) {
+  constructor(socket, opts = {}) {
     this.socket = socket;
-    this.sessionId = sessionId;
-    this.userId = userId;
-    this.isAdmin = false;
+    this.type = opts.type || 'unknown';
+    this.sessionId = opts.sessionId || '';
+    this.userId = opts.userId || '';
+    this.activityId = opts.activityId || '';
+    this.token = opts.token || '';
     this.isAlive = true;
+    this.isAdmin = opts.type === 'admin';
     this.buffer = Buffer.alloc(0);
+    this._lastPong = Date.now();
 
     socket.on('data', (data) => this._onData(data));
     socket.on('close', () => {});
@@ -140,7 +253,8 @@ class WSConnection {
   send(data) {
     if (this.socket.destroyed) return;
     try {
-      const frame = encodeFrame(typeof data === 'string' ? data : JSON.stringify(data));
+      const payload = typeof data === 'string' ? data : JSON.stringify(data);
+      const frame = encodeFrame(payload);
       this.socket.write(frame);
     } catch {}
   }
@@ -150,37 +264,39 @@ class WSConnection {
     while (this.buffer.length >= 2) {
       const result = decodeFrame(this.buffer);
       if (!result) break;
-
       this.buffer = this.buffer.slice(result.consumed);
 
       if (result.opcode === 0x1) {
-        // Text frame
         try {
           const msg = JSON.parse(result.payload.toString('utf8'));
           this._handleMessage(msg);
         } catch {}
       } else if (result.opcode === 0x8) {
-        // Close
         this.socket.end();
       } else if (result.opcode === 0x9) {
-        // Ping - respond with pong
         const pong = encodeFrame(result.payload.toString(), 0xA);
         this.socket.write(pong);
+      } else if (result.opcode === 0xA) {
+        this.isAlive = true;
+        this._lastPong = Date.now();
       }
     }
   }
 
   _handleMessage(msg) {
+    if (msg.type === 'pong') {
+      this.isAlive = true;
+      this._lastPong = Date.now();
+    }
     if (msg.type === 'admin') {
       this.isAdmin = true;
     }
-    // 其他消息类型可以在控制器中处理
   }
 }
 
 function encodeFrame(data, opcode = 0x1) {
   const payload = Buffer.from(data, 'utf8');
-  const maskBit = 0; // 服务器发客户端不需要 mask
+  const maskBit = 0;
   let header;
 
   if (payload.length < 126) {
@@ -224,7 +340,7 @@ function decodeFrame(buffer) {
 
   if (masked) {
     if (buffer.length < offset + 4) return null;
-    offset += 4; // skip mask key
+    offset += 4;
   }
 
   if (buffer.length < offset + payloadLength) return null;

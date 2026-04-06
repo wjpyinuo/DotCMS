@@ -434,6 +434,10 @@ model CustomerServiceSession {
   createdAt   DateTime              @default(now())
   updatedAt   DateTime              @updatedAt
   messages    CustomerServiceMessage[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([userId])
 }
 
 model CustomerServiceMessage {
@@ -445,6 +449,8 @@ model CustomerServiceMessage {
   msgType   String                  @default("text") // text | image | file | system
   metadata  String                  @default("{}") // 额外数据 JSON
   createdAt DateTime                @default(now())
+
+  @@index([sessionId, createdAt])
 }
 
 // ========== 抽奖系统 ==========
@@ -509,6 +515,10 @@ model LotteryDraw {
   isWin       Boolean         @default(false)
   ip          String          @default("")
   createdAt   DateTime        @default(now())
+
+  @@index([activityId, userId])
+  @@index([activityId, createdAt])
+  @@index([userId])
 }
 
 model LotteryRecord {
@@ -526,4 +536,8 @@ model LotteryRecord {
   expiresAt   DateTime?
   claimedAt   DateTime?
   createdAt   DateTime        @default(now())
+
+  @@index([activityId, status])
+  @@index([userId])
+  @@index([prizeType])
 }

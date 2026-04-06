@@ -1,19 +1,6 @@
 // AI 客服服务 - 集成小米 MiMo / 通义千问 / DeepSeek
 import { logger } from '../utils/logger.js';
-
-// ========== 系统提示词 ==========
-const SYSTEM_PROMPT = `你是一个专业的企业服务AI客服助手。你的职责是：
-1. 热情友好地接待访客，了解他们的需求
-2. 提供专业、准确的企业服务相关信息
-3. 对于无法回答的问题，礼貌地建议转接人工客服
-4. 保持简洁明了的回答风格，每条回复控制在200字以内
-5. 使用中文回复
-
-回答原则：
-- 优先解答产品、服务、价格、合作方式等常见问题
-- 遇到技术细节、合同条款、投诉建议等复杂问题时，引导转人工
-- 不要编造不存在的信息
-- 保持专业、友善的语气`;
+import { getEnterprisePrompt } from './aiPrompt.service.js';
 
 // ========== MiMo API ==========
 async function callMiMo(messages) {
@@ -28,10 +15,7 @@ async function callMiMo(messages) {
     },
     body: JSON.stringify({
       model: 'MiMo-v2-pro',
-      messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
-        ...messages,
-      ],
+      messages,
       max_tokens: 500,
       temperature: 0.7,
     }),
@@ -59,16 +43,8 @@ async function callTongyi(messages) {
     },
     body: JSON.stringify({
       model: 'qwen-turbo',
-      input: {
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT },
-          ...messages,
-        ],
-      },
-      parameters: {
-        max_tokens: 500,
-        temperature: 0.7,
-      },
+      input: { messages },
+      parameters: { max_tokens: 500, temperature: 0.7 },
     }),
   });
 
@@ -94,10 +70,7 @@ async function callDeepSeek(messages) {
     },
     body: JSON.stringify({
       model: 'deepseek-chat',
-      messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
-        ...messages,
-      ],
+      messages,
       max_tokens: 500,
       temperature: 0.7,
     }),
@@ -121,42 +94,47 @@ const PROVIDERS = {
 
 /**
  * 调用 AI 生成回复
- * @param {Array} messages - [{role: 'user', content: '...'}]
+ * @param {Array} chatMessages - [{role: 'user', content: '...'}]
  * @param {string} provider - mimo | tongyi | deepseek
  * @returns {Promise<string>}
  */
-export async function generateReply(messages, provider = 'mimo') {
+export async function generateReply(chatMessages, provider = 'mimo') {
+  // 获取企业定制化提示词
+  const systemPrompt = await getEnterprisePrompt();
+
+  const messages = [
+    { role: 'system', content: systemPrompt },
+    ...chatMessages,
+  ];
+
   const fn = PROVIDERS[provider];
   if (!fn) {
-    // fallback: 按优先级尝试
-    for (const p of ['mimo', 'tongyi', 'deepseek']) {
-      try {
-        if (process.env[`${p.toUpperCase()}_API_KEY`]) {
-          return await PROVIDERS[p](messages);
-        }
-      } catch (err) {
-        logger.warn(`AI provider ${p} 失败: ${err.message}`);
-      }
-    }
-    throw new Error('所有 AI 服务均不可用');
+    return fallbackGenerate(messages);
   }
 
   try {
     return await fn(messages);
   } catch (err) {
     logger.error(`AI provider ${provider} 失败: ${err.message}`);
-    // fallback
-    for (const p of ['mimo', 'tongyi', 'deepseek']) {
-      if (p === provider) continue;
-      try {
-        if (process.env[`${p.toUpperCase()}_API_KEY`]) {
-          logger.info(`Fallback to ${p}`);
-          return await PROVIDERS[p](messages);
-        }
-      } catch {}
-    }
-    throw new Error('AI 服务暂时不可用，请稍后再试或转接人工客服');
+    return fallbackGenerate(messages);
   }
+}
+
+/**
+ * Fallback：按优先级尝试其他 provider
+ */
+async function fallbackGenerate(messages) {
+  for (const p of ['mimo', 'tongyi', 'deepseek']) {
+    try {
+      if (process.env[`${p.toUpperCase()}_API_KEY`]) {
+        logger.info(`AI fallback to ${p}`);
+        return await PROVIDERS[p](messages);
+      }
+    } catch (err) {
+      logger.warn(`AI fallback ${p} 失败: ${err.message}`);
+    }
+  }
+  return '抱歉，AI 客服暂时不可用。如需帮助，请拨打客服电话或留言，我们会尽快联系您。';
 }
 
 /**

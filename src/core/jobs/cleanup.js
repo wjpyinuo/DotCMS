@@ -2,6 +2,7 @@
 import prisma from '../../database/prisma/client.js';
 import { getConfig } from '../config.js';
 import { logger } from '../../utils/logger.js';
+import { cleanupAntiCheatRecords } from '../../middleware/antiCheat.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -168,6 +169,51 @@ registerJob('log_rotation', async () => {
   }
 
   return { rotated, maxSizeMb: maxSize };
+}, 86400000);
+
+/**
+ * 8. 防作弊记录清理
+ */
+registerJob('anti_cheat', async () => {
+  cleanupAntiCheatRecords();
+  logger.info('[Cleanup] 防作弊记录清理完成');
+  return { cleaned: true };
+}, 3600000);
+
+/**
+ * 9. 过期抽奖活动自动结束
+ */
+registerJob('expired_lottery', async () => {
+  const now = new Date();
+  const result = await prisma.lotteryActivity.updateMany({
+    where: {
+      status: 1,
+      endTime: { lt: now },
+    },
+    data: { status: 3 },
+  });
+  if (result.count > 0) {
+    logger.info(`[Cleanup] 自动结束过期抽奖活动: ${result.count} 个`);
+  }
+  return { closed: result.count };
+}, 3600000);
+
+/**
+ * 10. 过期中奖记录标记
+ */
+registerJob('expired_prizes', async () => {
+  const now = new Date();
+  const result = await prisma.lotteryRecord.updateMany({
+    where: {
+      status: 0,
+      expiresAt: { lt: now },
+    },
+    data: { status: 3 },
+  });
+  if (result.count > 0) {
+    logger.info(`[Cleanup] 标记过期奖品: ${result.count} 条`);
+  }
+  return { expired: result.count };
 }, 86400000);
 
 /**

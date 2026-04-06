@@ -3,6 +3,15 @@ import prisma from '../../database/prisma/client.js';
 import { success, paginate } from '../../utils/response.js';
 import { logger } from '../../utils/logger.js';
 
+// 操作日志记录
+async function logAction(userId, action, detail, ip) {
+  try {
+    await prisma.operationLog.create({
+      data: { userId, action, module: 'lottery', detail, ip: ip || '' },
+    });
+  } catch {}
+}
+
 // ========== 活动管理 ==========
 
 /**
@@ -463,6 +472,19 @@ export async function draw(req, res, next) {
           ]);
         }
       }
+    }
+
+    // 记录操作日志
+    logAction(userId, 'lottery_draw', `抽奖活动 ${activity.name} - ${isWin ? '中奖: ' + selectedPrize.name : '未中奖'}`, req.ip);
+
+    // WebSocket 广播中奖
+    if (isWin) {
+      try {
+        const wsServer = req.app.get('wsServer');
+        if (wsServer) {
+          wsServer.broadcastWin(activityId, selectedPrize.name);
+        }
+      } catch {}
     }
 
     res.json(success({

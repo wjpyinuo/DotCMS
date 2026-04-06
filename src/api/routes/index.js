@@ -30,6 +30,8 @@ import * as plugin from '../controllers/plugin.controller.js';
 import * as oauth from '../controllers/oauth.controller.js';
 import * as cs from '../controllers/customerService.controller.js';
 import * as lottery from '../controllers/lottery.controller.js';
+import { lotteryAntiCheat } from '../../middleware/antiCheat.js';
+import { apiCache } from '../../middleware/cache.js';
 import { installerRouter } from '../../core/installer/index.js';
 
 const router = express.Router();
@@ -252,9 +254,9 @@ router.get('/customer-service/stats', authGuard, cs.stats);
 
 // ========== 抽奖系统 ==========
 // 前台
-router.get('/lottery/active', lottery.activeActivities);
+router.get('/lottery/active', apiCache(60), lottery.activeActivities);
 router.get('/lottery/activities/:id', lottery.getActivity);
-router.post('/lottery/activities/:activityId/draw', authGuard, lottery.draw);
+router.post('/lottery/activities/:activityId/draw', authGuard, lotteryAntiCheat(), lottery.draw);
 router.get('/lottery/my-draws', authGuard, lottery.myDraws);
 router.get('/lottery/my-records', authGuard, lottery.myRecords);
 router.post('/lottery/records/:id/claim', authGuard, lottery.claimPrize);
