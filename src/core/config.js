@@ -9,6 +9,7 @@
  */
 import prisma from '../database/prisma/client.js';
 import { logger } from '../utils/logger.js';
+import { cache } from './cache/index.js';
 
 // ---- 默认配置定义 ----
 const DEFAULT_CONFIGS = {
@@ -65,36 +66,27 @@ const DEFAULT_CONFIGS = {
   'cache.ttl':     { value: '3600', group: 'cache' },
 };
 
-// ---- 内存缓存 ----
-let configCache = new Map();
-let cacheExpiry = 0;
-const CACHE_TTL = 60_000; // 1 分钟
-
 /**
- * 获取配置值（带缓存）
+ * 获取配置值（通过统一缓存层）
  */
 export async function getConfig(key, defaultValue = null) {
-  // 检查缓存
-  if (Date.now() < cacheExpiry && configCache.has(key)) {
-    return configCache.get(key);
-  }
+  const cacheKey = `config:${key}`;
 
-  try {
-    const config = await prisma.systemConfig.findUnique({ where: { key } });
-    const value = config?.value ?? DEFAULT_CONFIGS[key]?.value ?? defaultValue;
-    configCache.set(key, value);
-    cacheExpiry = Date.now() + CACHE_TTL;
-    return value;
-  } catch {
-    return DEFAULT_CONFIGS[key]?.value ?? defaultValue;
-  }
+  return cache.remember(cacheKey, 300, async () => {
+    try {
+      const config = await prisma.systemConfig.findUnique({ where: { key } });
+      return config?.value ?? DEFAULT_CONFIGS[key]?.value ?? defaultValue;
+    } catch {
+      return DEFAULT_CONFIGS[key]?.value ?? defaultValue;
+    }
+  });
 }
 
 /**
  * 设置配置值
  */
 export async function setConfig(key, value, group = 'general') {
-  configCache.delete(key); // 清除缓存
+  await cache.delete(`config:${key}`);
   return prisma.systemConfig.upsert({
     where: { key },
     update: { value: String(value), updatedAt: new Date() },
@@ -107,7 +99,7 @@ export async function setConfig(key, value, group = 'general') {
  */
 export async function setConfigs(configs) {
   const promises = Object.entries(configs).map(([key, value]) => {
-    configCache.delete(key);
+    cache.delete(`config:${key}`);
     return prisma.systemConfig.upsert({
       where: { key },
       update: { value: String(value), updatedAt: new Date() },
@@ -168,8 +160,11 @@ export async function initDefaultConfigs() {
 /**
  * 清除配置缓存
  */
-export function clearConfigCache() {
-  configCache.clear();
+export async function clearConfigCache() {
+  const keys = await cache.keys('config:*');
+  for (const key of keys) {
+    await cache.delete(key);
+  }
 }
 
 export { DEFAULT_CONFIGS };

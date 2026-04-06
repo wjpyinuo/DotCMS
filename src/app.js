@@ -39,6 +39,10 @@ import {
   csrfProtection,
 } from './middleware/security.js';
 import prisma from './database/prisma/client.js';
+import { cache } from './core/cache/index.js';
+import { eventBus, Events } from './core/events.js';
+import { queue, registerBuiltinJobs } from './core/queue/index.js';
+import { container } from './core/container/index.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -213,20 +217,80 @@ httpServer.listen(PORT, async () => {
   logger.info(`🔧 环境: ${process.env.NODE_ENV || 'development'}`);
   logger.info(`💾 数据库: MySQL`);
 
+  // 初始化缓存系统
+  await cache.init();
+
+  // 注册服务容器
+  container.instance('db', prisma);
+  container.instance('events', eventBus);
+  container.instance('cache', cache);
+
+  // 注册队列处理器并启动
+  registerBuiltinJobs();
+  queue.start();
+
+  // 注册事件监听器（业务解耦）
+  registerEventListeners();
+
   // 启动定时清理任务
   startCleanupScheduler();
+
+  logger.info(`🚀 所有子系统就绪`);
 });
+
+// ================================================================
+// 事件监听器（模块间解耦通信）
+// ================================================================
+function registerEventListeners() {
+  // 用户注册 → 发送欢迎消息
+  eventBus.on(Events.USER_REGISTERED, async ({ user }) => {
+    try {
+      await prisma.message.create({
+        data: {
+          userId: user.id,
+          title: '欢迎注册！',
+          content: `欢迎 ${user.nickname}，您的账号已创建成功。`,
+          type: 'system',
+        },
+      });
+    } catch (err) {
+      logger.error('注册欢迎消息失败:', err.message);
+    }
+  });
+
+  // 文章删除 → 清除相关缓存
+  eventBus.on(Events.ARTICLE_DELETED, async ({ record }) => {
+    await cache.delete(`article:${record.id}`);
+    await cache.delete('sitemap');
+  });
+
+  // 配置更新 → 清除配置缓存
+  eventBus.on(Events.CONFIG_UPDATED, async () => {
+    const { clearConfigCache } = await import('./core/config.js');
+    clearConfigCache();
+  });
+
+  logger.debug(`事件监听器已注册: ${eventBus.getEventInfo().length} 个事件`);
+}
 
 // ================================================================
 // 优雅关闭
 // ================================================================
 const shutdown = async (signal) => {
   logger.info(`收到 ${signal}，正在优雅关闭...`);
+
+  // 停止队列消费者
+  queue.stop();
+
+  // 关闭 HTTP
   httpServer.close(() => {
     logger.info('HTTP 服务已关闭');
   });
+
+  // 断开数据库
   await prisma.$disconnect();
   logger.info('数据库连接已断开');
+
   process.exit(0);
 };
 

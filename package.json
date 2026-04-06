@@ -16,7 +16,11 @@
     "admin:dev": "cd admin && npm run dev",
     "admin:build": "cd admin && npm run build",
     "test": "node --test tests/*.test.js",
-    "encrypt": "node src/core/security/encrypt-cli.js"
+    "encrypt": "node src/core/security/encrypt-cli.js",
+    "make": "node src/core/cli/index.js",
+    "make:model": "node src/core/cli/index.js make:model",
+    "make:controller": "node src/core/cli/index.js make:controller",
+    "make:all": "node src/core/cli/index.js make:all"
   },
   "dependencies": {
     "@prisma/client": "^5.20.0",
