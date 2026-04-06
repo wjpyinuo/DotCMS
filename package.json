@@ -54,7 +54,7 @@
     "node-cache": "^5.1.2",
     "nunjucks": "^3.2.4",
     "sharp": "^0.33.5",
-    "sitemap": "^8.0.0",
+    "sitemap": "^9.0.1",
     "swagger-ui-express": "^5.0.1",
     "typescript": "^5.7.0",
     "uuid": "^10.0.0",
