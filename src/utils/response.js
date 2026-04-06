@@ -6,6 +6,11 @@
 /**
  * 成功响应
  */
+/**
+ * 成功响应
+ * @param {any} data - 响应数据
+ * @param {string} message - 提示消息
+ */
 export function success(data = null, message = '操作成功') {
   return { code: 0, message, data };
 }

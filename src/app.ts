@@ -14,6 +14,51 @@
 import dotenv from 'dotenv';
 dotenv.config();
 
+// ================================================================
+// 启动安全校验 — 生产环境强制要求安全配置
+// ================================================================
+
+function validateSecurityConfig(): void {
+  const IS_PROD = process.env.NODE_ENV === 'production';
+  const errors: string[] = [];
+
+  const weakSecrets = [
+    'change-me', 'changeme', 'secret', 'password', '123456',
+    'change-me-to-a-random-string', 'default', 'test',
+  ];
+
+  const jwtSecret = process.env.JWT_SECRET || '';
+  if (!jwtSecret) {
+    errors.push('JWT_SECRET 环境变量未设置');
+  } else if (IS_PROD && (jwtSecret.length < 32 || weakSecrets.some(w => jwtSecret.toLowerCase().includes(w)))) {
+    errors.push('JWT_SECRET 强度不足：生产环境要求 ≥32 字符且不含常见弱密码');
+  }
+
+  const encKey = process.env.ENCRYPTION_KEY || '';
+  if (!encKey) {
+    errors.push('ENCRYPTION_KEY 环境变量未设置');
+  } else if (IS_PROD && (encKey.length < 32 || weakSecrets.some(w => encKey.toLowerCase().includes(w)))) {
+    errors.push('ENCRYPTION_KEY 强度不足：生产环境要求 ≥32 字符且不含常见弱密码');
+  }
+
+  if (!process.env.DATABASE_URL) {
+    errors.push('DATABASE_URL 环境变量未设置');
+  }
+
+  if (IS_PROD && !process.env.CORS_ORIGIN) {
+    logger.warn('[Security] 生产环境未设置 CORS_ORIGIN，CORS 将拒绝所有跨域请求');
+  }
+
+  if (errors.length > 0) {
+    logger.error('[Security] 启动校验失败:');
+    errors.forEach(e => logger.error(`  ❌ ${e}`));
+    process.exit(1);
+  }
+}
+
+// 先校验再加载其他模块
+validateSecurityConfig();
+
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import compression from 'compression';
@@ -158,8 +203,44 @@ async function bootstrap(): Promise<void> {
   app.set('view engine', 'njk');
 
   // ================================================================
-  // 第五层：安装检查 + 域名守卫
+  // 第五层：安装检查 + 域名守卫（带缓存，避免每次请求查 DB）
   // ================================================================
+
+  // 安装状态缓存（60秒有效）
+  let _installedCache: { value: boolean; at: number } | null = null;
+  const INSTALLED_CACHE_TTL = 60_000;
+
+  async function checkInstallationCached(): Promise<boolean> {
+    const now = Date.now();
+    if (_installedCache && now - _installedCache.at < INSTALLED_CACHE_TTL) {
+      return _installedCache.value;
+    }
+    const value = await checkInstallation();
+    _installedCache = { value, at: now };
+    return value;
+  }
+
+  // 域名白名单缓存（5分钟有效）
+  const _domainCache: Map<string, { value: boolean; at: number }> = new Map();
+  const DOMAIN_CACHE_TTL = 5 * 60_000;
+
+  async function domainGuardCached(hostname: string): Promise<boolean> {
+    const now = Date.now();
+    const cached = _domainCache.get(hostname);
+    if (cached && now - cached.at < DOMAIN_CACHE_TTL) {
+      return cached.value;
+    }
+    const value = await domainGuard(hostname);
+    _domainCache.set(hostname, { value, at: now });
+    // 防止内存泄漏
+    if (_domainCache.size > 100) {
+      for (const [k, v] of _domainCache) {
+        if (now - v.at > DOMAIN_CACHE_TTL) _domainCache.delete(k);
+      }
+    }
+    return value;
+  }
+
   app.use(async (req, res, next) => {
     if (req.path.startsWith('/install')) return next();
     if (req.path.match(/\.(css|js|png|jpg|jpeg|gif|svg|ico|woff2?|ttf|eot)$/)) {
@@ -167,10 +248,10 @@ async function bootstrap(): Promise<void> {
     }
 
     try {
-      const installed = await checkInstallation();
+      const installed = await checkInstallationCached();
       if (!installed) return res.redirect('/install');
 
-      const allowed = await domainGuard(req.hostname);
+      const allowed = await domainGuardCached(req.hostname);
       if (!allowed) return res.status(403).send('域名未授权');
 
       next();
@@ -255,12 +336,12 @@ async function bootstrap(): Promise<void> {
   // ================================================================
   // 启动 HTTP + WebSocket
   // ================================================================
-  const http = createServer(app);
-  httpServer = http;
-  http.timeout = 30_000;
-  http.keepAliveTimeout = 65_000;
+  const server = createServer(app);
+  httpServer = server;
+  server.timeout = 30_000;
+  server.keepAliveTimeout = 65_000;
 
-  const wsServer = new WebSocketServer(http);
+  const wsServer = new WebSocketServer(server);
   app.set('wsServer', wsServer);
 
   // ================================================================
@@ -285,7 +366,7 @@ async function bootstrap(): Promise<void> {
   // ================================================================
   // 服务启动
   // ================================================================
-  http.listen(PORT, async () => {
+  server.listen(PORT, async () => {
     logger.info(`🏗️  Qidot CMS v2.1.0 启动成功 - http://localhost:${PORT}`);
     logger.info(`📊 后台管理 - http://localhost:${PORT}/admin`);
     logger.info(`📚 API 文档 - http://localhost:${PORT}/api/docs`);

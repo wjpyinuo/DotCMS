@@ -17,7 +17,7 @@
     "db:studio": "prisma studio",
     "admin:dev": "cd admin && npm run dev",
     "admin:build": "cd admin && npm run build",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "tsx --test tests/*.test.js",
     "encrypt": "tsx src/core/security/encrypt-cli.ts",
     "make": "tsx src/core/cli/index.ts",
     "make:model": "tsx src/core/cli/index.ts make:model",

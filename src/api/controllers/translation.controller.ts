@@ -4,7 +4,7 @@
 
 import prisma from '../../database/prisma/client';
 import { AppError } from '../../core/app-error';
-import { success, list } from '../../utils/response';
+import { success } from '../../utils/response';
 import { hooks, HookEvents } from '../../core/events';
 import { logger } from '../../utils/logger';
 import type { Request, Response } from 'express';
@@ -35,11 +35,11 @@ export async function getArticleTranslation(req: Request, res: Response): Promis
       select: { title: true, excerpt: true, content: true, seoTitle: true, seoKeywords: true, seoDesc: true },
     });
     if (!article) throw AppError.notFound('文章不存在');
-    success(res, { locale, isFallback: true, fallbackLocale: 'zh-CN', ...article });
+    res.json(success({ locale, isFallback: true, fallbackLocale: 'zh-CN', ...article }));
     return;
   }
 
-  success(res, { ...translation, isFallback: false });
+  res.json(success({ ...translation, isFallback: false }));
 }
 
 export async function listArticleTranslations(req: Request, res: Response): Promise<void> {
@@ -53,13 +53,13 @@ export async function listArticleTranslations(req: Request, res: Response): Prom
   const existing = new Set(translations.map((t: { locale: string }) => t.locale));
   const missing = SUPPORTED_LOCALES.filter(l => !existing.has(l));
 
-  success(res, { translations, missing: [...missing], supported: [...SUPPORTED_LOCALES] });
+  res.json(success({ translations, missing: [...missing], supported: [...SUPPORTED_LOCALES] }));
 }
 
 export async function upsertArticleTranslation(req: Request, res: Response): Promise<void> {
   const id = req.params.id as string;
   const locale = req.params.locale as string;
-  const userId = req.user?.id;
+  const userId = (req as any).user?.id;
   validateLocale(locale);
   if (!userId) throw AppError.unauthorized();
 
@@ -84,7 +84,7 @@ export async function upsertArticleTranslation(req: Request, res: Response): Pro
 
   await hooks.trigger(HookEvents.ARTICLE_TRANSLATION_UPDATE, { articleId: id, locale, translationId: translation.id });
   logger.info(`[i18n] 文章 ${id} ${locale} 翻译已更新`);
-  success(res, translation, '翻译已保存');
+  res.json(success(translation, '翻译已保存'));
 }
 
 export async function deleteArticleTranslation(req: Request, res: Response): Promise<void> {
@@ -93,7 +93,7 @@ export async function deleteArticleTranslation(req: Request, res: Response): Pro
   validateLocale(locale);
 
   await prisma.articleTranslation.delete({ where: { articleId_locale: { articleId: id, locale } } });
-  success(res, null, '翻译已删除');
+  res.json(success(null, '翻译已删除'));
 }
 
 // ===== 页面翻译 =====
@@ -113,11 +113,11 @@ export async function getPageTranslation(req: Request, res: Response): Promise<v
       select: { title: true, content: true, seoTitle: true, seoKeywords: true, seoDesc: true },
     });
     if (!page) throw AppError.notFound('页面不存在');
-    success(res, { locale, isFallback: true, fallbackLocale: 'zh-CN', ...page });
+    res.json(success({ locale, isFallback: true, fallbackLocale: 'zh-CN', ...page }));
     return;
   }
 
-  success(res, { ...translation, isFallback: false });
+  res.json(success({ ...translation, isFallback: false }));
 }
 
 export async function upsertPageTranslation(req: Request, res: Response): Promise<void> {
@@ -145,9 +145,9 @@ export async function upsertPageTranslation(req: Request, res: Response): Promis
   });
 
   await hooks.trigger(HookEvents.PAGE_TRANSLATION_UPDATE, { pageId: id, locale });
-  success(res, translation, '翻译已保存');
+  res.json(success(translation, '翻译已保存'));
 }
 
 export function getSupportedLocales(_req: Request, res: Response): void {
-  list(res, [...SUPPORTED_LOCALES]);
+  res.json(success([...SUPPORTED_LOCALES]));
 }
