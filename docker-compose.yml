@@ -1,5 +1,8 @@
 version: '3.8'
 
+# ⚠️  部署前必须配置 .env 文件，参见下方 required 变量
+# cp .env.example .env && vim .env
+
 services:
   app:
     build: .
@@ -9,9 +12,9 @@ services:
       - "${PORT:-3000}:3000"
     environment:
       - NODE_ENV=production
-      - DATABASE_URL=mysql://qidot:${MYSQL_PASSWORD:-qidot_secret}@db:3306/qidot_cms?charset=utf8mb4
-      - JWT_SECRET=${JWT_SECRET:-change-me-in-production}
-      - ENCRYPTION_KEY=${ENCRYPTION_KEY:-change-me-in-production}
+      - DATABASE_URL=mysql://qidot:${MYSQL_PASSWORD}@db:3306/qidot_cms?charset=utf8mb4
+      - JWT_SECRET=${JWT_SECRET}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY}
       - SITE_URL=${SITE_URL:-http://localhost:3000}
     volumes:
       - uploads:/app/uploads
@@ -23,14 +26,14 @@ services:
       - qidot-net
 
   db:
-    image: mysql:8.0
+    image: mysql:8.4
     container_name: qidot-db
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_secret}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: qidot_cms
       MYSQL_USER: qidot
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-qidot_secret}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
     ports:
       - "${MYSQL_PORT:-3306}:3306"
     volumes:
@@ -40,7 +43,7 @@ services:
       --character-set-server=utf8mb4
       --collation-server=utf8mb4_unicode_ci
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-root_secret}"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
       interval: 10s
       timeout: 5s
       retries: 5

@@ -3,10 +3,10 @@
   "version": "2.0.0",
   "description": "奇点全站 - 企业级智能建站系统",
   "type": "module",
-  "main": "src/app.js",
+  "main": "dist/app.js",
   "scripts": {
     "dev": "tsx watch src/app.ts",
-    "start": "NODE_ENV=production tsx src/app.ts",
+    "start": "NODE_ENV=production node dist/app.js",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "db:generate": "prisma generate",
@@ -29,15 +29,6 @@
   },
   "dependencies": {
     "@prisma/client": "^5.20.0",
-    "@types/bcryptjs": "^2.4.6",
-    "@types/compression": "^1.8.1",
-    "@types/cookie-parser": "^1.4.10",
-    "@types/cors": "^2.8.19",
-    "@types/express": "^5.0.6",
-    "@types/jsonwebtoken": "^9.0.10",
-    "@types/morgan": "^1.9.10",
-    "@types/multer": "^2.1.0",
-    "@types/node": "^25.5.2",
     "bcryptjs": "^2.4.3",
     "compression": "^1.7.4",
     "cookie-parser": "^1.4.6",
@@ -63,18 +54,27 @@
     "sharp": "^0.33.5",
     "sitemap": "^8.0.0",
     "swagger-ui-express": "^5.0.1",
-    "typescript": "^6.0.2",
+    "typescript": "^5.7.0",
     "uuid": "^10.0.0",
     "winston": "^3.14.0"
   },
   "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/compression": "^1.8.1",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
     "@types/jsdom": "^28.0.1",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/morgan": "^1.9.10",
+    "@types/multer": "^2.1.0",
+    "@types/node": "^22.0.0",
     "@types/nunjucks": "^3.2.6",
     "@types/swagger-ui-express": "^4.1.8",
     "prisma": "^5.20.0",
     "tsx": "^4.21.0"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
   }
 }

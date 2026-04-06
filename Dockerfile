@@ -14,8 +14,8 @@ COPY . .
 # 生成 Prisma Client
 RUN npx prisma generate
 
-# 构建 TypeScript
-RUN npx tsc --noEmit || true
+# 编译 TypeScript → dist/
+RUN npx tsc
 
 # 构建后台管理前端
 WORKDIR /app/admin
@@ -33,8 +33,8 @@ RUN apk add --no-cache tini
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package*.json ./
 
-# 复制源码
-COPY --from=builder /app/src ./src
+# 复制编译产物（替代复制 TS 源码）
+COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/templates ./templates
 COPY --from=builder /app/scripts ./scripts
 COPY --from=builder /app/config ./config
@@ -42,9 +42,6 @@ COPY --from=builder /app/config ./config
 # 复制 Prisma schema 和生成的 client
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
-
-# 复制配置文件
-COPY --from=builder /app/config ./config
 
 # 复制后台前端（构建产物）
 COPY --from=builder /app/admin/dist ./admin/dist
@@ -59,5 +56,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
 EXPOSE 3000
 
 ENTRYPOINT ["/sbin/tini", "--"]
-# 使用 tsx 运行 TypeScript 源码（单一入口）
-CMD ["npx", "tsx", "src/app.ts"]
+CMD ["node", "dist/app.js"]
