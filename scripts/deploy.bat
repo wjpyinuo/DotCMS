@@ -97,9 +97,11 @@ echo [5/7] 配置环境...
 if not exist "%APP_DIR%\.env" (
     copy "%APP_DIR%\.env.example" "%APP_DIR%\.env" >nul
     
-    :: 生成随机 JWT 密钥
+    :: 生成随机密钥
     set JWT_KEY=%random%%random%%random%%random%%random%%random%
+    set ENC_KEY=%random%%random%%random%%random%%random%%random%
     powershell -Command "(Get-Content '%APP_DIR%\.env') -replace 'your-super-secret-key-change-this', '%JWT_KEY%' | Set-Content '%APP_DIR%\.env'"
+    powershell -Command "(Get-Content '%APP_DIR%\.env') -replace 'your-encryption-key-change-this', '%ENC_KEY%' | Set-Content '%APP_DIR%\.env'"
     
     echo    ✅ .env 已生成
     echo    ⚠️  请编辑 %APP_DIR%\.env 配置 AI_API_KEY 等信息

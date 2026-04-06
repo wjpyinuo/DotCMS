@@ -94,10 +94,12 @@ Write-Step "[5/8] 配置环境变量..."
 if (-not (Test-Path "$InstallDir\.env")) {
     Copy-Item "$InstallDir\.env.example" "$InstallDir\.env"
     
-    # 生成随机 JWT
+    # 生成随机密钥
     $jwt = -join ((1..64) | ForEach-Object { '{0:x}' -f (Get-Random -Max 16) })
+    $encKey = -join ((1..64) | ForEach-Object { '{0:x}' -f (Get-Random -Max 16) })
     $env_content = Get-Content "$InstallDir\.env" -Raw
     $env_content = $env_content -replace 'your-super-secret-key-change-this', $jwt
+    $env_content = $env_content -replace 'your-encryption-key-change-this', $encKey
     
     if ($Domain) {
         $env_content = $env_content -replace 'http://localhost:3000', "https://$Domain"
