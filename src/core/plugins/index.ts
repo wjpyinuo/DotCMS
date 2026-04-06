@@ -113,14 +113,51 @@ export async function triggerWebhook(event, payload) {
 // ========== 插件加载器 ==========
 const PLUGINS_DIR = path.resolve(__dirname, '..', '..', 'plugins');
 
+export interface PluginContext {
+  hook: <T>(event: string, id: string, handler: (data: T, ctx: unknown) => Promise<T>, priority?: number) => void;
+  trigger: <T>(event: string, data: T, ctx?: unknown) => Promise<T>;
+  logger: typeof import('../../utils/logger.js').logger;
+  prisma: typeof import('../../database/prisma/client.js').default;
+  config: {
+    get: (key: string, defaultValue?: string) => Promise<string | null>;
+    set: (key: string, value: string) => Promise<void>;
+  };
+}
+
 /**
- * 加载所有已安装插件
+ * 加载所有已安装插件（上下文感知版）
+ * @param ctx - 由 app.ts 传入的依赖上下文
  */
-export async function loadPlugins() {
+export async function loadPlugins(ctx?: PluginContext): Promise<void> {
   if (!fs.existsSync(PLUGINS_DIR)) {
     fs.mkdirSync(PLUGINS_DIR, { recursive: true });
     return;
   }
+
+  // 如果没有传入上下，使用模块内部的 hook/trigger/prisma
+  const pluginCtx: PluginContext = ctx ?? {
+    hook: <T>(event: string, id: string, handler: (data: T, c: unknown) => Promise<T>, priority?: number) => {
+      hook(event, id, handler as never, priority);
+    },
+    trigger: async <T>(event: string, data: T, c?: unknown) => {
+      return trigger(event, data, c);
+    },
+    logger,
+    prisma,
+    config: {
+      get: async (key: string, defaultValue?: string) => {
+        const row = await prisma.systemConfig.findUnique({ where: { key } }).catch(() => null);
+        return (row as { value?: string } | null)?.value ?? defaultValue ?? null;
+      },
+      set: async (key: string, value: string) => {
+        await prisma.systemConfig.upsert({
+          where: { key },
+          update: { value, updatedAt: new Date() },
+          create: { key, value, group: key.split('.')[0] || 'general' },
+        }).catch((err: Error) => logger.error('[Plugin] config.set 失败:', err));
+      },
+    },
+  };
 
   const entries = fs.readdirSync(PLUGINS_DIR, { withFileTypes: true });
   for (const entry of entries) {
@@ -134,23 +171,25 @@ export async function loadPlugins() {
     try {
       const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
 
-      // 检查是否禁用
-      const dbPlugin = await prisma.$queryRaw`
-        SELECT * FROM Plugin WHERE slug = ${manifest.slug} AND isActive = 1
-      `.catch(() => []);
-
-      if (dbPlugin && dbPlugin.length === 0) continue;
+      // 检查是否禁用（跳过原始查询，由调用方控制）
+      if (ctx) {
+        // 使用 prisma 查询
+        const dbPlugin = await pluginCtx.prisma.plugin.findFirst({
+          where: { slug: manifest.slug, isActive: true },
+        }).catch(() => null);
+        if (!dbPlugin) continue;
+      }
 
       const mainPath = path.join(pluginDir, manifest.main || 'index.js');
       if (!fs.existsSync(mainPath)) continue;
 
       const plugin = await import(mainPath);
       if (plugin.default && typeof plugin.default.install === 'function') {
-        await plugin.default.install({ hook, trigger, logger, prisma });
-        logger.info(`[Plugin] 已加载: ${manifest.name} v${manifest.version}`);
+        await plugin.default.install(pluginCtx);
+        pluginCtx.logger.info(`[Plugin] 已加载: ${manifest.name} v${manifest.version}`);
       }
     } catch (err) {
-      logger.error(`[Plugin] 加载失败: ${entry.name}`, err);
+      pluginCtx.logger.error(`[Plugin] 加载失败: ${entry.name}`, err);
     }
   }
 }

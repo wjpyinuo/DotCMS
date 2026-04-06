@@ -83,6 +83,7 @@ import { initRichText } from './services/richText.service';
 import { checkInstallation } from './core/installer/check';
 import { domainGuard } from './core/security/domain';
 import { startCleanupScheduler, stopCleanupScheduler } from './core/jobs/cleanup';
+import { loadPlugins } from './core/plugins/index.js';
 import { WebSocketServer } from './core/websocket';
 import { apiRouter } from './api/routes/index';
 import { templateRouter } from './core/template/router';
@@ -413,7 +414,34 @@ async function bootstrap(): Promise<void> {
     startCleanupScheduler();
 
     // 加载插件
-    await loadPlugins();
+    await loadPlugins({
+      hook: <T>(event: string, id: string, handler: (data: T, ctx: unknown) => Promise<T>, priority?: number) => {
+        hooks.register(event, id, handler, priority);
+      },
+      trigger: async <T>(event: string, data: T, ctx?: unknown) => {
+        return hooks.trigger(event, data, ctx as Record<string, unknown>);
+      },
+      logger,
+      prisma,
+      config: {
+        get: async (key: string, defaultValue?: string) => {
+          const cache = getCache();
+          return cache.remember(`config:${key}`, 300, async () => {
+            const cfg = await prisma.systemConfig.findUnique({ where: { key } });
+            return cfg?.value ?? defaultValue ?? null;
+          });
+        },
+        set: async (key: string, value: string) => {
+          const cache = getCache();
+          await cache.delete(`config:${key}`);
+          await prisma.systemConfig.upsert({
+            where: { key },
+            update: { value, updatedAt: new Date() },
+            create: { key, value, group: key.split('.')[0] || 'general' },
+          });
+        },
+      },
+    });
 
     logger.info(`🚀 所有子系统就绪`);
   });
@@ -457,72 +485,6 @@ function registerEventListeners(): void {
   });
 
   logger.debug(`[EventBus] 监听器已注册: ${eventBus.getEventInfo().length} 个事件`);
-}
-
-// ================================================================
-// 插件加载
-// ================================================================
-
-async function loadPlugins(): Promise<void> {
-  const fs = await import('node:fs');
-  const pluginsDir = path.join(ROOT, 'src', 'plugins');
-
-  if (!fs.existsSync(pluginsDir)) return;
-
-  const entries = fs.readdirSync(pluginsDir, { withFileTypes: true });
-
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-
-    const pluginDir = path.join(pluginsDir, entry.name);
-    const manifestPath = path.join(pluginDir, 'plugin.json');
-
-    if (!fs.existsSync(manifestPath)) continue;
-
-    try {
-      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
-      const mainPath = path.join(pluginDir, manifest.main || 'index.js');
-
-      if (!fs.existsSync(mainPath)) continue;
-
-      const plugin = await import(mainPath);
-      if (plugin.default && typeof plugin.default.install === 'function') {
-        const pluginCtx = {
-          hook: <T>(event: string, id: string, handler: (data: T, ctx: unknown) => Promise<T>, priority?: number) => {
-            hooks.register(event, id, handler, priority);
-          },
-          trigger: async <T>(event: string, data: T, ctx?: unknown) => {
-            return hooks.trigger(event, data, ctx as Record<string, unknown>);
-          },
-          logger: console,
-          prisma,
-          config: {
-            get: async (key: string, defaultValue?: string) => {
-              const cache = getCache();
-              return cache.remember(`config:${key}`, 300, async () => {
-                const cfg = await prisma.systemConfig.findUnique({ where: { key } });
-                return cfg?.value ?? defaultValue ?? null;
-              });
-            },
-            set: async (key: string, value: string) => {
-              const cache = getCache();
-              await cache.delete(`config:${key}`);
-              await prisma.systemConfig.upsert({
-                where: { key },
-                update: { value, updatedAt: new Date() },
-                create: { key, value, group: key.split('.')[0] || 'general' },
-              });
-            },
-          },
-        };
-
-        await plugin.default.install(pluginCtx);
-        logger.info(`[Plugin] 已加载: ${manifest.name} v${manifest.version}`);
-      }
-    } catch (err) {
-      logger.error(`[Plugin] 加载失败: ${entry.name}`, err);
-    }
-  }
 }
 
 // ================================================================
