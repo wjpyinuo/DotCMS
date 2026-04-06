@@ -33,6 +33,7 @@ Thumbs.db
 # 构建产物
 admin/dist/
 admin/node_modules/
+dist/
 
 # 临时文件
 tmp/

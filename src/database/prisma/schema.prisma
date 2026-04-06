@@ -450,6 +450,100 @@ model Message {
   @@map("messages")
 }
 
+// ========== 内容版本控制 ==========
+model ArticleRevision {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  articleId   String   @db.VarChar(36)
+  version     Int
+  title       String   @db.VarChar(200)
+  content     String   @default("") @db.LongText
+  excerpt     String   @default("") @db.Text
+  cover       String   @default("") @db.VarChar(500)
+  seoTitle    String   @default("") @db.VarChar(200)
+  seoKeywords String   @default("") @db.VarChar(500)
+  seoDesc     String   @default("") @db.VarChar(500)
+  status      Int      @default(0)
+  changeNote  String   @default("") @db.VarChar(500)
+  authorId    String   @db.VarChar(36)
+  createdAt   DateTime @default(now())
+
+  @@unique([articleId, version])
+  @@index([articleId])
+  @@index([createdAt])
+  @@map("article_revisions")
+}
+
+model PageRevision {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  pageId      String   @db.VarChar(36)
+  version     Int
+  title       String   @db.VarChar(200)
+  content     String   @default("") @db.LongText
+  template    String   @default("default") @db.VarChar(50)
+  seoTitle    String   @default("") @db.VarChar(200)
+  seoKeywords String   @default("") @db.VarChar(500)
+  seoDesc     String   @default("") @db.VarChar(500)
+  status      Int      @default(0)
+  changeNote  String   @default("") @db.VarChar(500)
+  authorId    String   @db.VarChar(36)
+  createdAt   DateTime @default(now())
+
+  @@unique([pageId, version])
+  @@index([pageId])
+  @@map("page_revisions")
+}
+
+// ========== 多语言内容 ==========
+model ArticleTranslation {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  articleId   String   @db.VarChar(36)
+  locale      String   @db.VarChar(10)
+  title       String   @db.VarChar(200)
+  excerpt     String   @default("") @db.Text
+  content     String   @default("") @db.LongText
+  seoTitle    String   @default("") @db.VarChar(200)
+  seoKeywords String   @default("") @db.VarChar(500)
+  seoDesc     String   @default("") @db.VarChar(500)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([articleId, locale])
+  @@index([articleId])
+  @@map("article_translations")
+}
+
+model PageTranslation {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  pageId      String   @db.VarChar(36)
+  locale      String   @db.VarChar(10)
+  title       String   @db.VarChar(200)
+  content     String   @default("") @db.LongText
+  seoTitle    String   @default("") @db.VarChar(200)
+  seoKeywords String   @default("") @db.VarChar(500)
+  seoDesc     String   @default("") @db.VarChar(500)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([pageId, locale])
+  @@index([pageId])
+  @@map("page_translations")
+}
+
+// ========== 内容工作流 ==========
+model WorkflowStep {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  entityType  String   @db.VarChar(20)   // article / page
+  entityId    String   @db.VarChar(36)
+  step        String   @db.VarChar(20)   // draft / review / approved / published / rejected
+  operatorId  String   @db.VarChar(36)
+  comment     String   @default("") @db.VarChar(500)
+  createdAt   DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([step])
+  @@map("workflow_steps")
+}
+
 // ========== 操作日志 ==========
 model OperationLog {
   id        Int      @id @default(autoincrement())
@@ -465,6 +559,19 @@ model OperationLog {
   @@index([module])
   @@index([createdAt])
   @@map("operation_logs")
+}
+
+// ========== CSRF 令牌 ==========
+model CsrfToken {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  token     String   @unique @db.VarChar(191)
+  sessionId String   @db.VarChar(128)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([sessionId])
+  @@index([expiresAt])
+  @@map("csrf_tokens")
 }
 
 // ========== 域名绑定 ==========

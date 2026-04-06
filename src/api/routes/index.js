@@ -39,6 +39,8 @@ import * as oauth from '../controllers/oauth.controller.js';
 import * as cs from '../controllers/customerService.controller.js';
 import * as lottery from '../controllers/lottery.controller.js';
 import * as system from '../controllers/system.controller.js';
+import * as revision from '../controllers/revision.controller.js';
+import * as translation from '../controllers/translation.controller.js';
 import { lotteryAntiCheat } from '../../middleware/antiCheat.js';
 import { apiCache } from '../../middleware/cache.js';
 import { getLogs } from '../middleware/log.js';
@@ -170,6 +172,26 @@ router.post('/articles', authGuard, requirePermission('article:create'), article
 router.put('/articles/:id', authGuard, requirePermission('article:update'), article.update);
 router.delete('/articles/:id', authGuard, requirePermission('article:delete'), article.remove);
 router.post('/articles/batch', authGuard, requirePermission('article:update'), article.batch);
+
+// ---- 文章版本控制 ----
+router.get('/articles/:id/revisions', authGuard, revision.listRevisions);
+router.get('/articles/:id/revisions/:version', authGuard, revision.getRevision);
+router.post('/articles/:id/revisions/:version/restore', authGuard, requirePermission('article:update'), revision.restoreRevision);
+router.get('/articles/:id/revisions/diff', authGuard, revision.diffRevisions);
+router.delete('/articles/:id/revisions/cleanup', authGuard, requirePermission('article:delete'), revision.cleanupRevisions);
+
+// ---- 文章多语言翻译 ----
+router.get('/articles/:id/translations', authGuard, translation.listArticleTranslations);
+router.get('/articles/:id/translations/:locale', translation.getArticleTranslation);
+router.put('/articles/:id/translations/:locale', authGuard, requirePermission('article:update'), translation.upsertArticleTranslation);
+router.delete('/articles/:id/translations/:locale', authGuard, requirePermission('article:delete'), translation.deleteArticleTranslation);
+
+// ---- 页面多语言翻译 ----
+router.get('/pages/:id/translations/:locale', translation.getPageTranslation);
+router.put('/pages/:id/translations/:locale', authGuard, requirePermission('page:update'), translation.upsertPageTranslation);
+
+// ---- 多语言配置 ----
+router.get('/locales', translation.getSupportedLocales);
 
 // ---- 分类管理 ----
 router.post('/categories', authGuard, requirePermission('category:create'), categoryRules.create, validate, category.create);
