@@ -42,7 +42,7 @@ async function seed() {
         roleId: adminRole.id,
       },
     });
-    console.log('   管理员账号: admin / admin123');
+    console.log('   管理员账号已创建（默认密码：admin123，部署后请立即修改！）');
   }
 
   // 默认导航

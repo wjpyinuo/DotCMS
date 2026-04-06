@@ -14,6 +14,11 @@ export async function list(req, res, next) {
       isTop, isRecommend, sort = 'createdAt', order = 'desc',
     } = req.query;
 
+    // 白名单校验 sort 和 order，防止注入
+    const allowedSorts = ['createdAt', 'updatedAt', 'viewCount', 'title', 'isTop', 'isRecommend', 'publishAt', 'sortOrder'];
+    const finalSort = allowedSorts.includes(sort) ? sort : 'createdAt';
+    const finalOrder = order === 'asc' ? 'asc' : 'desc';
+
     const where = {};
     if (keyword) {
       where.OR = [
@@ -36,7 +41,7 @@ export async function list(req, res, next) {
           tags: { select: { id: true, name: true } },
           _count: { select: { comments: true } },
         },
-        orderBy: { [sort]: order },
+        orderBy: { [finalSort]: finalOrder },
         skip: (Number(page) - 1) * Number(pageSize),
         take: Number(pageSize),
       }),

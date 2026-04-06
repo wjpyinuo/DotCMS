@@ -71,7 +71,7 @@ router.get('/', async (req, res) => {
       title: data.site.name,
     });
   } catch (err) {
-    res.status(500).send('模板渲染错误: ' + err.message);
+    res.status(500).send(process.env.NODE_ENV === 'production' ? '服务器内部错误' : '模板渲染错误: ' + err.message);
   }
 });
 
@@ -108,7 +108,7 @@ router.get('/articles', async (req, res) => {
       title: '文章列表',
     });
   } catch (err) {
-    res.status(500).send('模板渲染错误: ' + err.message);
+    res.status(500).send(process.env.NODE_ENV === 'production' ? '服务器内部错误' : '模板渲染错误: ' + err.message);
   }
 });
 
@@ -150,7 +150,7 @@ router.get('/articles/:slug', async (req, res) => {
       },
     });
   } catch (err) {
-    res.status(500).send('模板渲染错误: ' + err.message);
+    res.status(500).send(process.env.NODE_ENV === 'production' ? '服务器内部错误' : '模板渲染错误: ' + err.message);
   }
 });
 
@@ -177,7 +177,7 @@ router.get('/pages/:slug', async (req, res) => {
       },
     });
   } catch (err) {
-    res.status(500).send('模板渲染错误: ' + err.message);
+    res.status(500).send(process.env.NODE_ENV === 'production' ? '服务器内部错误' : '模板渲染错误: ' + err.message);
   }
 });
 
@@ -219,7 +219,7 @@ router.get('/products', async (req, res) => {
       title: '产品中心',
     });
   } catch (err) {
-    res.status(500).send('模板渲染错误: ' + err.message);
+    res.status(500).send(process.env.NODE_ENV === 'production' ? '服务器内部错误' : '模板渲染错误: ' + err.message);
   }
 });
 
@@ -346,7 +346,7 @@ router.get('/lottery/:id', async (req, res) => {
       title: activity.name,
     });
   } catch (err) {
-    res.status(500).send('模板渲染错误: ' + err.message);
+    res.status(500).send(process.env.NODE_ENV === 'production' ? '服务器内部错误' : '模板渲染错误: ' + err.message);
   }
 });
 

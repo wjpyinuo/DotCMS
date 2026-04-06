@@ -35,15 +35,41 @@ const PORT = process.env.PORT || 3000;
 
 // ========== 全局中间件 ==========
 app.use(helmet({
-  contentSecurityPolicy: false,
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'"],
+      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+      imgSrc: ["'self'", "data:", "blob:", "https:"],
+      fontSrc: ["'self'", "https://fonts.gstatic.com"],
+      connectSrc: ["'self'", "ws:", "wss:"],
+      frameSrc: ["'none'"],
+      objectSrc: ["'none'"],
+    },
+  },
   crossOriginEmbedderPolicy: false,
+  hsts: process.env.NODE_ENV === 'production' ? { maxAge: 31536000, includeSubDomains: true } : false,
 }));
-app.use(cors({ origin: true, credentials: true }));
+// CORS — 限制来源
+const corsOrigins = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(',').map(s => s.trim())
+  : true; // 未配置时允许全部（开发模式）
+app.use(cors({
+  origin: corsOrigins,
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+}));
 app.use(compression());
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 app.use(cookieParser());
-app.use(morgan('combined', { stream: { write: (msg) => logger.info(msg.trim()) } }));
+// 日志（生产环境记录到文件，开发环境彩色输出）
+if (process.env.NODE_ENV === 'production') {
+  app.use(morgan('combined', { stream: { write: (msg) => logger.info(msg.trim()) } }));
+} else {
+  app.use(morgan('dev'));
+}
 
 // 多语言
 app.use(i18nMiddleware);
@@ -64,6 +90,21 @@ const apiLimiter = rateLimit({
   message: { code: 429, message: '请求过于频繁，请稍后再试' },
 });
 app.use('/api/', apiLimiter);
+
+// CSRF 防护 — 校验 Origin/Referer
+app.use('/api/', (req, res, next) => {
+  if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) {
+    const origin = req.headers.origin || req.headers.referer || '';
+    const siteUrl = process.env.SITE_URL;
+    if (siteUrl && origin && !origin.startsWith(siteUrl)) {
+      // 允许无 Origin 的请求（非浏览器客户端）
+      if (req.headers.origin) {
+        return res.status(403).json({ code: 403, message: '来源不合法' });
+      }
+    }
+  }
+  next();
+});
 
 // ========== 模板引擎 ==========
 const templateDir = path.join(ROOT, 'templates');
@@ -155,6 +196,8 @@ app.use(errorHandler);
 
 // ========== WebSocket 支持（客服实时通信） ==========
 const httpServer = createServer(app);
+httpServer.timeout = 30000;        // 30s 请求超时
+httpServer.keepAliveTimeout = 65000; // keep-alive 超时
 const wsServer = new WebSocketServer(httpServer);
 
 // 将 WebSocket 实例挂到 app 上，供路由使用

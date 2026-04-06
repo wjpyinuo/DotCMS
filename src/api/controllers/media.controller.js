@@ -35,12 +35,18 @@ export const upload = multer({
   limits: { fileSize: 10 * 1024 * 1024 }, // 10MB
   fileFilter: (req, file, cb) => {
     const allowed = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'zip', 'rar', 'mp4', 'mp3'];
-    const ext = path.extname(file.originalname).slice(1).toLowerCase();
-    if (allowed.includes(ext)) {
-      cb(null, true);
-    } else {
-      cb(new Error(`不支持的文件格式: .${ext}`));
+    // 取所有扩展名，检查每一个（防止 double extension 绕过）
+    const name = file.originalname.toLowerCase();
+    const allExts = name.split('.').slice(1); // 去掉文件名部分
+    if (allExts.length === 0) {
+      return cb(new Error('文件缺少扩展名'));
     }
+    // 检查是否有不在白名单中的扩展名
+    const disallowed = allExts.filter(ext => !allowed.includes(ext));
+    if (disallowed.length > 0) {
+      return cb(new Error(`不支持的文件格式: .${disallowed.join('.')}`));
+    }
+    cb(null, true);
   },
 });
 
@@ -60,6 +66,23 @@ export async function uploadFile(req, res, next) {
     const url = `/uploads/${relativePath}`;
 
     let width = 0, height = 0;
+
+    // SVG 安全处理：转为 PNG 以消除内嵌脚本风险
+    if (ext === '.svg') {
+      try {
+        const pngPath = file.path.replace(/\.svg$/i, '.png');
+        await sharp(file.path).png().toFile(pngPath);
+        fs.unlinkSync(file.path);
+        fs.renameSync(pngPath, file.path.replace(/\.svg$/i, '.png'));
+        // 更新文件信息
+        file.filename = file.filename.replace(/\.svg$/i, '.png');
+        file.mimetype = 'image/png';
+      } catch {
+        // sharp 无法处理的 SVG → 删除文件并拒绝
+        fs.unlinkSync(file.path);
+        return res.status(400).json({ code: 400, message: 'SVG 文件处理失败，请转换为 PNG 后上传' });
+      }
+    }
 
     // 图片处理：获取尺寸 + 压缩 + 生成缩略图
     const imageExts = ['.jpg', '.jpeg', '.png', '.gif', '.webp'];

@@ -17,6 +17,24 @@ export function errorHandler(err, req, res, _next) {
       message: '记录不存在',
     });
   }
+  if (err.code === 'P2003') {
+    return res.status(400).json({
+      code: 400,
+      message: '关联数据不存在（外键约束）',
+    });
+  }
+  if (err.code === 'P2014') {
+    return res.status(400).json({
+      code: 400,
+      message: '数据关系冲突',
+    });
+  }
+  if (err.code && err.code.startsWith('P')) {
+    return res.status(400).json({
+      code: 400,
+      message: '数据库操作失败',
+    });
+  }
 
   // 验证错误
   if (err.name === 'ValidationError') {

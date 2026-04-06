@@ -2,9 +2,11 @@
 import jwt from 'jsonwebtoken';
 import prisma from '../../database/prisma/client.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'WebBuilder-JWT-Secret-2024';
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  throw new Error('环境变量 JWT_SECRET 未设置，服务拒绝启动');
+}
 const JWT_EXPIRES = process.env.JWT_EXPIRES || '7d';
-
 
 /**
  * 生成 JWT Token

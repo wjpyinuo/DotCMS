@@ -6,7 +6,10 @@ const IV_LENGTH = 16;
 
 // 从环境变量或配置获取密钥
 function getSecretKey() {
-  const key = process.env.ENCRYPTION_KEY || 'WebBuilder-Default-Key-2024-Change-Me!';
+  const key = process.env.ENCRYPTION_KEY;
+  if (!key) {
+    throw new Error('环境变量 ENCRYPTION_KEY 未设置');
+  }
   return crypto.createHash('sha256').update(key).digest();
 }
 

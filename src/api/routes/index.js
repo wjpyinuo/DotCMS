@@ -3,6 +3,7 @@ import express from 'express';
 import { authGuard, optionalAuth, requirePermission } from '../middleware/auth.js';
 import { validate, userRules, articleRules, categoryRules, pageRules, paginationRules } from '../middleware/validate.js';
 import { getLogs } from '../middleware/log.js';
+import rateLimit from 'express-rate-limit';
 
 // 控制器
 import * as user from '../controllers/user.controller.js';
@@ -36,12 +37,21 @@ import { installerRouter } from '../../core/installer/index.js';
 
 const router = express.Router();
 
+// 公开接口限流（防刷）
+const publicLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { code: 429, message: '操作过于频繁，请稍后再试' },
+});
+
 // ========== 安装向导 ==========
 router.use('/install', installerRouter);
 
 // ========== 认证 ==========
-router.post('/auth/login', userRules.login, validate, user.login);
-router.post('/auth/register', userRules.create, validate, user.register);
+router.post('/auth/login', publicLimiter, userRules.login, validate, user.login);
+router.post('/auth/register', publicLimiter, userRules.create, validate, user.register);
 router.get('/auth/me', authGuard, user.me);
 router.put('/auth/me', authGuard, user.updateMe);
 router.post('/auth/password', authGuard, user.changePassword);
@@ -111,13 +121,13 @@ router.delete('/links/:id', authGuard, requirePermission('link:manage'), link.re
 // ========== 评论管理 ==========
 router.get('/comments', authGuard, comment.listAll);
 router.get('/comments/article/:articleId', optionalAuth, comment.listByArticle);
-router.post('/comments', optionalAuth, comment.create);
+router.post('/comments', publicLimiter, optionalAuth, comment.create);
 router.put('/comments/:id/review', authGuard, requirePermission('comment:manage'), comment.review);
 router.put('/comments/batch-review', authGuard, requirePermission('comment:manage'), comment.batchReview);
 router.delete('/comments/:id', authGuard, requirePermission('comment:delete'), comment.remove);
 
 // ========== 询价管理 ==========
-router.post('/inquiries', optionalAuth, inquiry.create);
+router.post('/inquiries', publicLimiter, optionalAuth, inquiry.create);
 router.get('/inquiries', authGuard, inquiry.list);
 router.get('/inquiries/my', authGuard, inquiry.myInquiries);
 router.get('/inquiries/:id', authGuard, inquiry.detail);
@@ -130,7 +140,7 @@ router.get('/forms/:id', authGuard, form.detail);
 router.post('/forms', authGuard, form.create);
 router.put('/forms/:id', authGuard, form.update);
 router.delete('/forms/:id', authGuard, form.remove);
-router.post('/forms/:slug/submit', form.submit);
+router.post('/forms/:slug/submit', publicLimiter, form.submit);
 router.get('/forms/:id/submissions', authGuard, form.submissions);
 router.put('/forms/submissions/:id/read', authGuard, form.markRead);
 router.get('/forms/:id/export', authGuard, form.exportSubmissions);
@@ -223,10 +233,10 @@ router.get('/oauth/accounts', authGuard, oauth.myAccounts);
 router.delete('/oauth/:provider/unbind', authGuard, oauth.unbindSocial);
 
 // ========== 短信接口 ==========
-router.post('/sms/send', oauth.sendCode);
+router.post('/sms/send', publicLimiter, oauth.sendCode);
 router.post('/sms/verify', oauth.checkCode);
-router.post('/auth/phone-register', oauth.phoneRegister);
-router.post('/auth/phone-login', oauth.phoneLogin);
+router.post('/auth/phone-register', publicLimiter, oauth.phoneRegister);
+router.post('/auth/phone-login', publicLimiter, oauth.phoneLogin);
 router.get('/sms/logs', authGuard, requirePermission('log:view'), oauth.smsLogList);
 router.get('/sms/templates', authGuard, oauth.smsTemplateList);
 

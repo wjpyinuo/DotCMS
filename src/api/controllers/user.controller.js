@@ -207,6 +207,9 @@ export async function changePassword(req, res, next) {
     if (!newPassword || newPassword.length < 6) {
       return res.status(400).json({ code: 400, message: '新密码至少6位' });
     }
+    if (!/[a-zA-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+      return res.status(400).json({ code: 400, message: '密码需包含字母和数字' });
+    }
 
     const user = await prisma.user.findUnique({ where: { id: req.user.id } });
     if (!user) {
@@ -275,6 +278,10 @@ export async function create(req, res, next) {
   try {
     const { username, email, password, nickname, phone, roleId, status = 1 } = req.body;
 
+    if (!password || password.length < 6) {
+      return res.status(400).json({ code: 400, message: '密码至少6位，不能为空' });
+    }
+
     const exists = await prisma.user.findFirst({
       where: { OR: [{ username }, { email }] },
     });
@@ -282,7 +289,7 @@ export async function create(req, res, next) {
       return res.status(400).json({ code: 400, message: '用户名或邮箱已存在' });
     }
 
-    const hashedPassword = await bcrypt.hash(password || '123456', 12);
+    const hashedPassword = await bcrypt.hash(password, 12);
 
     const user = await prisma.user.create({
       data: {

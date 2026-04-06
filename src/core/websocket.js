@@ -1,8 +1,10 @@
 // WebSocket 服务器 - 客服实时通信 + 抽奖实时广播
 import { createHash } from 'crypto';
 import { logger } from '../utils/logger.js';
+import jwt from 'jsonwebtoken';
 
 const WS_MAGIC_STRING = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+const JWT_SECRET = process.env.JWT_SECRET;
 
 export class WebSocketServer {
   constructor(httpServer) {
@@ -56,9 +58,41 @@ export class WebSocketServer {
 
   _handleUpgrade(req, socket, type, url) {
     const key = req.headers['sec-websocket-key'];
+    if (!key) {
+      socket.write('HTTP/1.1 400 Bad Request\r\n\r\n');
+      socket.destroy();
+      return;
+    }
+
     const acceptKey = createHash('sha1')
       .update(key + WS_MAGIC_STRING)
       .digest('base64');
+
+    // 验证 token（admin 和客服管理端必须验证）
+    const token = url.searchParams.get('token') || '';
+    let decodedUser = null;
+
+    if (type === 'admin') {
+      if (!token) {
+        socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+      try {
+        decodedUser = jwt.verify(token, JWT_SECRET);
+      } catch {
+        socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
+        socket.destroy();
+        return;
+      }
+    } else if (type === 'customer-service' || type === 'lottery') {
+      // 公开频道：尝试验证但不强制
+      if (token) {
+        try {
+          decodedUser = jwt.verify(token, JWT_SECRET);
+        } catch { /* 忽略无效 token */ }
+      }
+    }
 
     const headers = [
       'HTTP/1.1 101 Switching Protocols',
@@ -72,9 +106,8 @@ export class WebSocketServer {
     socket.write(headers);
 
     const sessionId = url.searchParams.get('sessionId') || '';
-    const userId = url.searchParams.get('userId') || '';
+    const userId = decodedUser?.id || url.searchParams.get('userId') || '';
     const activityId = url.searchParams.get('activityId') || '';
-    const token = url.searchParams.get('token') || '';
 
     const ws = new WSConnection(socket, {
       type,
@@ -82,6 +115,7 @@ export class WebSocketServer {
       userId,
       activityId,
       token,
+      user: decodedUser,
     });
 
     this._registerClient(ws);

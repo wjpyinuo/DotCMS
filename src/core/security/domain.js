@@ -1,11 +1,5 @@
 // 域名绑定守卫
-import { PrismaClient } from '@prisma/client';
-
-let prisma;
-function getPrisma() {
-  if (!prisma) prisma = new PrismaClient();
-  return prisma;
-}
+import prisma from '../../database/prisma/client.js';
 
 /**
  * 检查当前域名是否被授权
@@ -13,8 +7,7 @@ function getPrisma() {
  */
 export async function domainGuard(hostname) {
   try {
-    const db = getPrisma();
-    const bindings = await db.domainBinding.findMany({
+    const bindings = await prisma.domainBinding.findMany({
       where: { isActive: true },
     });
 
@@ -31,7 +24,7 @@ export async function domainGuard(hostname) {
       return b.domain === hostname;
     });
   } catch {
-    return true; // 出错时放行，避免锁死
+    return false; // 出错时拒绝访问（fail-closed）
   }
 }
 
@@ -39,8 +32,7 @@ export async function domainGuard(hostname) {
  * 添加域名绑定
  */
 export async function addDomain(domain, isMain = false) {
-  const db = getPrisma();
-  return db.domainBinding.create({
+  return prisma.domainBinding.create({
     data: { domain, isMain },
   });
 }
@@ -49,14 +41,12 @@ export async function addDomain(domain, isMain = false) {
  * 移除域名绑定
  */
 export async function removeDomain(id) {
-  const db = getPrisma();
-  return db.domainBinding.delete({ where: { id } });
+  return prisma.domainBinding.delete({ where: { id } });
 }
 
 /**
  * 获取所有绑定域名
  */
 export async function getDomains() {
-  const db = getPrisma();
-  return db.domainBinding.findMany({ orderBy: { createdAt: 'desc' } });
+  return prisma.domainBinding.findMany({ orderBy: { createdAt: 'desc' } });
 }

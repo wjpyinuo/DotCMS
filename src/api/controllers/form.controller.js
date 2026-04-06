@@ -96,8 +96,13 @@ export async function submit(req, res, next) {
     if (!form.isActive) return res.status(400).json({ code: 400, message: '表单已关闭' });
 
     // 验证必填字段
-    const fields = JSON.parse(form.fields);
-    const settings = JSON.parse(form.settings);
+    let fields, settings;
+    try {
+      fields = JSON.parse(form.fields);
+      settings = JSON.parse(form.settings);
+    } catch {
+      return res.status(500).json({ code: 500, message: '表单配置异常' });
+    }
     const errors = [];
 
     for (const field of fields) {

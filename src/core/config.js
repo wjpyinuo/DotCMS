@@ -1,11 +1,5 @@
 // 系统配置管理
-import { PrismaClient } from '@prisma/client';
-
-let prisma;
-function getPrisma() {
-  if (!prisma) prisma = new PrismaClient();
-  return prisma;
-}
+import prisma from '../database/prisma/client.js';
 
 // 默认配置
 const DEFAULT_CONFIGS = {
@@ -66,8 +60,8 @@ const DEFAULT_CONFIGS = {
  * 获取配置值
  */
 export async function getConfig(key, defaultValue = null) {
-  const db = getPrisma();
-  const config = await db.systemConfig.findUnique({ where: { key } });
+  
+  const config = await prisma.systemConfig.findUnique({ where: { key } });
   if (config) return config.value;
   if (DEFAULT_CONFIGS[key]) return DEFAULT_CONFIGS[key].value;
   return defaultValue;
@@ -77,8 +71,8 @@ export async function getConfig(key, defaultValue = null) {
  * 设置配置值
  */
 export async function setConfig(key, value, group = 'general') {
-  const db = getPrisma();
-  return db.systemConfig.upsert({
+  
+  return prisma.systemConfig.upsert({
     where: { key },
     update: { value: String(value), updatedAt: new Date() },
     create: { key, value: String(value), group },
@@ -89,9 +83,9 @@ export async function setConfig(key, value, group = 'general') {
  * 批量设置配置
  */
 export async function setConfigs(configs) {
-  const db = getPrisma();
+  
   const promises = Object.entries(configs).map(([key, value]) =>
-    db.systemConfig.upsert({
+    prisma.systemConfig.upsert({
       where: { key },
       update: { value: String(value), updatedAt: new Date() },
       create: { key, value: String(value), group: key.split('.')[0] || 'general' },
@@ -104,8 +98,8 @@ export async function setConfigs(configs) {
  * 获取分组配置
  */
 export async function getConfigsByGroup(group) {
-  const db = getPrisma();
-  const configs = await db.systemConfig.findMany({ where: { group } });
+  
+  const configs = await prisma.systemConfig.findMany({ where: { group } });
   const result = {};
   configs.forEach(c => { result[c.key] = c.value; });
   return result;
@@ -115,8 +109,8 @@ export async function getConfigsByGroup(group) {
  * 获取全部配置
  */
 export async function getAllConfigs() {
-  const db = getPrisma();
-  const configs = await db.systemConfig.findMany();
+  
+  const configs = await prisma.systemConfig.findMany();
   const result = {};
   // 先填充默认值
   for (const [key, cfg] of Object.entries(DEFAULT_CONFIGS)) {
@@ -131,9 +125,9 @@ export async function getAllConfigs() {
  * 初始化默认配置
  */
 export async function initDefaultConfigs() {
-  const db = getPrisma();
+  
   for (const [key, cfg] of Object.entries(DEFAULT_CONFIGS)) {
-    await db.systemConfig.upsert({
+    await prisma.systemConfig.upsert({
       where: { key },
       update: {},
       create: { key, value: cfg.value, group: cfg.group },
