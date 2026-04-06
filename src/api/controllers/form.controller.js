@@ -3,6 +3,7 @@ import prisma from '../../database/prisma/client.js';
 import { success, paginate } from '../../utils/response.js';
 
 
+import { AppError } from '../../core/app-error.js';
 /**
  * 获取所有表单（后台）
  */
@@ -26,7 +27,7 @@ export async function detail(req, res, next) {
       where: { OR: [{ id }, { slug: id }] },
       include: { _count: { select: { submissions: true } } },
     });
-    if (!form) return res.status(404).json({ code: 404, message: '表单不存在' });
+    if (!form) throw AppError.notFound('表单不存在');
     res.json(success(form));
   } catch (err) { next(err); }
 }
@@ -92,8 +93,8 @@ export async function submit(req, res, next) {
     const data = req.body;
 
     const form = await prisma.form.findUnique({ where: { slug } });
-    if (!form) return res.status(404).json({ code: 404, message: '表单不存在' });
-    if (!form.isActive) return res.status(400).json({ code: 400, message: '表单已关闭' });
+    if (!form) throw AppError.notFound('表单不存在');
+    if (!form.isActive) throw AppError.badRequest('表单已关闭');
 
     // 验证必填字段
     let fields, settings;
@@ -101,7 +102,7 @@ export async function submit(req, res, next) {
       fields = JSON.parse(form.fields);
       settings = JSON.parse(form.settings);
     } catch {
-      return res.status(500).json({ code: 500, message: '表单配置异常' });
+      throw AppError.badRequest('表单配置异常');
     }
     const errors = [];
 
@@ -112,7 +113,7 @@ export async function submit(req, res, next) {
     }
 
     if (errors.length > 0) {
-      return res.status(400).json({ code: 400, message: errors.join('; ') });
+      throw AppError.badRequest(errors.join('; '));
     }
 
     const submission = await prisma.formSubmission.create({

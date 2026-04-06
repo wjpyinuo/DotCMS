@@ -4,6 +4,7 @@ import { success, paginate } from '../../utils/response.js';
 import { getHooks } from '../../core/plugins/index.js';
 
 
+import { AppError } from '../../core/app-error.js';
 // ========== 插件管理 ==========
 
 export async function listPlugins(req, res, next) {
@@ -18,7 +19,7 @@ export async function togglePlugin(req, res, next) {
   try {
     const { id } = req.params;
     const plugin = await prisma.plugin.findUnique({ where: { id: Number(id) } });
-    if (!plugin) return res.status(404).json({ code: 404, message: '插件不存在' });
+    if (!plugin) throw AppError.notFound('插件不存在');
     const updated = await prisma.plugin.update({
       where: { id: Number(id) },
       data: { isActive: !plugin.isActive },
@@ -58,7 +59,7 @@ export async function listWebhooks(req, res, next) {
 export async function createWebhook(req, res, next) {
   try {
     const { name, url, secret, events } = req.body;
-    if (!name || !url) return res.status(400).json({ code: 400, message: '名称和URL不能为空' });
+    if (!name || !url) throw AppError.badRequest('名称和URL不能为空');
     const wh = await prisma.webhook.create({
       data: {
         name,
@@ -97,7 +98,7 @@ export async function testWebhook(req, res, next) {
   try {
     const { id } = req.params;
     const wh = await prisma.webhook.findUnique({ where: { id: Number(id) } });
-    if (!wh) return res.status(404).json({ code: 404, message: 'Webhook 不存在' });
+    if (!wh) throw AppError.notFound('Webhook 不存在');
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);

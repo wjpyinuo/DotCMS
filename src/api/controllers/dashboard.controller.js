@@ -3,6 +3,7 @@ import prisma from '../../database/prisma/client.js';
 import { success } from '../../utils/response.js';
 
 
+import { AppError } from '../../core/app-error.js';
 /**
  * 统计概览
  */
@@ -81,7 +82,7 @@ export async function trends(req, res, next) {
  */
 export async function systemInfo(req, res, next) {
   try {
-    const { getInstallInfo } = await import('../core/installer/check.js');
+    import { getInstallInfo } from '../core/installer/check.js';
     const info = getInstallInfo();
 
     res.json(success({

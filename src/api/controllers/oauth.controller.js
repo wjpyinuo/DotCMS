@@ -1,13 +1,13 @@
-// OAuth + SMS + 清理 API 控制器
+// OAuth + SMS 控制器
 import { success } from '../../utils/response.js';
 import prisma from '../../database/prisma/client.js';
 import { OAUTH_PROVIDERS, getAuthUrl, exchangeToken, getUserInfo, findOrCreateUser, getBoundAccounts, unbindAccount } from '../../services/oauth.service.js';
 import { sendSMS, sendVerifyCode, verifyCode, getSMSLogs, SMS_TEMPLATES } from '../../services/sms.service.js';
-import { runAllCleanups, runCleanup, getCleanupJobs } from '../../core/jobs/cleanup.js';
 import { generateToken } from '../middleware/auth.js';
 import { getConfig } from '../../core/config.js';
 import bcrypt from 'bcryptjs';
 
+import { AppError } from '../../core/app-error.js';
 // ========== 第三方登录 ==========
 
 /**
@@ -36,7 +36,7 @@ export async function oauthUrl(req, res, next) {
     };
 
     if (!config.appId) {
-      return res.status(400).json({ code: 400, message: `${OAUTH_PROVIDERS[provider]?.name || provider} 未配置` });
+      throw AppError.badRequest(`${OAUTH_PROVIDERS[provider]?.name || provider} 未配置`);
     }
 
     const { url, state } = getAuthUrl(provider, config);
@@ -52,7 +52,7 @@ export async function oauthCallback(req, res, next) {
     const { provider } = req.params;
     const { code } = req.query;
 
-    if (!code) return res.status(400).json({ code: 400, message: '授权码缺失' });
+    if (!code) throw AppError.badRequest('授权码缺失');
 
     const config = {
       appId: await getConfig(`oauth.${provider}.app_id`, ''),
@@ -110,7 +110,7 @@ export async function unbindSocial(req, res, next) {
 export async function sendCode(req, res, next) {
   try {
     const { phone, type = 'register' } = req.body;
-    if (!phone) return res.status(400).json({ code: 400, message: '请输入手机号' });
+    if (!phone) throw AppError.badRequest('请输入手机号');
 
     const result = await sendVerifyCode(phone, type);
 
@@ -118,7 +118,7 @@ export async function sendCode(req, res, next) {
       const msg = result.error === 'rate_limit' ? result.message
         : result.error === 'sms_disabled' ? '短信功能未启用'
         : '发送失败';
-      return res.status(400).json({ code: 400, message: msg });
+      throw AppError.badRequest(msg);
     }
 
     // 测试模式返回验证码
@@ -135,7 +135,7 @@ export async function sendCode(req, res, next) {
 export async function checkCode(req, res, next) {
   try {
     const { phone, code, type = 'register' } = req.body;
-    if (!phone || !code) return res.status(400).json({ code: 400, message: '参数不完整' });
+    if (!phone || !code) throw AppError.badRequest('参数不完整');
 
     const result = await verifyCode(phone, code, type);
     res.json(success({ valid: result.valid }, result.message || (result.valid ? '验证通过' : '验证失败')));
@@ -148,19 +148,19 @@ export async function checkCode(req, res, next) {
 export async function phoneRegister(req, res, next) {
   try {
     const { phone, code, password, nickname } = req.body;
-    if (!phone || !code || !password) return res.status(400).json({ code: 400, message: '参数不完整' });
+    if (!phone || !code || !password) throw AppError.badRequest('参数不完整');
 
     // 验证码
     const verify = await verifyCode(phone, code, 'register');
-    if (!verify.valid) return res.status(400).json({ code: 400, message: '验证码错误或已过期' });
+    if (!verify.valid) throw AppError.badRequest('验证码错误或已过期');
 
     // 检查注册开关
     const enableReg = await getConfig('member.enable_register', '1');
-    if (enableReg !== '1') return res.status(403).json({ code: 403, message: '注册功能已关闭' });
+    if (enableReg !== '1') throw AppError.forbidden('注册功能已关闭');
 
     // 检查是否已注册
     const existing = await prisma.user.findFirst({ where: { phone } });
-    if (existing) return res.status(400).json({ code: 400, message: '该手机号已注册' });
+    if (existing) throw AppError.badRequest('该手机号已注册');
 
     // 注册
     const role = await prisma.role.findFirst({ where: { name: '普通会员' } })
@@ -193,14 +193,14 @@ export async function phoneRegister(req, res, next) {
 export async function phoneLogin(req, res, next) {
   try {
     const { phone, code } = req.body;
-    if (!phone || !code) return res.status(400).json({ code: 400, message: '参数不完整' });
+    if (!phone || !code) throw AppError.badRequest('参数不完整');
 
     const verify = await verifyCode(phone, code, 'login');
-    if (!verify.valid) return res.status(400).json({ code: 400, message: '验证码错误或已过期' });
+    if (!verify.valid) throw AppError.badRequest('验证码错误或已过期');
 
     const user = await prisma.user.findFirst({ where: { phone } });
-    if (!user) return res.status(404).json({ code: 404, message: '该手机号未注册' });
-    if (user.status === 0) return res.status(403).json({ code: 403, message: '账号已被禁用' });
+    if (!user) throw AppError.notFound('该手机号未注册');
+    if (user.status === 0) throw AppError.forbidden('账号已被禁用');
 
     const token = generateToken(user);
     res.json(success({
@@ -236,34 +236,4 @@ export async function smsTemplateList(req, res, next) {
   } catch (err) { next(err); }
 }
 
-// ========== 清理任务 ==========
 
-/**
- * 获取清理任务列表
- */
-export async function cleanupList(req, res, next) {
-  try {
-    res.json(success(getCleanupJobs()));
-  } catch (err) { next(err); }
-}
-
-/**
- * 执行全部清理
- */
-export async function cleanupAll(req, res, next) {
-  try {
-    const results = await runAllCleanups();
-    res.json(success(results, '清理完成'));
-  } catch (err) { next(err); }
-}
-
-/**
- * 执行单个清理任务
- */
-export async function cleanupSingle(req, res, next) {
-  try {
-    const { job } = req.params;
-    const result = await runCleanup(job);
-    res.json(success(result, '清理完成'));
-  } catch (err) { next(err); }
-}

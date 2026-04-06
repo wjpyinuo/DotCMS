@@ -3,6 +3,7 @@ import prisma from '../../database/prisma/client.js';
 import { success } from '../../utils/response.js';
 
 
+import { AppError } from '../../core/app-error.js';
 /**
  * 导出文章为 JSON
  */
@@ -51,7 +52,7 @@ export async function importArticles(req, res, next) {
     const { articles } = req.body; // [{title, slug, content, category, tags, ...}]
 
     if (!articles || !Array.isArray(articles)) {
-      return res.status(400).json({ code: 400, message: '请提供文章数组' });
+      throw AppError.badRequest('请提供文章数组');
     }
 
     let imported = 0;

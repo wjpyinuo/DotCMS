@@ -2,6 +2,7 @@
 import prisma from '../../database/prisma/client.js';
 import bcrypt from 'bcryptjs';
 import { success, paginate } from '../../utils/response.js';
+import { AppError } from '../../core/app-error.js';
 import {
   dailyCheckin, getUserLevel, getLevels, getPointsStats,
   addPoints, sendMessage,
@@ -97,13 +98,13 @@ export async function changePassword(req, res, next) {
     const { oldPassword, newPassword } = req.body;
 
     if (!newPassword || newPassword.length < 6) {
-      return res.status(400).json({ code: 400, message: '新密码至少6位' });
+      throw AppError.badRequest('新密码至少6位');
     }
 
     const user = await prisma.user.findUnique({ where: { id: req.user.id } });
     const valid = await bcrypt.compare(oldPassword, user.password);
     if (!valid) {
-      return res.status(400).json({ code: 400, message: '原密码错误' });
+      throw AppError.badRequest('原密码错误');
     }
 
     await prisma.user.update({

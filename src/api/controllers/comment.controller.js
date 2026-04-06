@@ -3,6 +3,7 @@ import prisma from '../../database/prisma/client.js';
 import { success, paginate } from '../../utils/response.js';
 
 
+import { AppError } from '../../core/app-error.js';
 /**
  * 获取文章评论（前台，只返回已通过的）
  */
@@ -66,7 +67,7 @@ export async function create(req, res, next) {
     const { articleId, content, author, email, parentId } = req.body;
 
     if (!content || !content.trim()) {
-      return res.status(400).json({ code: 400, message: '评论内容不能为空' });
+      throw AppError.badRequest('评论内容不能为空');
     }
 
     const comment = await prisma.comment.create({

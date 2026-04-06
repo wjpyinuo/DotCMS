@@ -3,6 +3,7 @@ import prisma from '../../database/prisma/client.js';
 import { success, paginate } from '../../utils/response.js';
 
 
+import { AppError } from '../../core/app-error.js';
 /**
  * 提交询价（前台）
  */
@@ -11,7 +12,7 @@ export async function create(req, res, next) {
     const { name, phone, email, company, content, articleId, attachments = [] } = req.body;
 
     if (!name || !content) {
-      return res.status(400).json({ code: 400, message: '联系人和询价内容必填' });
+      throw AppError.badRequest('联系人和询价内容必填');
     }
 
     // 获取关联产品标题
@@ -84,7 +85,7 @@ export async function detail(req, res, next) {
   try {
     const { id } = req.params;
     const inquiry = await prisma.inquiry.findUnique({ where: { id } });
-    if (!inquiry) return res.status(404).json({ code: 404, message: '询价不存在' });
+    if (!inquiry) throw AppError.notFound('询价不存在');
 
     // 标记已读
     if (inquiry.status === 0) {

@@ -3,6 +3,7 @@ import prisma from '../../database/prisma/client.js';
 import { success, paginate } from '../../utils/response.js';
 
 
+import { AppError } from '../../core/app-error.js';
 export async function list(req, res, next) {
   try {
     const { page = 1, pageSize = 20, keyword, status } = req.query;
@@ -31,7 +32,7 @@ export async function detail(req, res, next) {
       where: { OR: [{ id }, { slug: id }] },
       include: { author: { select: { id: true, nickname: true } } },
     });
-    if (!page) return res.status(404).json({ code: 404, message: '页面不存在' });
+    if (!page) throw AppError.notFound('页面不存在');
     res.json(success(page));
   } catch (err) { next(err); }
 }

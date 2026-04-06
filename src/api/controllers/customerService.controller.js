@@ -4,6 +4,7 @@ import { success, paginate } from '../../utils/response.js';
 import { generateReply, getAvailableProviders } from '../../services/ai.service.js';
 import { logger } from '../../utils/logger.js';
 
+import { AppError } from '../../core/app-error.js';
 // 操作日志记录
 async function logAction(userId, action, detail, ip) {
   try {
@@ -69,14 +70,14 @@ export async function sendMessage(req, res, next) {
     const { content, msgType = 'text' } = req.body;
 
     if (!content?.trim()) {
-      return res.status(400).json({ code: 400, message: '消息内容不能为空' });
+      throw AppError.badRequest('消息内容不能为空');
     }
 
     const session = await prisma.customerServiceSession.findUnique({
       where: { id: sessionId },
     });
-    if (!session) return res.status(404).json({ code: 404, message: '会话不存在' });
-    if (session.status === 3) return res.status(400).json({ code: 400, message: '会话已结束' });
+    if (!session) throw AppError.notFound('会话不存在');
+    if (session.status === 3) throw AppError.badRequest('会话已结束');
 
     // 保存访客消息
     const message = await prisma.customerServiceMessage.create({
@@ -241,7 +242,7 @@ export async function getSession(req, res, next) {
         },
       },
     });
-    if (!session) return res.status(404).json({ code: 404, message: '会话不存在' });
+    if (!session) throw AppError.notFound('会话不存在');
     res.json(success(session));
   } catch (err) { next(err); }
 }
@@ -255,13 +256,13 @@ export async function agentReply(req, res, next) {
     const { content } = req.body;
 
     if (!content?.trim()) {
-      return res.status(400).json({ code: 400, message: '回复内容不能为空' });
+      throw AppError.badRequest('回复内容不能为空');
     }
 
     const session = await prisma.customerServiceSession.findUnique({
       where: { id: sessionId },
     });
-    if (!session) return res.status(404).json({ code: 404, message: '会话不存在' });
+    if (!session) throw AppError.notFound('会话不存在');
 
     // 转为人工服务状态
     await prisma.customerServiceSession.update({

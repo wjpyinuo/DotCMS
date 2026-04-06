@@ -3,6 +3,7 @@ import prisma from '../../database/prisma/client.js';
 import { success } from '../../utils/response.js';
 
 
+import { AppError } from '../../core/app-error.js';
 export async function list(req, res, next) {
   try {
     const roles = await prisma.role.findMany({
@@ -46,7 +47,7 @@ export async function remove(req, res, next) {
     const { id } = req.params;
     const role = await prisma.role.findUnique({ where: { id } });
     if (role?.isSystem) {
-      return res.status(400).json({ code: 400, message: '系统角色不能删除' });
+      throw AppError.badRequest('系统角色不能删除');
     }
     await prisma.role.delete({ where: { id } });
     res.json(success(null, '删除成功'));

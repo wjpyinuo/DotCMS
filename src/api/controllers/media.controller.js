@@ -8,6 +8,7 @@ import { fileURLToPath } from 'url';
 import { v4 as uuidv4 } from 'uuid';
 import { success, paginate } from '../../utils/response.js';
 
+import { AppError } from '../../core/app-error.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../../..');
 const UPLOAD_DIR = path.join(ROOT, 'uploads');
@@ -57,7 +58,7 @@ export const upload = multer({
 export async function uploadFile(req, res, next) {
   try {
     if (!req.file) {
-      return res.status(400).json({ code: 400, message: '请选择要上传的文件' });
+      throw AppError.badRequest('请选择要上传的文件');
     }
 
     const file = req.file;
@@ -84,7 +85,7 @@ export async function uploadFile(req, res, next) {
       } catch {
         // sharp 无法处理的 SVG → 删除文件并拒绝
         fs.unlinkSync(file.path);
-        return res.status(400).json({ code: 400, message: 'SVG 文件处理失败，请转换为 PNG 后上传' });
+        throw AppError.badRequest('SVG 文件处理失败，请转换为 PNG 后上传');
       }
     }
 
@@ -139,7 +140,7 @@ export async function uploadFile(req, res, next) {
 export async function uploadMultiple(req, res, next) {
   try {
     if (!req.files || req.files.length === 0) {
-      return res.status(400).json({ code: 400, message: '请选择文件' });
+      throw AppError.badRequest('请选择文件');
     }
 
     const results = [];
@@ -198,7 +199,7 @@ export async function remove(req, res, next) {
   try {
     const { id } = req.params;
     const media = await prisma.media.findUnique({ where: { id } });
-    if (!media) return res.status(404).json({ code: 404, message: '文件不存在' });
+    if (!media) throw AppError.notFound('文件不存在');
 
     // 删除物理文件
     const filePath = path.join(UPLOAD_DIR, media.path);

@@ -3,6 +3,7 @@ import prisma from '../../database/prisma/client.js';
 import { success, paginate } from '../../utils/response.js';
 
 
+import { AppError } from '../../core/app-error.js';
 // ========== 内容模型 ==========
 
 export async function listModels(req, res, next) {
@@ -48,7 +49,7 @@ export async function removeModel(req, res, next) {
     const { id } = req.params;
     const model = await prisma.contentModel.findUnique({ where: { id } });
     if (model?.isSystem) {
-      return res.status(400).json({ code: 400, message: '系统模型不能删除' });
+      throw AppError.badRequest('系统模型不能删除');
     }
     await prisma.contentModel.delete({ where: { id } });
     res.json(success(null, '删除成功'));

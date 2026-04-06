@@ -3,6 +3,7 @@ import prisma from '../../database/prisma/client.js';
 import { success } from '../../utils/response.js';
 
 
+import { AppError } from '../../core/app-error.js';
 export async function list(req, res, next) {
   try {
     const { type } = req.query;
@@ -64,7 +65,7 @@ export async function remove(req, res, next) {
     // 检查子分类
     const children = await prisma.category.count({ where: { parentId: id } });
     if (children > 0) {
-      return res.status(400).json({ code: 400, message: '请先删除子分类' });
+      throw AppError.badRequest('请先删除子分类');
     }
     await prisma.category.delete({ where: { id } });
     res.json(success(null, '删除成功'));

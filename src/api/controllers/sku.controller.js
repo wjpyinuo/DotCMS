@@ -3,6 +3,7 @@ import prisma from '../../database/prisma/client.js';
 import { success } from '../../utils/response.js';
 
 
+import { AppError } from '../../core/app-error.js';
 export async function list(req, res, next) {
   try {
     const { articleId } = req.params;

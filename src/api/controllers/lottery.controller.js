@@ -3,6 +3,7 @@ import prisma from '../../database/prisma/client.js';
 import { success, paginate } from '../../utils/response.js';
 import { logger } from '../../utils/logger.js';
 
+import { AppError } from '../../core/app-error.js';
 // 操作日志记录
 async function logAction(userId, action, detail, ip) {
   try {
@@ -88,7 +89,7 @@ export async function getActivity(req, res, next) {
         _count: { select: { records: true } },
       },
     });
-    if (!activity) return res.status(404).json({ code: 404, message: '活动不存在' });
+    if (!activity) throw AppError.notFound('活动不存在');
     res.json(success(activity));
   } catch (err) { next(err); }
 }
@@ -108,7 +109,7 @@ export async function createActivity(req, res, next) {
     } = req.body;
 
     if (!name) {
-      return res.status(400).json({ code: 400, message: '活动名称必填' });
+      throw AppError.badRequest('活动名称必填');
     }
 
     const activity = await prisma.lotteryActivity.create({
@@ -213,7 +214,7 @@ export async function createPrize(req, res, next) {
     const { activityId } = req.params;
     const { name, image, level, type, value, probability, stock, dailyLimit, sortOrder } = req.body;
 
-    if (!name) return res.status(400).json({ code: 400, message: '奖品名称必填' });
+    if (!name) throw AppError.badRequest('奖品名称必填');
 
     const prize = await prisma.lotteryPrize.create({
       data: {
@@ -276,7 +277,7 @@ export async function draw(req, res, next) {
     const userId = req.user?.id;
 
     if (!userId) {
-      return res.status(401).json({ code: 401, message: '请先登录' });
+      throw AppError.unauthorized('请先登录');
     }
 
     // 获取活动
@@ -290,22 +291,22 @@ export async function draw(req, res, next) {
       },
     });
 
-    if (!activity) return res.status(404).json({ code: 404, message: '活动不存在' });
-    if (activity.status !== 1) return res.status(400).json({ code: 400, message: '活动未开始或已结束' });
+    if (!activity) throw AppError.notFound('活动不存在');
+    if (activity.status !== 1) throw AppError.badRequest('活动未开始或已结束');
 
     // 检查时间
     const now = new Date();
     if (activity.startTime && now < activity.startTime) {
-      return res.status(400).json({ code: 400, message: '活动尚未开始' });
+      throw AppError.badRequest('活动尚未开始');
     }
     if (activity.endTime && now > activity.endTime) {
-      return res.status(400).json({ code: 400, message: '活动已结束' });
+      throw AppError.badRequest('活动已结束');
     }
 
     // 检查用户等级
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (activity.userLevel > 0 && (user.level || 1) < activity.userLevel) {
-      return res.status(400).json({ code: 400, message: `需要会员等级 ${activity.userLevel} 才能参与` });
+      throw AppError.badRequest(`需要会员等级 ${activity.userLevel} 才能参与`);
     }
 
     // 检查新用户限制
@@ -314,7 +315,7 @@ export async function draw(req, res, next) {
         where: { activityId, userId },
       });
       if (userDrawCount > 0) {
-        return res.status(400).json({ code: 400, message: '该活动仅限新用户参与' });
+        throw AppError.badRequest('该活动仅限新用户参与');
       }
     }
 
@@ -330,7 +331,7 @@ export async function draw(req, res, next) {
         },
       });
       if (todayCount >= activity.dailyLimit) {
-        return res.status(400).json({ code: 400, message: `今日抽奖次数已用完（每天${activity.dailyLimit}次）` });
+        throw AppError.badRequest(`今日抽奖次数已用完（每天${activity.dailyLimit}次）`);
       }
     }
 
@@ -340,13 +341,13 @@ export async function draw(req, res, next) {
         where: { activityId, userId },
       });
       if (totalCount >= activity.totalLimit) {
-        return res.status(400).json({ code: 400, message: '您的抽奖次数已用完' });
+        throw AppError.badRequest('您的抽奖次数已用完');
       }
     }
 
     // 检查积分
     if (activity.pointsCost > 0 && (user.points || 0) < activity.pointsCost) {
-      return res.status(400).json({ code: 400, message: `积分不足，需要 ${activity.pointsCost} 积分` });
+      throw AppError.badRequest(`积分不足，需要 ${activity.pointsCost} 积分`);
     }
 
     // 扣除积分
@@ -559,8 +560,8 @@ export async function claimPrize(req, res, next) {
     const record = await prisma.lotteryRecord.findFirst({
       where: { id, userId },
     });
-    if (!record) return res.status(404).json({ code: 404, message: '记录不存在' });
-    if (record.status !== 0) return res.status(400).json({ code: 400, message: '该奖品已领取或已过期' });
+    if (!record) throw AppError.notFound('记录不存在');
+    if (record.status !== 0) throw AppError.badRequest('该奖品已领取或已过期');
 
     // 检查是否过期
     if (record.expiresAt && new Date() > record.expiresAt) {
@@ -568,7 +569,7 @@ export async function claimPrize(req, res, next) {
         where: { id },
         data: { status: 3 },
       });
-      return res.status(400).json({ code: 400, message: '奖品已过期' });
+      throw AppError.badRequest('奖品已过期');
     }
 
     const updated = await prisma.lotteryRecord.update({
@@ -591,7 +592,7 @@ export async function deliverPrize(req, res, next) {
   try {
     const { id } = req.params;
     const record = await prisma.lotteryRecord.findUnique({ where: { id } });
-    if (!record) return res.status(404).json({ code: 404, message: '记录不存在' });
+    if (!record) throw AppError.notFound('记录不存在');
 
     const updated = await prisma.lotteryRecord.update({
       where: { id },
@@ -628,7 +629,7 @@ export async function activityStats(req, res, next) {
       }),
     ]);
 
-    if (!activity) return res.status(404).json({ code: 404, message: '活动不存在' });
+    if (!activity) throw AppError.notFound('活动不存在');
 
     // 每日参与人数（转换 BigInt 为普通数字避免 JSON 序列化错误）
     const rawDailyStats = await prisma.$queryRaw`

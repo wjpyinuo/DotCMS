@@ -3,6 +3,7 @@ import prisma from '../../database/prisma/client.js';
 import { success, paginate } from '../../utils/response.js';
 
 
+import { AppError } from '../../core/app-error.js';
 // ========== 重定向管理 ==========
 
 /**
@@ -38,11 +39,11 @@ export async function createRedirect(req, res, next) {
   try {
     const { source, target, statusCode = 301, isActive = true } = req.body;
     if (!source || !target) {
-      return res.status(400).json({ code: 400, message: '源路径和目标路径不能为空' });
+      throw AppError.badRequest('源路径和目标路径不能为空');
     }
     const existing = await prisma.redirect.findUnique({ where: { source } });
     if (existing) {
-      return res.status(400).json({ code: 400, message: '该源路径已存在重定向规则' });
+      throw AppError.badRequest('该源路径已存在重定向规则');
     }
     const redirect = await prisma.redirect.create({
       data: { source, target, statusCode: Number(statusCode), isActive },

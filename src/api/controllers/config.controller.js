@@ -3,6 +3,7 @@ import { success } from '../../utils/response.js';
 import { getAllConfigs, setConfigs, getConfigsByGroup } from '../../core/config.js';
 import { getDomains, addDomain, removeDomain } from '../../core/security/domain.js';
 
+import { AppError } from '../../core/app-error.js';
 /**
  * 获取所有配置
  */
