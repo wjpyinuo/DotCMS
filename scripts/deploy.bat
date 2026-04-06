@@ -35,7 +35,7 @@ if %errorlevel% neq 0 (
     exit /b 1
 ) else (
     for /f "tokens=*" %%i in ('node -v') do set NODE_VER=%%i
-    echo    ✅ Node.js !NODE_VER!
+    echo    [OK] Node.js !NODE_VER!
 )
 
 :: ========== 2. 检查/安装 Git ==========
@@ -49,7 +49,7 @@ if %errorlevel% neq 0 (
     exit /b 1
 ) else (
     for /f "tokens=3" %%i in ('git --version') do set GIT_VER=%%i
-    echo    ✅ Git !GIT_VER!
+    echo    [OK] Git !GIT_VER!
 )
 
 :: ========== 3. 克隆/更新代码 ==========
@@ -68,14 +68,14 @@ if exist "%APP_DIR%\.git" (
     git clone "%REPO_URL%" "%APP_DIR%"
     cd /d "%APP_DIR%"
 )
-echo    ✅ 代码就绪
+echo    [OK] 代码就绪
 
 :: ========== 4. 安装依赖 ==========
 echo [4/7] 安装依赖...
 cd /d "%APP_DIR%"
 call npm install
 if %errorlevel% neq 0 (
-    echo    ❌ 后端依赖安装失败
+    echo    [FAIL] 后端依赖安装失败
     pause
     exit /b 1
 )
@@ -85,12 +85,12 @@ cd /d "%APP_DIR%\admin"
 call npm install
 call npm run build
 if %errorlevel% neq 0 (
-    echo    ❌ Admin 构建失败
+    echo    [FAIL] Admin 构建失败
     pause
     exit /b 1
 )
 cd /d "%APP_DIR%"
-echo    ✅ 依赖安装完成
+echo    [OK] 依赖安装完成
 
 :: ========== 5. 环境配置 ==========
 echo [5/7] 配置环境...
@@ -103,10 +103,10 @@ if not exist "%APP_DIR%\.env" (
     powershell -Command "(Get-Content '%APP_DIR%\.env') -replace 'your-super-secret-key-change-this', '%JWT_KEY%' | Set-Content '%APP_DIR%\.env'"
     powershell -Command "(Get-Content '%APP_DIR%\.env') -replace 'your-encryption-key-change-this', '%ENC_KEY%' | Set-Content '%APP_DIR%\.env'"
     
-    echo    ✅ .env 已生成
-    echo    ⚠️  请编辑 %APP_DIR%\.env 配置 AI_API_KEY 等信息
+    echo    [OK] .env 已生成
+    echo    [WARN]  请编辑 %APP_DIR%\.env 配置 AI_API_KEY 等信息
 ) else (
-    echo    ✅ .env 已存在
+    echo    [OK] .env 已存在
 )
 
 :: ========== 6. 初始化数据库 ==========
@@ -118,7 +118,7 @@ mkdir uploads >nul 2>&1
 call npx prisma generate --schema=src\database\prisma\schema.prisma
 call npx prisma db push --schema=src\database\prisma\schema.prisma --skip-generate
 node src\database\seed.js
-echo    ✅ 数据库就绪
+echo    [OK] 数据库就绪
 
 :: ========== 7. 安装 PM2 并启动 ==========
 echo [7/7] 启动服务...
@@ -130,12 +130,12 @@ call pm2 start ecosystem.config.json
 call pm2 save
 call pm2-windows-startup install
 
-echo    ✅ 服务已启动
+echo    [OK] 服务已启动
 
 :: ========== 完成 ==========
 echo.
 echo ╔══════════════════════════════════════╗
-echo ║         ✅ 部署完成！                 ║
+echo ║         [OK] 部署完成！                 ║
 echo ╠══════════════════════════════════════╣
 echo ║  前台: http://localhost:%PORT%          ║
 echo ║  后台: http://localhost:%PORT%/admin    ║

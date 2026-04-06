@@ -12,9 +12,9 @@ $ErrorActionPreference = "Stop"
 
 # ========== 颜色输出 ==========
 function Write-Step { param($msg) Write-Host "`n$msg" -ForegroundColor Cyan }
-function Write-OK { param($msg) Write-Host "  ✅ $msg" -ForegroundColor Green }
-function Write-Warn { param($msg) Write-Host "  ⚠️  $msg" -ForegroundColor Yellow }
-function Write-Err { param($msg) Write-Host "  ❌ $msg" -ForegroundColor Red }
+function Write-OK { param($msg) Write-Host "  [OK] $msg" -ForegroundColor Green }
+function Write-Warn { param($msg) Write-Host "  [WARN]  $msg" -ForegroundColor Yellow }
+function Write-Err { param($msg) Write-Host "  [FAIL] $msg" -ForegroundColor Red }
 
 Write-Host ""
 Write-Host "╔══════════════════════════════════════╗" -ForegroundColor Magenta
@@ -155,7 +155,7 @@ Write-OK "防火墙规则已添加"
 # ========== 完成 ==========
 Write-Host ""
 Write-Host "╔══════════════════════════════════════════════╗" -ForegroundColor Green
-Write-Host "║              ✅ 部署完成！                    ║" -ForegroundColor Green
+Write-Host "║              [OK] 部署完成！                    ║" -ForegroundColor Green
 Write-Host "╠══════════════════════════════════════════════╣" -ForegroundColor Green
 Write-Host "║  前台: http://localhost:$Port                    ║" -ForegroundColor Green
 Write-Host "║  后台: http://localhost:$Port/admin              ║" -ForegroundColor Green
@@ -174,6 +174,6 @@ if ($Domain) {
 }
 
 Write-Host ""
-Write-Warn "⚠️  请立即登录后台修改默认密码！"
+Write-Warn "[WARN]  请立即登录后台修改默认密码！"
 Write-Host ""
 pause
