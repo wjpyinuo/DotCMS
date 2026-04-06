@@ -2,6 +2,7 @@
   "apps": [{
     "name": "qidian-cms",
     "script": "src/app.js",
+    "node_args": "--require ./src/env.js",
     "cwd": "./",
     "instances": 1,
     "exec_mode": "fork",
