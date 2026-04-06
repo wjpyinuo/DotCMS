@@ -23,7 +23,8 @@
     "noUncheckedIndexedAccess": true,
     "isolatedModules": true,
     "allowJs": true,
-    "checkJs": false
+    "checkJs": false,
+    // 对已改善的 JS 文件使用 // @ts-check 启用类型检查
   },
   "include": ["src/**/*.ts", "src/**/*.js"],
   "exclude": ["node_modules", "dist", "admin", "tests", "templates"]

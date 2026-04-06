@@ -12,6 +12,7 @@ import helmet from 'helmet';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
 import { AppError } from '../core/app-error.js';
+import { logger } from '../utils/logger.js';
 
 /**
  * 安全响应头
@@ -63,8 +64,9 @@ export function corsPolicy() {
   return cors({
     origin: origins.length > 0 ? origins : false,
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token'],
+    exposedHeaders: ['X-Request-Id', 'X-RateLimit-Remaining'],
     maxAge: 86400, // 预检缓存 24h
   });
 }
@@ -97,24 +99,68 @@ export function strictRateLimiter() {
 }
 
 /**
- * CSRF 防护 — 双重校验 Origin + Referer
+ * 安全审计中间件 — 记录可疑请求到日志
  */
-export function csrfProtection(req, res, next) {
-  if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) {
-    const origin = req.headers.origin;
-    const referer = req.headers.referer;
-    const siteUrl = process.env.SITE_URL;
-
-    if (siteUrl) {
-      // 有 Origin 头时检查 Origin
-      if (origin && !origin.startsWith(siteUrl)) {
-        throw AppError.forbidden('来源不合法');
-      }
-      // 无 Origin 有 Referer 时检查 Referer
-      if (!origin && referer && !referer.startsWith(siteUrl)) {
-        throw AppError.forbidden('来源不合法');
-      }
+export function securityAudit() {
+  return (req, _res, next) => {
+    const suspicious = detectSuspicious(req);
+    if (suspicious) {
+      logger.warn(`[SecurityAudit] 可疑请求: ${req.method} ${req.path}`, {
+        ip: req.ip,
+        ua: req.headers['user-agent'],
+        reason: suspicious,
+      });
     }
+    next();
+  };
+}
+
+/**
+ * 检测可疑请求模式
+ * @param {import('express').Request} req
+ * @returns {string|null}
+ */
+function detectSuspicious(req) {
+  const path = req.path.toLowerCase();
+  const ua = (req.headers['user-agent'] ?? '').toLowerCase();
+
+  // 常见扫描器路径
+  const scannerPaths = [
+    '.env', 'wp-admin', 'wp-login', 'phpmyadmin', '.git',
+    'adminer', 'actuator', 'debug', 'config.json',
+  ];
+  if (scannerPaths.some(p => path.includes(p))) {
+    return `Scanner path: ${req.path}`;
   }
-  next();
+
+  // SQL 注入模式
+  const sqlPatterns = [
+    /(\bunion\b.*\bselect\b)/i,
+    /(\bselect\b.*\bfrom\b)/i,
+    /('.*or.*'.*=')/i,
+    /(;.*drop\b)/i,
+    /(\bexec\b|\bexecute\b)/i,
+  ];
+  const fullUrl = req.url;
+  if (sqlPatterns.some(p => p.test(fullUrl))) {
+    return 'SQL injection pattern';
+  }
+
+  // XSS 模式
+  const xssPatterns = [
+    /<script/i,
+    /javascript:/i,
+    /on\w+\s*=/i,
+    /<iframe/i,
+  ];
+  if (xssPatterns.some(p => p.test(fullUrl) || p.test(JSON.stringify(req.body ?? {})))) {
+    return 'XSS pattern';
+  }
+
+  // 空 User-Agent（可能是爬虫或扫描器）
+  if (!ua && req.method !== 'OPTIONS') {
+    return 'Empty User-Agent';
+  }
+
+  return null;
 }

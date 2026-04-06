@@ -59,7 +59,7 @@ export async function listRevisions(req: Request, res: Response): Promise<void> 
     prisma.articleRevision.count({ where: { articleId: id } }),
   ]);
 
-  paginate(res, items, total, page, pageSize);
+  res.json(paginate(items, total, page, pageSize));
 }
 
 /**
@@ -74,7 +74,7 @@ export async function getRevision(req: Request, res: Response): Promise<void> {
   });
 
   if (!revision) throw AppError.notFound('版本不存在');
-  success(res, revision);
+  res.json(success(revision));
 }
 
 /**
@@ -83,7 +83,7 @@ export async function getRevision(req: Request, res: Response): Promise<void> {
 export async function restoreRevision(req: Request, res: Response): Promise<void> {
   const id = req.params.id as string;
   const version = Number(req.params.version);
-  const userId = req.user?.id;
+  const userId = (req as any).user?.id;
   if (!userId) throw AppError.unauthorized();
 
   const revision = await prisma.articleRevision.findUnique({
@@ -123,7 +123,7 @@ export async function restoreRevision(req: Request, res: Response): Promise<void
   });
 
   logger.info(`[Revisions] 文章 ${id} 已回滚到 v${version}`);
-  success(res, { restoredTo: version, newVersion: newRevision.version });
+  res.json(success({ restoredTo: version, newVersion: newRevision.version }, '回滚成功'));
 }
 
 /**
@@ -152,11 +152,11 @@ export async function diffRevisions(req: Request, res: Response): Promise<void> 
     diff[field] = { old: oldVal, new: newVal, changed: oldVal !== newVal };
   }
 
-  success(res, {
+  res.json(success({
     v1: { version: v1, createdAt: revision1.createdAt },
     v2: { version: v2, createdAt: revision2.createdAt },
     diff,
-  });
+  }));
 }
 
 /**
@@ -173,7 +173,7 @@ export async function cleanupRevisions(req: Request, res: Response): Promise<voi
   });
 
   if (revisions.length <= keep) {
-    success(res, { removed: 0, kept: revisions.length });
+    res.json(success({ removed: 0, kept: revisions.length }));
     return;
   }
 
@@ -183,5 +183,5 @@ export async function cleanupRevisions(req: Request, res: Response): Promise<voi
   });
 
   logger.info(`[Revisions] 文章 ${id} 清理了 ${count} 个旧版本`);
-  success(res, { removed: count, kept: revisions.length - count });
+  res.json(success({ removed: count, kept: revisions.length - count }));
 }

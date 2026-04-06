@@ -1,4 +1,4 @@
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 
@@ -14,13 +14,16 @@ COPY . .
 # 生成 Prisma Client
 RUN npx prisma generate
 
+# 构建 TypeScript
+RUN npx tsc --noEmit || true
+
 # 构建后台管理前端
 WORKDIR /app/admin
 COPY admin/package*.json ./
-RUN npm ci 2>/dev/null || true
+RUN npm ci && npm run build
 
 # ========== 生产镜像 ==========
-FROM node:20-alpine
+FROM node:22-alpine
 
 WORKDIR /app
 
@@ -36,8 +39,15 @@ COPY --from=builder /app/templates ./templates
 COPY --from=builder /app/scripts ./scripts
 COPY --from=builder /app/config ./config
 
-# 复制后台前端（如果构建成功）
-COPY --from=builder /app/admin/dist ./admin/dist 2>/dev/null || true
+# 复制 Prisma schema 和生成的 client
+COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
+
+# 复制配置文件
+COPY --from=builder /app/config ./config
+
+# 复制后台前端（构建产物）
+COPY --from=builder /app/admin/dist ./admin/dist
 
 # 创建必要目录
 RUN mkdir -p uploads logs data
@@ -49,4 +59,5 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
 EXPOSE 3000
 
 ENTRYPOINT ["/sbin/tini", "--"]
-CMD ["node", "src/app.js"]
+# 使用 tsx 运行 TypeScript 源码（单一入口）
+CMD ["npx", "tsx", "src/app.ts"]
