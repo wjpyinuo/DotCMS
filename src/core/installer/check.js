@@ -20,12 +20,11 @@ export async function checkInstallation() {
 
     // 二次确认：检查数据库中是否真的有管理员用户
     try {
-      const { PrismaClient } = await import('@prisma/client');
-      const prisma = new PrismaClient();
+      const prismaModule = await import('../database/prisma/client.js');
+      const prisma = prismaModule.default;
       const admin = await prisma.user.findFirst({
         where: { role: { isSystem: true } },
       });
-      await prisma.$disconnect();
       return !!admin;
     } catch {
       // 数据库未初始化

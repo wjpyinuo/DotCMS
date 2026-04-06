@@ -91,16 +91,14 @@ const apiLimiter = rateLimit({
 });
 app.use('/api/', apiLimiter);
 
-// CSRF 防护 — 校验 Origin/Referer
+// CSRF 防护 — 校验 Origin（非浏览器请求无 Origin 头，自动放行）
 app.use('/api/', (req, res, next) => {
   if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) {
-    const origin = req.headers.origin || req.headers.referer || '';
+    const origin = req.headers.origin;
     const siteUrl = process.env.SITE_URL;
-    if (siteUrl && origin && !origin.startsWith(siteUrl)) {
-      // 允许无 Origin 的请求（非浏览器客户端）
-      if (req.headers.origin) {
-        return res.status(403).json({ code: 403, message: '来源不合法' });
-      }
+    // 仅当同时满足：有 Origin 头 + 配置了 SITE_URL + Origin 不匹配时拦截
+    if (origin && siteUrl && !origin.startsWith(siteUrl)) {
+      return res.status(403).json({ code: 403, message: '来源不合法' });
     }
   }
   next();

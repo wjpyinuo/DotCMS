@@ -61,22 +61,26 @@ export async function uploadFile(req, res, next) {
     }
 
     const file = req.file;
-    const ext = path.extname(file.filename).toLowerCase();
-    const relativePath = path.relative(UPLOAD_DIR, file.path);
-    const url = `/uploads/${relativePath}`;
+    let ext = path.extname(file.filename).toLowerCase();
+    let relativePath = path.relative(UPLOAD_DIR, file.path);
+    let url = `/uploads/${relativePath}`;
 
     let width = 0, height = 0;
 
     // SVG 安全处理：转为 PNG 以消除内嵌脚本风险
     if (ext === '.svg') {
       try {
-        const pngPath = file.path.replace(/\.svg$/i, '.png');
-        await sharp(file.path).png().toFile(pngPath);
+        const newPath = file.path.replace(/\.svg$/i, '.png');
+        await sharp(file.path).png().toFile(newPath);
         fs.unlinkSync(file.path);
-        fs.renameSync(pngPath, file.path.replace(/\.svg$/i, '.png'));
         // 更新文件信息
         file.filename = file.filename.replace(/\.svg$/i, '.png');
+        file.path = newPath;
         file.mimetype = 'image/png';
+        // 重新计算路径和 URL
+        ext = '.png';
+        relativePath = path.relative(UPLOAD_DIR, newPath);
+        url = `/uploads/${relativePath}`;
       } catch {
         // sharp 无法处理的 SVG → 删除文件并拒绝
         fs.unlinkSync(file.path);
