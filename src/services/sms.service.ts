@@ -88,7 +88,6 @@ const SMS_PROVIDERS = {
     send: async (config, phone, templateId, params) => {
       const code = params.code || '000000';
       logger.info(`[SMS-mock] 📱 ${phone}: 验证码 ${code}`);
-      console.log(`\n📱 [SMS MOCK] 发送到 ${phone}: 验证码 ${code}\n`);
       return { success: true, messageId: `mock_${Date.now()}` };
     },
   },
