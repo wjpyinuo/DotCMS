@@ -261,19 +261,40 @@ async function bootstrap(): Promise<void> {
   });
 
   // ================================================================
-  // 第六层：SEO 重定向
+  // 第六层：SEO 重定向（带缓存）
   // ================================================================
+
+  // 重定向缓存（5 分钟有效）
+  const redirectCache = new Map<string, { target: string; statusCode: number }>();
+  let redirectCacheAt = 0;
+  const REDIRECT_CACHE_TTL = 5 * 60_000;
+
+  async function getCachedRedirect(source: string) {
+    const now = Date.now();
+    if (now - redirectCacheAt > REDIRECT_CACHE_TTL) {
+      redirectCache.clear();
+      const redirects = await prisma.redirect.findMany({
+        where: { isActive: true },
+        select: { source: true, target: true, statusCode: true },
+      });
+      for (const r of redirects) {
+        redirectCache.set(r.source, { target: r.target, statusCode: r.statusCode });
+      }
+      redirectCacheAt = now;
+    }
+    return redirectCache.get(source) ?? null;
+  }
+
   app.use(async (req, res, next) => {
     if (!req.path.startsWith('/api/')) {
       try {
-        const redirect = await prisma.redirect.findFirst({
-          where: { source: req.path, isActive: true },
-        });
+        const redirect = await getCachedRedirect(req.path);
         if (redirect) {
-          await prisma.redirect.update({
-            where: { id: redirect.id },
+          // 异步更新 hitCount，不阻塞响应
+          prisma.redirect.updateMany({
+            where: { source: req.path, isActive: true },
             data: { hitCount: { increment: 1 } },
-          });
+          }).catch(() => {});
           return res.redirect(redirect.statusCode, redirect.target);
         }
       } catch { /* 静默 */ }
