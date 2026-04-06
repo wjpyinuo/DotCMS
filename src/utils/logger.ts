@@ -6,12 +6,12 @@ import winston from 'winston';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, '../..');
-const LOG_DIR = path.join(ROOT, 'logs');
+const __dirname: string = path.dirname(fileURLToPath(import.meta.url));
+const ROOT: string = path.resolve(__dirname, '../..');
+const LOG_DIR: string = path.join(ROOT, 'logs');
 
-const LOG_LEVEL = process.env.LOG_LEVEL || 'info';
-const IS_PROD = process.env.NODE_ENV === 'production';
+const LOG_LEVEL: string = process.env.LOG_LEVEL || 'info';
+const IS_PROD: boolean = process.env.NODE_ENV === 'production';
 
 const logFormat = winston.format.combine(
   winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
@@ -20,17 +20,15 @@ const logFormat = winston.format.combine(
     ? winston.format.json()
     : winston.format.combine(
         winston.format.colorize(),
-        winston.format.printf(({ timestamp, level, message, stack }) => {
+        winston.format.printf(({ timestamp, level, message, stack }: winston.Logform.TransformableInfo) => {
           return stack
             ? `${timestamp} ${level}: ${message}\n${stack}`
             : `${timestamp} ${level}: ${message}`;
-        })
-      )
+        }),
+      ),
 );
 
-const transports = [
-  new winston.transports.Console(),
-];
+const transports: winston.transport[] = [new winston.transports.Console()];
 
 // 生产环境写入文件
 if (IS_PROD) {
@@ -45,7 +43,7 @@ if (IS_PROD) {
       filename: path.join(LOG_DIR, 'combined.log'),
       maxsize: 10 * 1024 * 1024,
       maxFiles: 10,
-    })
+    }),
   );
 }
 

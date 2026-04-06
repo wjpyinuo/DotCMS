@@ -5,7 +5,7 @@ import prisma from '../../database/prisma/client.js';
  * 检查当前域名是否被授权
  * 如果没有绑定任何域名，则放行（初始状态）
  */
-export async function domainGuard(hostname) {
+export async function domainGuard(hostname: string): Promise<boolean> {
   try {
     const bindings = await prisma.domainBinding.findMany({
       where: { isActive: true },
@@ -15,7 +15,7 @@ export async function domainGuard(hostname) {
     if (bindings.length === 0) return true;
 
     // 检查是否匹配
-    return bindings.some(b => {
+    return bindings.some((b) => {
       if (b.domain.startsWith('*.')) {
         // 通配符匹配 *.example.com
         const suffix = b.domain.slice(1); // .example.com
@@ -31,7 +31,7 @@ export async function domainGuard(hostname) {
 /**
  * 添加域名绑定
  */
-export async function addDomain(domain, isMain = false) {
+export async function addDomain(domain: string, isMain: boolean = false) {
   return prisma.domainBinding.create({
     data: { domain, isMain },
   });
@@ -40,7 +40,7 @@ export async function addDomain(domain, isMain = false) {
 /**
  * 移除域名绑定
  */
-export async function removeDomain(id) {
+export async function removeDomain(id: string) {
   return prisma.domainBinding.delete({ where: { id } });
 }
 

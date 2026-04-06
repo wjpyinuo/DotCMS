@@ -11,8 +11,15 @@ import prisma from '../database/prisma/client.js';
 import { logger } from '../utils/logger.js';
 import { cache } from './cache/index.js';
 
+interface ConfigEntry {
+  value: string;
+  group: string;
+}
+
+type ConfigMap = Record<string, ConfigEntry>;
+
 // ---- 默认配置定义 ----
-const DEFAULT_CONFIGS = {
+const DEFAULT_CONFIGS: ConfigMap = {
   // 站点信息
   'site.name':          { value: '我的企业网站', group: 'site' },
   'site.logo':          { value: '', group: 'site' },
@@ -69,7 +76,7 @@ const DEFAULT_CONFIGS = {
 /**
  * 获取配置值（通过统一缓存层）
  */
-export async function getConfig(key, defaultValue = null) {
+export async function getConfig(key: string, defaultValue: string | null = null): Promise<string | null> {
   const cacheKey = `config:${key}`;
 
   return cache.remember(cacheKey, 300, async () => {
@@ -85,7 +92,7 @@ export async function getConfig(key, defaultValue = null) {
 /**
  * 设置配置值
  */
-export async function setConfig(key, value, group = 'general') {
+export async function setConfig(key: string, value: unknown, group: string = 'general') {
   await cache.delete(`config:${key}`);
   return prisma.systemConfig.upsert({
     where: { key },
@@ -97,7 +104,7 @@ export async function setConfig(key, value, group = 'general') {
 /**
  * 批量设置配置
  */
-export async function setConfigs(configs) {
+export async function setConfigs(configs: Record<string, unknown>) {
   const promises = Object.entries(configs).map(([key, value]) => {
     cache.delete(`config:${key}`);
     return prisma.systemConfig.upsert({
@@ -112,30 +119,30 @@ export async function setConfigs(configs) {
 /**
  * 获取分组配置
  */
-export async function getConfigsByGroup(group) {
+export async function getConfigsByGroup(group: string): Promise<Record<string, string>> {
   const configs = await prisma.systemConfig.findMany({ where: { group } });
-  const result = {};
-  configs.forEach(c => { result[c.key] = c.value; });
+  const result: Record<string, string> = {};
+  configs.forEach((c) => { result[c.key] = c.value; });
   return result;
 }
 
 /**
  * 获取全部配置（默认值 + 数据库覆盖）
  */
-export async function getAllConfigs() {
+export async function getAllConfigs(): Promise<Record<string, string>> {
   try {
     const configs = await prisma.systemConfig.findMany();
-    const result = {};
+    const result: Record<string, string> = {};
     // 填充默认值
     for (const [key, cfg] of Object.entries(DEFAULT_CONFIGS)) {
       result[key] = cfg.value;
     }
     // 数据库值覆盖
-    configs.forEach(c => { result[c.key] = c.value; });
+    configs.forEach((c) => { result[c.key] = c.value; });
     return result;
   } catch {
     // 数据库不可用时返回默认值
-    const result = {};
+    const result: Record<string, string> = {};
     for (const [key, cfg] of Object.entries(DEFAULT_CONFIGS)) {
       result[key] = cfg.value;
     }
@@ -146,7 +153,7 @@ export async function getAllConfigs() {
 /**
  * 初始化默认配置（安装时调用）
  */
-export async function initDefaultConfigs() {
+export async function initDefaultConfigs(): Promise<void> {
   for (const [key, cfg] of Object.entries(DEFAULT_CONFIGS)) {
     await prisma.systemConfig.upsert({
       where: { key },
@@ -160,7 +167,7 @@ export async function initDefaultConfigs() {
 /**
  * 清除配置缓存
  */
-export async function clearConfigCache() {
+export async function clearConfigCache(): Promise<void> {
   const keys = await cache.keys('config:*');
   for (const key of keys) {
     await cache.delete(key);
