@@ -47,7 +47,7 @@ const publicLimiter = rateLimit({
 });
 
 // ========== 安装向导 ==========
-router.use('/install', installerRouter);
+// installer moved to app.js at /install
 
 // ========== 认证 ==========
 router.post('/auth/login', publicLimiter, userRules.login, validate, user.login);

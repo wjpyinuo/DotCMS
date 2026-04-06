@@ -48,7 +48,7 @@ app.use(helmet({
     },
   },
   crossOriginEmbedderPolicy: false,
-  hsts: process.env.NODE_ENV === 'production' ? { maxAge: 31536000, includeSubDomains: true } : false,
+  hsts: false,
 }));
 // CORS — 限制来源
 const corsOrigins = process.env.CORS_ORIGIN
@@ -180,6 +180,10 @@ app.use(async (req, res, next) => {
 
 // ========== 路由 ==========
 app.use('/api', apiRouter);
+
+// 安装向导页面（挂载在 /install，API 在 /api/install）
+import { installerRouter as installerPage } from './core/installer/index.js';
+app.use('/install', installerPage);
 app.use('/', templateRouter);
 
 // 后台 SPA 入口
