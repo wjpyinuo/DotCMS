@@ -18,6 +18,8 @@
     "admin:dev": "cd admin && npm run dev",
     "admin:build": "cd admin && npm run build",
     "test": "tsx --test tests/*.test.js",
+    "lint": "eslint src/ tests/",
+    "lint:fix": "eslint src/ tests/ --fix",
     "encrypt": "tsx src/core/security/encrypt-cli.ts",
     "make": "tsx src/core/cli/index.ts",
     "make:model": "tsx src/core/cli/index.ts make:model",
@@ -71,8 +73,11 @@
     "@types/node": "^22.0.0",
     "@types/nunjucks": "^3.2.6",
     "@types/swagger-ui-express": "^4.1.8",
+    "eslint": "^9.0.0",
+    "globals": "^15.0.0",
     "prisma": "^5.20.0",
-    "tsx": "^4.21.0"
+    "tsx": "^4.21.0",
+    "typescript-eslint": "^8.0.0"
   },
   "engines": {
     "node": ">=20.0.0"
