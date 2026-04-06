@@ -17,7 +17,7 @@
 
 | 层       | 技术                                 |
 | -------- | ------------------------------------ |
-| 后端     | Node.js 18+ / Express 4              |
+| 后端     | Node.js 22+ / Express 4              |
 | 数据库   | MySQL 8.0（默认）/ SQLite（开发）    |
 | ORM      | Prisma                               |
 | 后台     | Vue 3 / Vite / Element Plus / Pinia  |

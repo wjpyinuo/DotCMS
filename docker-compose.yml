@@ -1,6 +1,4 @@
-version: '3.8'
-
-# ⚠️  部署前必须配置 .env 文件，参见下方 required 变量
+# 部署前必须配置 .env 文件，参见下方 required 变量
 # cp .env.example .env && vim .env
 
 services:
