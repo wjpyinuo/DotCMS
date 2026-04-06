@@ -6,7 +6,7 @@ WORKDIR /app
 COPY package*.json ./
 
 # 安装依赖
-RUN npm ci --production=false
+RUN apk add --no-cache python3 make g++ && npm ci --production=false
 
 # 复制源码
 COPY . .

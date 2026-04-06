@@ -4,7 +4,7 @@
  * 初始化系统默认数据：角色、管理员、导航、配置
  * 使用共享 PrismaClient 单例，避免连接泄漏
  */
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import prisma from './prisma/client.js';
 
 async function seed() {

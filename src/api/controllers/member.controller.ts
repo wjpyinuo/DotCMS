@@ -1,6 +1,6 @@
 // 会员中心控制器
 import prisma from '../../database/prisma/client.js';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import { success, paginate } from '../../utils/response.js';
 import { AppError } from '../../core/app-error.js';
 import {

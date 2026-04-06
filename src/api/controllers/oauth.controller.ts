@@ -5,7 +5,7 @@ import { OAUTH_PROVIDERS, getAuthUrl, exchangeToken, getUserInfo, findOrCreateUs
 import { sendSMS, sendVerifyCode, verifyCode, getSMSLogs, SMS_TEMPLATES } from '../../services/sms.service.js';
 import { generateToken } from '../middleware/auth.js';
 import { getConfig } from '../../core/config.js';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 
 import { AppError } from '../../core/app-error.js';
 // ========== 第三方登录 ==========

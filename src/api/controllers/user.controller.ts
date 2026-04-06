@@ -3,7 +3,7 @@
  *
  * 职责：登录、注册、用户 CRUD、密码管理
  */
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import prisma from '../../database/prisma/client.js';
 import { generateToken, generateRefreshToken } from '../middleware/auth.js';
 import { success, paginate } from '../../utils/response.js';

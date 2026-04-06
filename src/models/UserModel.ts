@@ -1,7 +1,7 @@
 /**
  * User Model
  */
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import { BaseModel } from './BaseModel.js';
 import prisma from '../database/prisma/client.js';
 import { AppError } from '../core/app-error.js';

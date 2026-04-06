@@ -7,7 +7,7 @@
  * 3. POST /run     — 执行安装（写入配置、建库、创建管理员、锁定）
  */
 import express from 'express';
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import { PrismaClient } from '@prisma/client';
 import { execSync } from 'child_process';
 import path from 'path';
