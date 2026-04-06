@@ -1,10 +1,26 @@
-// 用户控制器
+/**
+ * 用户控制器
+ *
+ * 职责：登录、注册、用户 CRUD、密码管理
+ */
 import bcrypt from 'bcryptjs';
 import prisma from '../../database/prisma/client.js';
 import { generateToken, generateRefreshToken } from '../middleware/auth.js';
 import { success, paginate } from '../../utils/response.js';
+import { AppError } from '../../core/app-error.js';
+import { getConfig } from '../../core/config.js';
 import { logger } from '../../utils/logger.js';
 
+// ---- 密码策略 ----
+const PASSWORD_MIN_LENGTH = 8;
+function validatePassword(pw) {
+  if (!pw || pw.length < PASSWORD_MIN_LENGTH) {
+    throw AppError.badRequest(`密码至少 ${PASSWORD_MIN_LENGTH} 位`);
+  }
+  if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(pw)) {
+    throw AppError.badRequest('密码必须包含大小写字母和数字');
+  }
+}
 
 /**
  * 登录
@@ -14,49 +30,28 @@ export async function login(req, res, next) {
     const { username, password } = req.body;
 
     const user = await prisma.user.findFirst({
-      where: {
-        OR: [
-          { username },
-          { email: username },
-        ],
-      },
+      where: { OR: [{ username }, { email: username }] },
       include: { role: true },
     });
 
-    if (!user) {
-      return res.status(401).json({ code: 401, message: '用户名或密码错误' });
-    }
-
-    if (user.status === 0) {
-      return res.status(403).json({ code: 403, message: '账号已被禁用' });
-    }
+    if (!user) throw AppError.unauthorized('用户名或密码错误');
+    if (user.status === 0) throw AppError.forbidden('账号已被禁用');
 
     const valid = await bcrypt.compare(password, user.password);
-    if (!valid) {
-      return res.status(401).json({ code: 401, message: '用户名或密码错误' });
-    }
+    if (!valid) throw AppError.unauthorized('用户名或密码错误');
 
     // 更新登录信息
     await prisma.user.update({
       where: { id: user.id },
-      data: {
-        lastLoginAt: new Date(),
-        lastLoginIp: req.ip,
-      },
+      data: { lastLoginAt: new Date(), lastLoginIp: req.ip },
     });
 
     const token = generateToken(user);
     const refreshToken = generateRefreshToken(user);
 
-    // 记录日志
-    await prisma.operationLog.create({
-      data: {
-        userId: user.id,
-        action: 'login',
-        module: 'auth',
-        detail: '用户登录',
-        ip: req.ip,
-      },
+    // 记录日志（异步，不阻塞响应）
+    prisma.operationLog.create({
+      data: { userId: user.id, action: 'login', module: 'auth', detail: '用户登录', ip: req.ip },
     }).catch(() => {});
 
     res.json(success({
@@ -71,35 +66,30 @@ export async function login(req, res, next) {
         role: user.role?.name,
       },
     }, '登录成功'));
-  } catch (err) {
-    next(err);
-  }
+  } catch (err) { next(err); }
 }
 
 /**
- * 注册（前台）
+ * 注册
  */
 export async function register(req, res, next) {
   try {
     const { username, email, password, nickname, phone } = req.body;
 
     // 检查是否允许注册
-    const { getConfig } = await import('../../core/config.js');
     const enableReg = await getConfig('member.enable_register', '1');
-    if (enableReg !== '1') {
-      return res.status(403).json({ code: 403, message: '注册功能已关闭' });
-    }
+    if (enableReg !== '1') throw AppError.forbidden('注册功能已关闭');
+
+    // 密码校验
+    validatePassword(password);
 
     // 检查重名
     const exists = await prisma.user.findFirst({
-      where: { OR: [{ username }, { email }] },
+      where: { OR: [{ username }, ...(email ? [{ email }] : [])] },
     });
-    if (exists) {
-      return res.status(400).json({ code: 400, message: '用户名或邮箱已存在' });
-    }
+    if (exists) throw AppError.conflict('用户名或邮箱已存在');
 
     // 获取默认角色
-    const defaultRoleName = await getConfig('member.default_role', 'member');
     let role = await prisma.role.findFirst({ where: { name: '普通会员' } });
     if (!role) {
       role = await prisma.role.create({
@@ -108,11 +98,10 @@ export async function register(req, res, next) {
     }
 
     const hashedPassword = await bcrypt.hash(password, 12);
-
     const user = await prisma.user.create({
       data: {
         username,
-        email,
+        email: email || '',
         password: hashedPassword,
         nickname: nickname || username,
         phone: phone || '',
@@ -125,16 +114,9 @@ export async function register(req, res, next) {
 
     res.status(201).json(success({
       token,
-      user: {
-        id: user.id,
-        username: user.username,
-        nickname: user.nickname,
-        email: user.email,
-      },
+      user: { id: user.id, username: user.username, nickname: user.nickname, email: user.email },
     }, '注册成功'));
-  } catch (err) {
-    next(err);
-  }
+  } catch (err) { next(err); }
 }
 
 /**
@@ -146,10 +128,7 @@ export async function me(req, res, next) {
       where: { id: req.user.id },
       include: { role: true },
     });
-
-    if (!user) {
-      return res.status(404).json({ code: 404, message: '用户不存在' });
-    }
+    if (!user) throw AppError.notFound('用户');
 
     res.json(success({
       id: user.id,
@@ -159,12 +138,12 @@ export async function me(req, res, next) {
       avatar: user.avatar,
       phone: user.phone,
       role: user.role?.name,
+      level: user.level,
+      points: user.points,
       lastLoginAt: user.lastLoginAt,
       createdAt: user.createdAt,
     }));
-  } catch (err) {
-    next(err);
-  }
+  } catch (err) { next(err); }
 }
 
 /**
@@ -177,12 +156,16 @@ export async function updateMe(req, res, next) {
     if (nickname !== undefined) data.nickname = nickname;
     if (avatar !== undefined) data.avatar = avatar;
     if (phone !== undefined) data.phone = phone;
-    if (email !== undefined) data.email = email;
+    if (email !== undefined) {
+      // 检查邮箱唯一性
+      const existing = await prisma.user.findFirst({
+        where: { email, id: { not: req.user.id } },
+      });
+      if (existing) throw AppError.conflict('该邮箱已被使用');
+      data.email = email;
+    }
 
-    const user = await prisma.user.update({
-      where: { id: req.user.id },
-      data,
-    });
+    const user = await prisma.user.update({ where: { id: req.user.id }, data });
 
     res.json(success({
       id: user.id,
@@ -192,9 +175,7 @@ export async function updateMe(req, res, next) {
       avatar: user.avatar,
       phone: user.phone,
     }, '更新成功'));
-  } catch (err) {
-    next(err);
-  }
+  } catch (err) { next(err); }
 }
 
 /**
@@ -204,22 +185,13 @@ export async function changePassword(req, res, next) {
   try {
     const { oldPassword, newPassword } = req.body;
 
-    if (!newPassword || newPassword.length < 6) {
-      return res.status(400).json({ code: 400, message: '新密码至少6位' });
-    }
-    if (!/[a-zA-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
-      return res.status(400).json({ code: 400, message: '密码需包含字母和数字' });
-    }
+    validatePassword(newPassword);
 
     const user = await prisma.user.findUnique({ where: { id: req.user.id } });
-    if (!user) {
-      return res.status(404).json({ code: 404, message: '用户不存在' });
-    }
+    if (!user) throw AppError.notFound('用户');
 
     const valid = await bcrypt.compare(oldPassword, user.password);
-    if (!valid) {
-      return res.status(400).json({ code: 400, message: '原密码错误' });
-    }
+    if (!valid) throw AppError.badRequest('原密码错误');
 
     const hashed = await bcrypt.hash(newPassword, 12);
     await prisma.user.update({
@@ -228,13 +200,11 @@ export async function changePassword(req, res, next) {
     });
 
     res.json(success(null, '密码修改成功'));
-  } catch (err) {
-    next(err);
-  }
+  } catch (err) { next(err); }
 }
 
 /**
- * 获取用户列表（管理员）
+ * 用户列表（管理员）
  */
 export async function list(req, res, next) {
   try {
@@ -262,13 +232,8 @@ export async function list(req, res, next) {
       prisma.user.count({ where }),
     ]);
 
-    res.json(paginate(list.map(u => ({
-      ...u,
-      password: undefined,
-    })), total, page, pageSize));
-  } catch (err) {
-    next(err);
-  }
+    res.json(paginate(list.map(u => ({ ...u, password: undefined })), total, page, pageSize));
+  } catch (err) { next(err); }
 }
 
 /**
@@ -278,19 +243,14 @@ export async function create(req, res, next) {
   try {
     const { username, email, password, nickname, phone, roleId, status = 1 } = req.body;
 
-    if (!password || password.length < 6) {
-      return res.status(400).json({ code: 400, message: '密码至少6位，不能为空' });
-    }
+    validatePassword(password);
 
     const exists = await prisma.user.findFirst({
-      where: { OR: [{ username }, { email }] },
+      where: { OR: [{ username }, ...(email ? [{ email }] : [])] },
     });
-    if (exists) {
-      return res.status(400).json({ code: 400, message: '用户名或邮箱已存在' });
-    }
+    if (exists) throw AppError.conflict('用户名或邮箱已存在');
 
     const hashedPassword = await bcrypt.hash(password, 12);
-
     const user = await prisma.user.create({
       data: {
         username,
@@ -304,9 +264,7 @@ export async function create(req, res, next) {
     });
 
     res.status(201).json(success({ ...user, password: undefined }, '创建成功'));
-  } catch (err) {
-    next(err);
-  }
+  } catch (err) { next(err); }
 }
 
 /**
@@ -323,14 +281,14 @@ export async function update(req, res, next) {
     if (phone !== undefined) data.phone = phone;
     if (roleId !== undefined) data.roleId = roleId;
     if (status !== undefined) data.status = Number(status);
-    if (password) data.password = await bcrypt.hash(password, 12);
+    if (password) {
+      validatePassword(password);
+      data.password = await bcrypt.hash(password, 12);
+    }
 
     const user = await prisma.user.update({ where: { id }, data });
-
     res.json(success({ ...user, password: undefined }, '更新成功'));
-  } catch (err) {
-    next(err);
-  }
+  } catch (err) { next(err); }
 }
 
 /**
@@ -340,14 +298,9 @@ export async function remove(req, res, next) {
   try {
     const { id } = req.params;
 
-    // 不能删除自己
-    if (id === req.user.id) {
-      return res.status(400).json({ code: 400, message: '不能删除自己' });
-    }
+    if (id === req.user.id) throw AppError.badRequest('不能删除自己');
 
     await prisma.user.delete({ where: { id } });
     res.json(success(null, '删除成功'));
-  } catch (err) {
-    next(err);
-  }
+  } catch (err) { next(err); }
 }

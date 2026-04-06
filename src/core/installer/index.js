@@ -1,10 +1,18 @@
-// 安装向导 API
+/**
+ * 安装向导 API
+ *
+ * 流程：
+ * 1. GET  /check   — 检查是否已安装（已安装则拒绝访问）
+ * 2. GET  /env     — 环境检测
+ * 3. POST /run     — 执行安装（写入配置、建库、创建管理员、锁定）
+ */
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
 import { execSync } from 'child_process';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import fs from 'fs';
 import { checkInstallation, markInstalled } from './check.js';
 import { initDefaultConfigs, setConfigs } from '../config.js';
 import { generateToken } from '../security/crypto.js';
@@ -15,12 +23,12 @@ const ROOT = path.resolve(__dirname, '../../..');
 
 const router = express.Router();
 
-// 安装向导页面
+// ---- 安装向导页面 ----
 router.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-// 安装前检查
+// ---- 检查安装状态 ----
 router.get('/check', async (req, res) => {
   const installed = await checkInstallation();
   res.json({
@@ -30,12 +38,11 @@ router.get('/check', async (req, res) => {
       nodeVersion: process.version,
       platform: process.platform,
       arch: process.arch,
-      rootDir: ROOT,
     },
   });
 });
 
-// 环境检测
+// ---- 环境检测 ----
 router.get('/env', async (req, res) => {
   const checks = [];
 
@@ -49,90 +56,86 @@ router.get('/env', async (req, res) => {
   });
 
   // 目录权限
-  const dirs = ['uploads', 'config', 'logs', 'templates'];
+  const dirs = ['uploads', 'config', 'logs', 'templates', 'data'];
   for (const dir of dirs) {
     const dirPath = path.join(ROOT, dir);
     try {
-      const { mkdirSync, writeFileSync, unlinkSync, existsSync } = await import('fs');
-      if (!existsSync(dirPath)) mkdirSync(dirPath, { recursive: true });
+      if (!fs.existsSync(dirPath)) fs.mkdirSync(dirPath, { recursive: true });
       const testFile = path.join(dirPath, '.write_test');
-      writeFileSync(testFile, 'test');
-      unlinkSync(testFile);
+      fs.writeFileSync(testFile, 'test');
+      fs.unlinkSync(testFile);
       checks.push({ name: `目录 ${dir}/`, value: '可写', status: 'ok', message: '权限正常' });
     } catch (err) {
       checks.push({ name: `目录 ${dir}/`, value: '不可写', status: 'error', message: err.message });
     }
   }
 
-  // 内存
-  const totalMem = Math.round(process.memoryUsage().heapTotal / 1024 / 1024);
-  checks.push({
-    name: '可用内存',
-    value: `${totalMem}MB`,
-    status: totalMem >= 128 ? 'ok' : 'warning',
-    message: totalMem >= 128 ? '充足' : '偏低',
-  });
+  // MySQL 连接检测
+  try {
+    const dbUrl = process.env.DATABASE_URL || '';
+    if (dbUrl.startsWith('mysql://')) {
+      checks.push({ name: '数据库', value: 'MySQL', status: 'ok', message: '已配置' });
+    } else if (dbUrl.startsWith('file:')) {
+      checks.push({ name: '数据库', value: 'SQLite', status: 'warning', message: '建议生产环境使用 MySQL' });
+    } else {
+      checks.push({ name: '数据库', value: '未配置', status: 'error', message: '请配置 DATABASE_URL' });
+    }
+  } catch {
+    checks.push({ name: '数据库', value: '检测失败', status: 'error', message: '无法读取配置' });
+  }
 
   res.json({ code: 0, data: checks });
 });
 
-// 执行安装
+// ---- 执行安装 ----
 router.post('/run', async (req, res) => {
   try {
+    // 防止重复安装
     const installed = await checkInstallation();
     if (installed) {
-      return res.status(400).json({ code: 400, message: '系统已安装，请勿重复安装' });
+      return res.status(400).json({ code: 400, message: '系统已安装，请勿重复安装。如需重装请删除 config/installed.json 并清空数据库。' });
     }
 
     const {
       siteName = '我的企业网站',
       siteUrl = '',
-      dbType = 'sqlite',
-      dbUrl = '',
       adminUser = 'admin',
       adminEmail = '',
       adminPassword = '',
       domains = [],
     } = req.body;
 
-    // 验证必填
-    if (!adminPassword || adminPassword.length < 6) {
-      return res.status(400).json({ code: 400, message: '管理员密码至少6位' });
+    // 校验必填
+    if (!adminPassword || adminPassword.length < 8) {
+      return res.status(400).json({ code: 400, message: '管理员密码至少 8 位' });
     }
-    if (!adminUser) {
-      return res.status(400).json({ code: 400, message: '管理员用户名不能为空' });
+    if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(adminPassword)) {
+      return res.status(400).json({ code: 400, message: '密码必须包含大小写字母和数字' });
     }
-
-    // 1. 配置数据库
-    let databaseUrl = dbUrl;
-    if (dbType === 'sqlite' || !databaseUrl) {
-      databaseUrl = `file:${path.join(ROOT, 'data', 'webbuilder.db')}`;
-      const dataDir = path.join(ROOT, 'data');
-      const fs = await import('fs');
-      if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+    if (!adminUser || adminUser.length < 3) {
+      return res.status(400).json({ code: 400, message: '管理员用户名至少 3 个字符' });
     }
 
-    // 写入 .env
-    const fs = await import('fs');
+    // 1. 生成密钥
     const jwtSecret = generateToken(32);
     const encKey = generateToken(32);
+
+    // 2. 写入 .env
+    const databaseUrl = process.env.DATABASE_URL || `file:${path.join(ROOT, 'data', 'webbuilder.db')}`;
     const envContent = [
       `DATABASE_URL="${databaseUrl}"`,
       `JWT_SECRET="${jwtSecret}"`,
       `ENCRYPTION_KEY="${encKey}"`,
-      `PORT=3000`,
+      `PORT=${process.env.PORT || 3000}`,
       `NODE_ENV=production`,
-      `SITE_URL="${siteUrl}"`,
+      `SITE_URL="${siteUrl || `http://localhost:${process.env.PORT || 3000}`}"`,
     ].join('\n');
     fs.writeFileSync(path.join(ROOT, '.env'), envContent);
 
-    // 2. 推送数据库
+    // 3. 初始化数据库
     try {
-      execSync('npx prisma generate --schema=src/database/prisma/schema.prisma', {
-        cwd: ROOT,
-        stdio: 'pipe',
-      });
-      execSync('npx prisma db push --schema=src/database/prisma/schema.prisma --accept-data-loss', {
+      execSync('npx prisma generate', { cwd: ROOT, stdio: 'pipe' });
+      execSync('npx prisma db push --accept-data-loss', {
         cwd: ROOT,
         stdio: 'pipe',
         env: { ...process.env, DATABASE_URL: databaseUrl },
@@ -142,12 +145,12 @@ router.post('/run', async (req, res) => {
       return res.status(500).json({ code: 500, message: '数据库初始化失败: ' + err.message });
     }
 
-    // 3. 创建管理员和默认数据
+    // 4. 创建管理员和默认数据
     const prisma = new PrismaClient({
       datasources: { db: { url: databaseUrl } },
     });
 
-    // 默认角色
+    // 角色
     const adminRole = await prisma.role.create({
       data: {
         name: '超级管理员',
@@ -157,7 +160,7 @@ router.post('/run', async (req, res) => {
       },
     });
 
-    const memberRole = await prisma.role.create({
+    await prisma.role.create({
       data: {
         name: '普通会员',
         description: '前台注册用户默认角色',
@@ -165,7 +168,7 @@ router.post('/run', async (req, res) => {
       },
     });
 
-    const editorRole = await prisma.role.create({
+    await prisma.role.create({
       data: {
         name: '编辑',
         description: '可管理文章和评论',
@@ -173,7 +176,7 @@ router.post('/run', async (req, res) => {
       },
     });
 
-    // 管理员账号
+    // 管理员
     const hashedPassword = await bcrypt.hash(adminPassword, 12);
     const admin = await prisma.user.create({
       data: {
@@ -199,28 +202,9 @@ router.post('/run', async (req, res) => {
     // 默认页面
     await prisma.page.createMany({
       data: [
-        {
-          title: '首页',
-          slug: 'home',
-          content: JSON.stringify({ type: 'page', blocks: [] }),
-          isHome: true,
-          status: 1,
-          authorId: admin.id,
-        },
-        {
-          title: '关于我们',
-          slug: 'about',
-          content: JSON.stringify({ type: 'page', blocks: [] }),
-          status: 1,
-          authorId: admin.id,
-        },
-        {
-          title: '联系我们',
-          slug: 'contact',
-          content: JSON.stringify({ type: 'page', blocks: [] }),
-          status: 1,
-          authorId: admin.id,
-        },
+        { title: '首页', slug: 'home', content: '{}', isHome: true, status: 1, authorId: admin.id },
+        { title: '关于我们', slug: 'about', content: '<h2>关于我们</h2>', status: 1, authorId: admin.id },
+        { title: '联系我们', slug: 'contact', content: '<h2>联系我们</h2>', status: 1, authorId: admin.id },
       ],
     });
 
@@ -246,13 +230,11 @@ router.post('/run', async (req, res) => {
         items: JSON.stringify([
           { label: '关于我们', url: '/about', target: '_self', children: [] },
           { label: '联系我们', url: '/contact', target: '_self', children: [] },
-          { label: '隐私政策', url: '/privacy', target: '_self', children: [] },
-          { label: '服务条款', url: '/terms', target: '_self', children: [] },
         ]),
       },
     });
 
-    // 4. 初始化配置
+    // 初始化系统配置
     await initDefaultConfigs();
     await setConfigs({
       'site.name': siteName,
@@ -261,8 +243,8 @@ router.post('/run', async (req, res) => {
       'security.encryption_key': encKey,
     });
 
-    // 5. 域名绑定
-    if (domains && domains.length > 0) {
+    // 域名绑定
+    if (domains?.length > 0) {
       for (const domain of domains) {
         await prisma.domainBinding.create({
           data: { domain, isMain: domain === domains[0] },
@@ -272,23 +254,15 @@ router.post('/run', async (req, res) => {
 
     await prisma.$disconnect();
 
-    // 6. 写安装标记
-    await markInstalled({
-      siteName,
-      adminUser,
-      dbType,
-    });
+    // 5. 写安装标记（锁定）
+    await markInstalled({ siteName, adminUser });
 
     logger.info(`✅ 系统安装成功 - 管理员: ${adminUser}`);
 
     res.json({
       code: 0,
       message: '安装成功',
-      data: {
-        siteName,
-        adminUrl: '/admin',
-        frontendUrl: '/',
-      },
+      data: { siteName, adminUrl: '/admin', frontendUrl: '/' },
     });
   } catch (err) {
     logger.error('安装失败:', err);

@@ -1,7 +1,30 @@
-// 文章控制器
+/**
+ * 文章控制器
+ *
+ * 职责：文章 CRUD、批量操作、浏览量防刷
+ */
 import prisma from '../../database/prisma/client.js';
 import { success, paginate } from '../../utils/response.js';
+import { AppError } from '../../core/app-error.js';
 
+// 浏览量防刷：IP+文章ID 去重，5分钟内不重复计数
+const viewTracker = new Map();
+const VIEW_COOLDOWN = 5 * 60 * 1000; // 5 分钟
+
+function shouldCountView(ip, articleId) {
+  const key = `${ip}:${articleId}`;
+  const lastView = viewTracker.get(key);
+  if (lastView && Date.now() - lastView < VIEW_COOLDOWN) return false;
+  viewTracker.set(key, Date.now());
+  // 定期清理（避免内存泄漏）
+  if (viewTracker.size > 100_000) {
+    const now = Date.now();
+    for (const [k, v] of viewTracker) {
+      if (now - v > VIEW_COOLDOWN) viewTracker.delete(k);
+    }
+  }
+  return true;
+}
 
 /**
  * 文章列表
@@ -14,7 +37,6 @@ export async function list(req, res, next) {
       isTop, isRecommend, sort = 'createdAt', order = 'desc',
     } = req.query;
 
-    // 白名单校验 sort 和 order，防止注入
     const allowedSorts = ['createdAt', 'updatedAt', 'viewCount', 'title', 'isTop', 'isRecommend', 'publishAt', 'sortOrder'];
     const finalSort = allowedSorts.includes(sort) ? sort : 'createdAt';
     const finalOrder = order === 'asc' ? 'asc' : 'desc';
@@ -66,16 +88,15 @@ export async function detail(req, res, next) {
         tags: true,
       },
     });
+    if (!article) throw AppError.notFound('文章');
 
-    if (!article) {
-      return res.status(404).json({ code: 404, message: '文章不存在' });
+    // 浏览量防刷
+    if (shouldCountView(req.ip, article.id)) {
+      await prisma.article.update({
+        where: { id: article.id },
+        data: { viewCount: { increment: 1 } },
+      });
     }
-
-    // 增加浏览量
-    await prisma.article.update({
-      where: { id: article.id },
-      data: { viewCount: { increment: 1 } },
-    });
 
     res.json(success(article));
   } catch (err) { next(err); }
@@ -94,7 +115,8 @@ export async function create(req, res, next) {
       seoTitle = '', seoKeywords = '', seoDesc = '',
     } = req.body;
 
-    // 自动生成 slug
+    if (!title?.trim()) throw AppError.badRequest('标题不能为空');
+
     const finalSlug = slug || title.toLowerCase()
       .replace(/[^\w\u4e00-\u9fa5]+/g, '-')
       .replace(/^-|-$/g, '')
@@ -102,33 +124,27 @@ export async function create(req, res, next) {
 
     // 标签处理
     const tagConnect = [];
-    if (tags.length > 0) {
-      for (const tagName of tags) {
-        const tagSlug = tagName.toLowerCase().replace(/\s+/g, '-');
-        const tag = await prisma.tag.upsert({
-          where: { name: tagName },
-          update: {},
-          create: { name: tagName, slug: tagSlug },
-        });
-        tagConnect.push({ id: tag.id });
-      }
+    for (const tagName of tags) {
+      const tagSlug = tagName.toLowerCase().replace(/\s+/g, '-');
+      const tag = await prisma.tag.upsert({
+        where: { name: tagName },
+        update: {},
+        create: { name: tagName, slug: tagSlug },
+      });
+      tagConnect.push({ id: tag.id });
     }
 
     const article = await prisma.article.create({
       data: {
-        title,
+        title: title.trim(),
         slug: finalSlug,
-        excerpt,
-        content,
-        cover,
+        excerpt, content, cover,
         status: Number(status),
         publishAt: publishAt ? new Date(publishAt) : null,
         categoryId,
         isTop: Boolean(isTop),
         isRecommend: Boolean(isRecommend),
-        seoTitle,
-        seoKeywords,
-        seoDesc,
+        seoTitle, seoKeywords, seoDesc,
         authorId: req.user.id,
         tags: { connect: tagConnect },
       },
@@ -145,32 +161,21 @@ export async function create(req, res, next) {
 export async function update(req, res, next) {
   try {
     const { id } = req.params;
-    const {
-      title, slug, excerpt, content, cover,
-      status, publishAt, categoryId,
-      tags, isTop, isRecommend,
-      seoTitle, seoKeywords, seoDesc,
-    } = req.body;
+    const body = req.body;
 
     const data = {};
-    if (title !== undefined) data.title = title;
-    if (slug !== undefined) data.slug = slug;
-    if (excerpt !== undefined) data.excerpt = excerpt;
-    if (content !== undefined) data.content = content;
-    if (cover !== undefined) data.cover = cover;
-    if (status !== undefined) data.status = Number(status);
-    if (publishAt !== undefined) data.publishAt = publishAt ? new Date(publishAt) : null;
-    if (categoryId !== undefined) data.categoryId = categoryId;
-    if (isTop !== undefined) data.isTop = Boolean(isTop);
-    if (isRecommend !== undefined) data.isRecommend = Boolean(isRecommend);
-    if (seoTitle !== undefined) data.seoTitle = seoTitle;
-    if (seoKeywords !== undefined) data.seoKeywords = seoKeywords;
-    if (seoDesc !== undefined) data.seoDesc = seoDesc;
+    const fields = ['title', 'slug', 'excerpt', 'content', 'cover', 'categoryId',
+      'isTop', 'isRecommend', 'seoTitle', 'seoKeywords', 'seoDesc'];
+    for (const f of fields) {
+      if (body[f] !== undefined) data[f] = body[f];
+    }
+    if (body.status !== undefined) data.status = Number(body.status);
+    if (body.publishAt !== undefined) data.publishAt = body.publishAt ? new Date(body.publishAt) : null;
 
     // 标签更新
-    if (tags !== undefined) {
+    if (body.tags !== undefined) {
       const tagConnect = [];
-      for (const tagName of tags) {
+      for (const tagName of body.tags) {
         const tagSlug = tagName.toLowerCase().replace(/\s+/g, '-');
         const tag = await prisma.tag.upsert({
           where: { name: tagName },
@@ -198,38 +203,44 @@ export async function update(req, res, next) {
 export async function remove(req, res, next) {
   try {
     const { id } = req.params;
-    await prisma.article.delete({ where: { id } });
+
+    // 事务：删除文章及其关联数据
+    await prisma.$transaction([
+      prisma.favorite.deleteMany({ where: { articleId: id } }),
+      prisma.comment.deleteMany({ where: { articleId: id } }),
+      prisma.productSku.deleteMany({ where: { articleId: id } }),
+      prisma.article.delete({ where: { id } }),
+    ]);
+
     res.json(success(null, '删除成功'));
   } catch (err) { next(err); }
 }
 
 /**
- * 批量操作
+ * 批量操作（事务保护）
  */
 export async function batch(req, res, next) {
   try {
     const { action, ids } = req.body;
-    if (!ids || !ids.length) {
-      return res.status(400).json({ code: 400, message: '请选择文章' });
-    }
+    if (!ids?.length) throw AppError.badRequest('请选择文章');
 
-    switch (action) {
-      case 'publish':
-        await prisma.article.updateMany({ where: { id: { in: ids } }, data: { status: 1 } });
-        break;
-      case 'draft':
-        await prisma.article.updateMany({ where: { id: { in: ids } }, data: { status: 0 } });
-        break;
-      case 'delete':
-        await prisma.article.deleteMany({ where: { id: { in: ids } } });
-        break;
-      case 'top':
-        await prisma.article.updateMany({ where: { id: { in: ids } }, data: { isTop: true } });
-        break;
-      default:
-        return res.status(400).json({ code: 400, message: '不支持的操作' });
-    }
+    const operations = {
+      publish: () => prisma.article.updateMany({ where: { id: { in: ids } }, data: { status: 1 } }),
+      draft: () => prisma.article.updateMany({ where: { id: { in: ids } }, data: { status: 0 } }),
+      top: () => prisma.article.updateMany({ where: { id: { in: ids } }, data: { isTop: true } }),
+      untop: () => prisma.article.updateMany({ where: { id: { in: ids } }, data: { isTop: false } }),
+      delete: () => prisma.$transaction([
+        prisma.favorite.deleteMany({ where: { articleId: { in: ids } } }),
+        prisma.comment.deleteMany({ where: { articleId: { in: ids } } }),
+        prisma.productSku.deleteMany({ where: { articleId: { in: ids } } }),
+        prisma.article.deleteMany({ where: { id: { in: ids } } }),
+      ]),
+    };
 
+    const op = operations[action];
+    if (!op) throw AppError.badRequest('不支持的操作');
+
+    await op();
     res.json(success(null, '批量操作成功'));
   } catch (err) { next(err); }
 }

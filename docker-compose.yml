@@ -1,40 +1,57 @@
 version: '3.8'
 
 services:
-  webbuilder:
+  app:
     build: .
-    container_name: qidian-cms
+    container_name: qidot-cms
     restart: unless-stopped
     ports:
       - "${PORT:-3000}:3000"
-    volumes:
-      - ./data:/app/data
-      - ./uploads:/app/uploads
-      - ./plugins:/app/plugins
     environment:
       - NODE_ENV=production
-      - PORT=3000
-      - DATABASE_URL=file:/app/data/webbuilder.db
-      - JWT_SECRET=${JWT_SECRET:-WebBuilder-JWT-Secret-Change-Me}
-      - JWT_EXPIRES=${JWT_EXPIRES:-7d}
+      - DATABASE_URL=mysql://qidot:${MYSQL_PASSWORD:-qidot_secret}@db:3306/qidot_cms?charset=utf8mb4
+      - JWT_SECRET=${JWT_SECRET:-change-me-in-production}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY:-change-me-in-production}
+      - SITE_URL=${SITE_URL:-http://localhost:3000}
+    volumes:
+      - uploads:/app/uploads
+      - logs:/app/logs
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - qidot-net
+
+  db:
+    image: mysql:8.0
+    container_name: qidot-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_secret}
+      MYSQL_DATABASE: qidot_cms
+      MYSQL_USER: qidot
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-qidot_secret}
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    command: >
+      --default-authentication-plugin=mysql_native_password
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
     healthcheck:
-      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/"]
-      interval: 30s
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-root_secret}"]
+      interval: 10s
       timeout: 5s
-      retries: 3
+      retries: 5
+    networks:
+      - qidot-net
 
-  # 可选：MySQL（取消注释启用）
-  # mysql:
-  #   image: mysql:8.0
-  #   container_name: qidian-mysql
-  #   restart: unless-stopped
-  #   environment:
-  #     MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-changeme}
-  #     MYSQL_DATABASE: webbuilder
-  #   volumes:
-  #     - mysql_data:/var/lib/mysql
-  #   ports:
-  #     - "3306:3306"
+volumes:
+  mysql-data:
+  uploads:
+  logs:
 
-# volumes:
-#   mysql_data:
+networks:
+  qidot-net:
+    driver: bridge

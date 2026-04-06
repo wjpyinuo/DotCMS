@@ -1,39 +1,58 @@
+/**
+ * 统一日志模块
+ * 基于 winston，支持控制台 + 文件输出
+ */
 import winston from 'winston';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '../..');
+const LOG_DIR = path.join(ROOT, 'logs');
 
-export const logger = winston.createLogger({
-  level: process.env.LOG_LEVEL || 'info',
-  format: winston.format.combine(
-    winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
-    winston.format.errors({ stack: true }),
-    winston.format.printf(({ timestamp, level, message, stack }) => {
-      return stack
-        ? `[${timestamp}] ${level.toUpperCase()}: ${message}\n${stack}`
-        : `[${timestamp}] ${level.toUpperCase()}: ${message}`;
-    })
-  ),
-  transports: [
-    new winston.transports.Console({
-      format: winston.format.combine(
+const LOG_LEVEL = process.env.LOG_LEVEL || 'info';
+const IS_PROD = process.env.NODE_ENV === 'production';
+
+const logFormat = winston.format.combine(
+  winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
+  winston.format.errors({ stack: true }),
+  IS_PROD
+    ? winston.format.json()
+    : winston.format.combine(
         winston.format.colorize(),
-        winston.format.printf(({ timestamp, level, message }) => {
-          return `[${timestamp}] ${level}: ${message}`;
+        winston.format.printf(({ timestamp, level, message, stack }) => {
+          return stack
+            ? `${timestamp} ${level}: ${message}\n${stack}`
+            : `${timestamp} ${level}: ${message}`;
         })
-      ),
-    }),
+      )
+);
+
+const transports = [
+  new winston.transports.Console(),
+];
+
+// 生产环境写入文件
+if (IS_PROD) {
+  transports.push(
     new winston.transports.File({
-      filename: path.resolve(__dirname, '../../logs/error.log'),
+      filename: path.join(LOG_DIR, 'error.log'),
       level: 'error',
-      maxsize: 5 * 1024 * 1024,
+      maxsize: 10 * 1024 * 1024, // 10MB
       maxFiles: 5,
     }),
     new winston.transports.File({
-      filename: path.resolve(__dirname, '../../logs/combined.log'),
+      filename: path.join(LOG_DIR, 'combined.log'),
       maxsize: 10 * 1024 * 1024,
       maxFiles: 10,
-    }),
-  ],
+    })
+  );
+}
+
+export const logger = winston.createLogger({
+  level: LOG_LEVEL,
+  format: logFormat,
+  transports,
+  // 不因未捕获异常退出
+  exitOnError: false,
 });

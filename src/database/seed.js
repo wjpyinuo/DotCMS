@@ -1,8 +1,11 @@
-// 初始种子数据
-import { PrismaClient } from '@prisma/client';
+/**
+ * 种子数据
+ *
+ * 初始化系统默认数据：角色、管理员、导航、配置
+ * 使用共享 PrismaClient 单例，避免连接泄漏
+ */
 import bcrypt from 'bcryptjs';
-
-const prisma = new PrismaClient();
+import prisma from './prisma/client.js';
 
 async function seed() {
   console.log('🌱 写入种子数据...');
@@ -29,7 +32,17 @@ async function seed() {
     },
   });
 
-  // 默认管理员账号
+  await prisma.role.upsert({
+    where: { name: '编辑' },
+    update: {},
+    create: {
+      name: '编辑',
+      description: '可管理文章和评论',
+      permissions: '["article:*","page:*","category:*","tag:*","media:*","comment:*"]',
+    },
+  });
+
+  // 管理员账号
   const adminExists = await prisma.user.findFirst({ where: { username: 'admin' } });
   if (!adminExists) {
     await prisma.user.create({
@@ -42,7 +55,8 @@ async function seed() {
         roleId: adminRole.id,
       },
     });
-    console.log('   管理员账号已创建（默认密码：admin123，部署后请立即修改！）');
+    console.log('   管理员账号已创建');
+    console.log('   ⚠️  默认密码: admin123，部署后请立即修改！');
   }
 
   // 默认导航
@@ -78,7 +92,7 @@ async function seed() {
     });
   }
 
-  // 默认系统配置
+  // 系统配置
   const configs = [
     ['site.name', '奇点全站', 'general'],
     ['site.url', 'http://localhost:3000', 'general'],
@@ -111,7 +125,7 @@ async function seed() {
         title: '欢迎使用奇点全站 CMS',
         slug: 'welcome',
         excerpt: '这是您的第一篇文章，编辑或删除后开始创作吧！',
-        content: '<h2>欢迎使用奇点全站 WebBuilder CMS</h2><p>这是一套企业级智能建站系统，支持：</p><ul><li>📝 内容管理（文章/页面/分类/标签）</li><li>🛍️ 产品系统（多级分类/SKU/属性筛选）</li><li>👤 会员系统（注册登录/等级积分）</li><li>🎨 模板系统（行业模板热切换）</li><li>🔒 安全模块（AES加密/域名绑定）</li></ul><p>登录后台开始管理您的网站吧！</p>',
+        content: '<h2>欢迎使用奇点全站 WebBuilder CMS</h2><p>这是一套企业级智能建站系统。</p>',
         status: 1,
         isTop: true,
         categoryId: category.id,
@@ -119,25 +133,11 @@ async function seed() {
       },
     });
 
-    // 示例页面
-    await prisma.page.create({
-      data: {
-        title: '关于我们',
-        slug: 'about',
-        content: '<h2>关于我们</h2><p>这里可以填写公司介绍、团队信息等内容。</p>',
-        status: 1,
-        authorId: admin.id,
-      },
-    });
-
-    await prisma.page.create({
-      data: {
-        title: '联系我们',
-        slug: 'contact',
-        content: '<h2>联系我们</h2><p>电话：400-xxx-xxxx</p><p>邮箱：contact@example.com</p><p>地址：xxx</p>',
-        status: 1,
-        authorId: admin.id,
-      },
+    await prisma.page.createMany({
+      data: [
+        { title: '关于我们', slug: 'about', content: '<h2>关于我们</h2>', status: 1, authorId: admin.id },
+        { title: '联系我们', slug: 'contact', content: '<h2>联系我们</h2>', status: 1, authorId: admin.id },
+      ],
     });
   }
 

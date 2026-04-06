@@ -1,4 +1,7 @@
-// 统一响应格式
+/**
+ * 统一响应格式
+ * 所有 API 返回 { code, message, data } 结构
+ */
 
 /**
  * 成功响应
@@ -10,16 +13,16 @@ export function success(data = null, message = '操作成功') {
 /**
  * 分页响应
  */
-export function paginate(list, total, page = 1, pageSize = 20) {
+export function paginate(list, total, page, pageSize) {
   return {
     code: 0,
     message: '查询成功',
     data: {
       list,
       pagination: {
+        total: Number(total),
         page: Number(page),
         pageSize: Number(pageSize),
-        total,
         totalPages: Math.ceil(total / pageSize),
       },
     },
@@ -27,8 +30,19 @@ export function paginate(list, total, page = 1, pageSize = 20) {
 }
 
 /**
- * 失败响应
+ * 错误响应（不抛异常时使用）
  */
-export function fail(message = '操作失败', code = 400) {
-  return { code, message, data: null };
+export function errorResponse(message, code = 'ERROR', statusCode = 500, details = null) {
+  return {
+    code: statusCode,
+    message,
+    ...(details && { details }),
+  };
+}
+
+/**
+ * 列表响应（无分页）
+ */
+export function listResponse(list, message = '查询成功') {
+  return { code: 0, message, data: list };
 }

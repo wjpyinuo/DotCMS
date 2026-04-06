@@ -1,18 +1,19 @@
-// Prisma Client 单例 — 全局共享，避免连接泄漏
+/**
+ * Prisma Client 单例
+ *
+ * 全应用共享一个 PrismaClient 实例，避免连接池泄漏
+ */
 import { PrismaClient } from '@prisma/client';
 
-let prisma;
+const globalForPrisma = globalThis;
 
-if (process.env.NODE_ENV === 'production') {
-  prisma = new PrismaClient();
-} else {
-  // 开发环境使用 globalThis 缓存，避免热重载时创建多个实例
-  if (!globalThis.__prisma) {
-    globalThis.__prisma = new PrismaClient({
-      log: ['warn', 'error'],
-    });
-  }
-  prisma = globalThis.__prisma;
+const prisma = globalForPrisma.prisma || new PrismaClient({
+  log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
+  errorFormat: 'minimal',
+});
+
+if (process.env.NODE_ENV !== 'production') {
+  globalForPrisma.prisma = prisma;
 }
 
 export default prisma;
