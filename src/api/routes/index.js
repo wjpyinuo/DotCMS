@@ -41,6 +41,7 @@ import * as lottery from '../controllers/lottery.controller.js';
 import * as system from '../controllers/system.controller.js';
 import * as revision from '../controllers/revision.controller.js';
 import * as translation from '../controllers/translation.controller.js';
+import { listAvailablePlugins, searchPlugins, getPluginDetail, getInstalledPlugins } from '../../core/plugins/registry.js';
 import { lotteryAntiCheat } from '../../middleware/antiCheat.js';
 import { apiCache } from '../../middleware/cache.js';
 import { getLogs } from '../middleware/log.js';
@@ -334,6 +335,49 @@ router.get('/sms/templates', authGuard, requirePermission('config:manage'), oaut
 router.get('/system/cleanup/jobs', authGuard, requirePermission('config:manage'), system.cleanupList);
 router.post('/system/cleanup/run-all', authGuard, requirePermission('config:manage'), system.cleanupAll);
 router.post('/system/cleanup/:job', authGuard, requirePermission('config:manage'), system.cleanupSingle);
+
+// ---- 插件市场 ----
+router.get('/marketplace/plugins', authGuard, requirePermission('plugin:manage'), (req, res) => {
+  const query = req.query.q;
+  const plugins = query ? searchPlugins(String(query)) : listAvailablePlugins();
+  res.json({ code: 200, message: 'success', data: plugins });
+});
+router.get('/marketplace/plugins/:slug', authGuard, requirePermission('plugin:manage'), (req, res) => {
+  const detail = getPluginDetail(req.params.slug);
+  if (!detail) return res.status(404).json({ code: 404, message: '插件不存在' });
+  res.json({ code: 200, data: detail });
+});
+router.get('/marketplace/installed', authGuard, requirePermission('plugin:manage'), (_req, res) => {
+  res.json({ code: 200, data: getInstalledPlugins() });
+});
+
+// ---- 内容关联 ----
+router.get('/relations/:type/:id', authGuard, async (req, res) => {
+  const prisma = (await import('../../database/prisma/client.js')).default;
+  const relations = await prisma.contentRelation.findMany({
+    where: {
+      OR: [
+        { sourceType: req.params.type, sourceId: req.params.id },
+        { targetType: req.params.type, targetId: req.params.id },
+      ],
+    },
+    orderBy: { sortOrder: 'asc' },
+  });
+  res.json({ code: 200, data: relations });
+});
+router.post('/relations', authGuard, requirePermission('article:update'), async (req, res) => {
+  const prisma = (await import('../../database/prisma/client.js')).default;
+  const { sourceType, sourceId, targetType, targetId, relationType } = req.body;
+  const relation = await prisma.contentRelation.create({
+    data: { sourceType, sourceId, targetType, targetId, relationType: relationType ?? 'related' },
+  });
+  res.json({ code: 201, message: '关联已创建', data: relation });
+});
+router.delete('/relations/:id', authGuard, requirePermission('article:update'), async (req, res) => {
+  const prisma = (await import('../../database/prisma/client.js')).default;
+  await prisma.contentRelation.delete({ where: { id: req.params.id } });
+  res.json({ code: 200, message: '关联已删除' });
+});
 
 // ---- 操作日志 ----
 router.get('/logs', authGuard, requirePermission('log:view'), getLogs);

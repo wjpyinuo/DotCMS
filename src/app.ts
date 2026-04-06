@@ -31,6 +31,8 @@ import { queue, registerBuiltinJobs } from './core/queue/index';
 import { container } from './core/container/index';
 import { csrfGuard, csrfTokenEndpoint } from './middleware/csrf';
 import { getSpec, registerDefaultDocs } from './core/openapi';
+import { graphqlEndpoint } from './core/graphql/index';
+import { initRichText } from './services/richText.service';
 
 // 旧模块（保留引用，逐步迁移）
 import { checkInstallation } from './core/installer/check';
@@ -77,6 +79,9 @@ async function bootstrap(): Promise<void> {
 
   // 注册 OpenAPI 文档
   registerDefaultDocs();
+
+  // 初始化富文本处理
+  initRichText();
 
   // ================================================================
   // 第一层：安全基座（最先挂载）
@@ -201,6 +206,9 @@ async function bootstrap(): Promise<void> {
 
   // CSRF 令牌端点
   app.get('/api/csrf-token', csrfTokenEndpoint());
+
+  // GraphQL 端点
+  app.use(graphqlEndpoint());
 
   // OpenAPI 规范端点
   app.get('/api/openapi.json', (_req, res) => {

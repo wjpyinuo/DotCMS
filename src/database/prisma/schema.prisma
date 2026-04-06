@@ -544,6 +544,23 @@ model WorkflowStep {
   @@map("workflow_steps")
 }
 
+// ========== 内容关系（多对多） ==========
+model ContentRelation {
+  id            String   @id @default(uuid()) @db.VarChar(36)
+  sourceType    String   @db.VarChar(20)   // article / page / product
+  sourceId      String   @db.VarChar(36)
+  targetType    String   @db.VarChar(20)
+  targetId      String   @db.VarChar(36)
+  relationType  String   @default("related") @db.VarChar(30)  // related / parent / child / reference
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+
+  @@unique([sourceType, sourceId, targetType, targetId, relationType])
+  @@index([sourceType, sourceId])
+  @@index([targetType, targetId])
+  @@map("content_relations")
+}
+
 // ========== 操作日志 ==========
 model OperationLog {
   id        Int      @id @default(autoincrement())
