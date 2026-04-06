@@ -1,6 +1,6 @@
 {
   "name": "qidot-cms",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "奇点全站 - 企业级智能建站系统",
   "type": "module",
   "main": "dist/app.js",

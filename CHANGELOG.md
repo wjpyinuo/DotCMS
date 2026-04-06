@@ -2,6 +2,16 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/)。
 
+## [2.1.0] - 2026-04-06
+
+### 修复 (P0 安全与稳定性)
+- 🔧 统一版本号至 2.1.0 (package.json 与 app.ts 启动日志一致)
+- 🐳 Docker 生产镜像: 以非 root 用户运行，提升容器安全性
+- 🐳 Docker 生产镜像: 移除 scripts/ 目录，减少攻击面
+- 🔧 Prisma schema: 移除不必要的 relationMode = "foreignKeys" (标准 MySQL 原生支持外键)
+- 🛡️ 修复内存泄漏: 反作弊 IP 记录定时清理 + 权限缓存惰性清理 + 重定向缓存自动淘汰
+- 🔌 统一插件系统: 合并 app.ts 与 core/plugins 的重复加载逻辑
+
 ## [2.0.0] - 2026-04-06
 
 ### 新增
