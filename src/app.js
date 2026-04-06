@@ -1,4 +1,5 @@
-// dotenv 已通过 --require src/env.js 预加载
+import dotenv from 'dotenv';
+dotenv.config();
 
 import express from 'express';
 import cors from 'cors';

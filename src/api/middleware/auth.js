@@ -2,10 +2,14 @@
 import jwt from 'jsonwebtoken';
 import prisma from '../../database/prisma/client.js';
 
-const JWT_SECRET = process.env.JWT_SECRET;
-if (!JWT_SECRET) {
-  throw new Error('环境变量 JWT_SECRET 未设置，服务拒绝启动');
+function getJwtSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('环境变量 JWT_SECRET 未设置，服务拒绝启动');
+  }
+  return secret;
 }
+
 const JWT_EXPIRES = process.env.JWT_EXPIRES || '7d';
 
 /**
@@ -14,7 +18,7 @@ const JWT_EXPIRES = process.env.JWT_EXPIRES || '7d';
 export function generateToken(user) {
   return jwt.sign(
     { id: user.id, username: user.username, roleId: user.roleId },
-    JWT_SECRET,
+    getJwtSecret(),
     { expiresIn: JWT_EXPIRES }
   );
 }
@@ -25,7 +29,7 @@ export function generateToken(user) {
 export function generateRefreshToken(user) {
   return jwt.sign(
     { id: user.id, type: 'refresh' },
-    JWT_SECRET,
+    getJwtSecret(),
     { expiresIn: '30d' }
   );
 }
@@ -42,7 +46,7 @@ export function authGuard(req, res, next) {
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = jwt.verify(token, getJwtSecret());
     req.user = decoded;
     next();
   } catch (err) {
@@ -62,7 +66,7 @@ export function optionalAuth(req, res, next) {
 
   if (token) {
     try {
-      req.user = jwt.verify(token, JWT_SECRET);
+      req.user = jwt.verify(token, getJwtSecret());
     } catch { /* 忽略无效 token */ }
   }
   next();
