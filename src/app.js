@@ -48,6 +48,8 @@ app.use(helmet({
     },
   },
   crossOriginEmbedderPolicy: false,
+  crossOriginOpenerPolicy: false,
+  originAgentCluster: false,
   hsts: false,
 }));
 // CORS — 限制来源
