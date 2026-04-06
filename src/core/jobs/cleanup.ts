@@ -3,6 +3,7 @@ import prisma from '../../database/prisma/client.js';
 import { getConfig } from '../config.js';
 import { logger } from '../../utils/logger.js';
 import { cleanupAntiCheatRecords } from '../../middleware/antiCheat.js';
+import { cleanupPermissionCache } from '../../api/middleware/auth.js';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -178,6 +179,17 @@ registerJob('anti_cheat', async () => {
   cleanupAntiCheatRecords();
   logger.info('[Cleanup] 防作弊记录清理完成');
   return { cleaned: true };
+}, 3600000);
+
+/**
+ * 8b. 权限缓存清理
+ */
+registerJob('permission_cache', async () => {
+  const cleaned = cleanupPermissionCache();
+  if (cleaned > 0) {
+    logger.info(`[Cleanup] 权限缓存清理: ${cleaned} 条过期记录`);
+  }
+  return { cleaned };
 }, 3600000);
 
 /**

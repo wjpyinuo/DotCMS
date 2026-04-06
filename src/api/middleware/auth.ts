@@ -52,6 +52,14 @@ function setCachedPermissions(roleId: string, perms: string[], isSystem: boolean
     for (const [k, v] of permissionCache) {
       if (now > v.expiresAt) permissionCache.delete(k);
     }
+    // 如果清理后仍然超标，强制淘汰最早写入的条目
+    if (permissionCache.size > 1000) {
+      const excess = permissionCache.size - 800; // 降到 800，留缓冲
+      const keys = Array.from(permissionCache.keys());
+      for (let i = 0; i < excess; i++) {
+        permissionCache.delete(keys[i]);
+      }
+    }
   }
 }
 
@@ -63,6 +71,22 @@ export function invalidatePermissionCache(roleId?: string): void {
     permissionCache.clear();
   }
 }
+
+/**
+ * 清理过期的权限缓存（定时任务调用）
+ */
+export function cleanupPermissionCache(): number {
+  const now = Date.now();
+  let cleaned = 0;
+  for (const [k, v] of permissionCache) {
+    if (now > v.expiresAt) {
+      permissionCache.delete(k);
+      cleaned++;
+    }
+  }
+  return cleaned;
+}
+
 
 // ---- 类型扩展 ----
 export interface JwtPayload {

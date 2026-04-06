@@ -82,7 +82,7 @@ import { initRichText } from './services/richText.service';
 // 旧模块（保留引用，逐步迁移）
 import { checkInstallation } from './core/installer/check';
 import { domainGuard } from './core/security/domain';
-import { startCleanupScheduler } from './core/jobs/cleanup';
+import { startCleanupScheduler, stopCleanupScheduler } from './core/jobs/cleanup';
 import { WebSocketServer } from './core/websocket';
 import { apiRouter } from './api/routes/index';
 import { templateRouter } from './core/template/router';
@@ -269,16 +269,27 @@ async function bootstrap(): Promise<void> {
   let redirectCacheAt = 0;
   const REDIRECT_CACHE_TTL = 5 * 60_000;
 
+  const MAX_REDIRECT_CACHE = 2000; // 最多缓存 2000 条重定向
+
   async function getCachedRedirect(source: string) {
     const now = Date.now();
     if (now - redirectCacheAt > REDIRECT_CACHE_TTL) {
       redirectCache.clear();
-      const redirects = await prisma.redirect.findMany({
-        where: { isActive: true },
-        select: { source: true, target: true, statusCode: true },
-      });
-      for (const r of redirects) {
-        redirectCache.set(r.source, { target: r.target, statusCode: r.statusCode });
+      try {
+        const redirects = await prisma.redirect.findMany({
+          where: { isActive: true },
+          select: { source: true, target: true, statusCode: true },
+          take: MAX_REDIRECT_CACHE, // 限制查询量
+          orderBy: { updatedAt: 'desc' },
+        });
+        for (const r of redirects) {
+          redirectCache.set(r.source, { target: r.target, statusCode: r.statusCode });
+        }
+      } catch (err) {
+        logger.error('[Redirect] 缓存刷新失败:', (err as Error).message);
+        // 失败时延长 TTL 避免每个请求都重试 DB
+        redirectCacheAt = now;
+        return null;
       }
       redirectCacheAt = now;
     }
@@ -523,6 +534,8 @@ const shutdown = async (signal: string): Promise<void> => {
 
   // 停止队列
   queue.stop();
+  // 停止清理调度器
+  stopCleanupScheduler();
 
   // 关闭 HTTP
   httpServer?.close(() => {
