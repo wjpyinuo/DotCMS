@@ -176,8 +176,13 @@ export interface PluginManifest {
 export interface PluginContext {
   hook: <T>(event: string, pluginId: string, handler: HookHandler<T>, priority?: number) => void;
   trigger: <T>(event: string, data: T, ctx?: Partial<HookContext>) => Promise<T>;
-  logger: Console;
-  prisma: unknown;
+  logger: {
+    info: (message: string, ...meta: unknown[]) => void;
+    warn: (message: string, ...meta: unknown[]) => void;
+    error: (message: string, ...meta: unknown[]) => void;
+    debug: (message: string, ...meta: unknown[]) => void;
+  };
+  prisma: typeof import('../database/prisma/client.js').default;
   config: {
     get: (key: string, defaultValue?: string) => Promise<string | null>;
     set: (key: string, value: string) => Promise<void>;
