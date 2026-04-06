@@ -630,8 +630,8 @@ export async function activityStats(req, res, next) {
 
     if (!activity) return res.status(404).json({ code: 404, message: '活动不存在' });
 
-    // 每日参与人数
-    const dailyStats = await prisma.$queryRaw`
+    // 每日参与人数（转换 BigInt 为普通数字避免 JSON 序列化错误）
+    const rawDailyStats = await prisma.$queryRaw`
       SELECT DATE(createdAt) as date, COUNT(DISTINCT userId) as users, COUNT(*) as draws
       FROM LotteryDraw
       WHERE activityId = ${activityId}
@@ -639,6 +639,11 @@ export async function activityStats(req, res, next) {
       ORDER BY date DESC
       LIMIT 30
     `;
+    const dailyStats = rawDailyStats.map(row => ({
+      date: row.date,
+      users: Number(row.users),
+      draws: Number(row.draws),
+    }));
 
     res.json(success({
       activity,

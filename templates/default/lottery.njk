@@ -306,9 +306,10 @@
       <div class="wheel-lights"></div>
       <div class="wheel-pointer"></div>
       <div class="wheel-outer" id="wheelOuter">
+        {% set totalPrizes = activity.prizes | length %}
         {% for prize in activity.prizes %}
-        <div class="wheel-label" style="transform: rotate({{ loop.index0 * (360 / activity.prizes|length) }}deg) translateY(-130px) rotate(-{{ loop.index0 * (360 / activity.prizes|length) }}deg);">
-          {{ prize.name[:6] }}
+        <div class="wheel-label" style="transform: rotate({{ loop.index0 * (360 / totalPrizes) }}deg) translateY(-130px) rotate(-{{ loop.index0 * (360 / totalPrizes) }}deg);">
+          {{ prize.name | truncate(6) }}
         </div>
         {% endfor %}
       </div>
@@ -320,11 +321,11 @@
       {% for prize in activity.prizes %}
       <div class="grid-item" data-idx="{{ loop.index0 }}" data-prize-id="{{ prize.id }}">
         <div class="prize-icon">{% if prize.type == 'thanks' %}😊{% else %}🎁{% endif %}</div>
-        {{ prize.name[:8] }}
+        {{ prize.name | truncate(8) }}
       </div>
       {% endfor %}
-      {% if activity.prizes|length < 9 %}
-      {% for i in range(activity.prizes|length, 9) %}
+      {% if (activity.prizes | length) < 9 %}
+      {% for i in range(activity.prizes | length, 9) %}
       <div class="grid-item" data-idx="{{ i }}" style="opacity:.4;">
         <div class="prize-icon">❓</div>
         ？

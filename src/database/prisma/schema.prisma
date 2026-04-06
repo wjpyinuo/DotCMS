@@ -481,6 +481,7 @@ model LotteryActivity {
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
   prizes        LotteryPrize[]
+  draws         LotteryDraw[]
   records       LotteryRecord[]
 }
 
@@ -507,6 +508,7 @@ model LotteryPrize {
 model LotteryDraw {
   id          String          @id @default(uuid())
   activityId  String
+  activity    LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
   userId      String
   drawCount   Int             @default(1) // 本次抽奖消耗次数
   pointsUsed  Int             @default(0) // 消耗积分

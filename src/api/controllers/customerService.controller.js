@@ -134,7 +134,7 @@ export async function sendMessage(req, res, next) {
         where: { id: sessionId },
         data: { status: 2 },
       });
-      await prisma.customerServiceMessage.create({
+      const transferMsg = await prisma.customerServiceMessage.create({
         data: {
           sessionId,
           sender: 'system',
@@ -142,7 +142,33 @@ export async function sendMessage(req, res, next) {
           msgType: 'system',
         },
       });
+
+      // WebSocket 通知管理端有新会话需要人工接入
+      try {
+        const wsServer = req.app.get('wsServer');
+        if (wsServer) {
+          wsServer.notifyAdmins({
+            type: 'cs_transfer',
+            sessionId,
+            visitorName: session.visitorName,
+            message: transferMsg,
+          });
+        }
+      } catch {}
     }
+
+    // WebSocket 推送新消息到会话
+    try {
+      const wsServer = req.app.get('wsServer');
+      if (wsServer) {
+        wsServer.broadcastToSession(sessionId, {
+          type: 'cs_message',
+          sessionId,
+          message,
+          aiReply,
+        });
+      }
+    } catch {}
 
     res.json(success({ message, aiReply }));
   } catch (err) { next(err); }
@@ -256,6 +282,19 @@ export async function agentReply(req, res, next) {
 
     // 记录操作日志
     logAction(req.user.id, 'cs_agent_reply', `客服回复会话 ${sessionId}`, req.ip);
+
+    // WebSocket 推送人工回复到访客
+    try {
+      const wsServer = req.app.get('wsServer');
+      if (wsServer) {
+        wsServer.broadcastToSession(sessionId, {
+          type: 'cs_message',
+          sessionId,
+          message,
+          aiReply: null,
+        });
+      }
+    } catch {}
 
     res.json(success(message, '回复成功'));
   } catch (err) { next(err); }
