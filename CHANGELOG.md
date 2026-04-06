@@ -5,12 +5,31 @@
 ## [2.1.0] - 2026-04-06
 
 ### 修复 (P0 安全与稳定性)
-- 🔧 统一版本号至 2.1.0 (package.json 与 app.ts 启动日志一致)
-- 🐳 Docker 生产镜像: 以非 root 用户运行，提升容器安全性
-- 🐳 Docker 生产镜像: 移除 scripts/ 目录，减少攻击面
-- 🔧 Prisma schema: 移除不必要的 relationMode = "foreignKeys" (标准 MySQL 原生支持外键)
-- 🛡️ 修复内存泄漏: 反作弊 IP 记录定时清理 + 权限缓存惰性清理 + 重定向缓存自动淘汰
-- 🔌 统一插件系统: 合并 app.ts 与 core/plugins 的重复加载逻辑
+
+#### 1. 版本号统一 (`74a2d5d`)
+- package.json version: 2.0.0 → 2.1.0，与 app.ts 启动日志一致
+- 新增 CHANGELOG 2.1.0 条目
+
+#### 2. Docker 安全加固 (`f302299`)
+- 添加非 root 用户 (app:app) 运行容器，防止容器逃逸提权
+- 移除 scripts/ 部署脚本到生产镜像，减少攻击面
+- 仅对 uploads/logs/data 目录授予写权限
+
+#### 3. Prisma 优化 (`cb829b0`)
+- 移除 `relationMode = "foreignKeys"` — 该配置仅适用于 PlanetScale
+- 标准 MySQL 8.0 原生支持外键，移除后优化关联查询性能
+
+#### 4. 内存泄漏修复 (`bc3b57c`)
+- app.ts shutdown: 新增 stopCleanupScheduler()，防止进程退出时 setInterval 泄漏
+- redirectCache: 新增 2000 条上限 + DB 查询 take 限制
+- redirectCache: DB 失败时记录日志并延长 TTL，避免每请求重试
+- permissionCache: 超 1000 条后强制淘汰到 800 条
+- cleanup.ts: 新增 permission_cache 定时清理任务
+
+#### 5. 插件系统统一 (`ecfbeec`)
+- core/plugins/index.ts: loadPlugins() 支持可选 PluginContext 上下文参数
+- app.ts: 删除 55 行内联 loadPlugins()，改为从 core/plugins 导入
+- 消除两套并行维护的插件加载逻辑
 
 ## [2.0.0] - 2026-04-06
 
