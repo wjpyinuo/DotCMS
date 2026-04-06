@@ -15,6 +15,11 @@ const ROOT = path.resolve(__dirname, '../../..');
 
 const router = express.Router();
 
+// 安装向导页面
+router.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
+});
+
 // 安装前检查
 router.get('/check', async (req, res) => {
   const installed = await checkInstallation();

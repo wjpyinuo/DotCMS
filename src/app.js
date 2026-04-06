@@ -80,6 +80,7 @@ app.use(httpCache(3600));
 // 静态文件
 app.use('/uploads', express.static(path.join(ROOT, 'uploads')));
 app.use('/admin', express.static(path.join(ROOT, 'admin/dist')));
+app.use('/templates', express.static(path.join(ROOT, 'templates')));
 
 // API 限流
 const apiLimiter = rateLimit({

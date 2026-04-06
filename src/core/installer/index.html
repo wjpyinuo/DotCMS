@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>奇点全站 - 安装向导</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f0f2f5; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .card { background: #fff; border-radius: 12px; padding: 40px; max-width: 500px; width: 90%; box-shadow: 0 2px 12px rgba(0,0,0,0.1); }
+    h1 { text-align: center; margin-bottom: 8px; font-size: 24px; color: #333; }
+    .subtitle { text-align: center; color: #999; margin-bottom: 30px; }
+    .step { margin-bottom: 20px; }
+    .step h3 { font-size: 14px; color: #666; margin-bottom: 10px; }
+    .checks { background: #f8f9fa; border-radius: 8px; padding: 15px; }
+    .check-item { display: flex; justify-content: space-between; padding: 5px 0; font-size: 14px; }
+    .check-item .ok { color: #52c41a; }
+    .check-item .err { color: #ff4d4f; }
+    .check-item .warn { color: #faad14; }
+    label { display: block; margin-bottom: 5px; font-size: 14px; color: #333; }
+    input, select { width: 100%; padding: 10px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 14px; margin-bottom: 15px; }
+    input:focus, select:focus { outline: none; border-color: #1890ff; box-shadow: 0 0 0 2px rgba(24,144,255,0.2); }
+    .btn { width: 100%; padding: 12px; background: #1890ff; color: #fff; border: none; border-radius: 6px; font-size: 16px; cursor: pointer; }
+    .btn:hover { background: #40a9ff; }
+    .btn:disabled { background: #d9d9d9; cursor: not-allowed; }
+    .result { margin-top: 20px; padding: 15px; border-radius: 8px; display: none; }
+    .result.success { background: #f6ffed; border: 1px solid #b7eb8f; color: #52c41a; }
+    .result.error { background: #fff2f0; border: 1px solid #ffccc7; color: #ff4d4f; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Qidot WebBuilder CMS</h1>
+    <p class="subtitle">Setup Wizard</p>
+
+    <div id="checking">
+      <p style="text-align:center;color:#999;">Checking environment...</p>
+    </div>
+
+    <div id="wizard" class="hidden">
+      <div class="step">
+        <h3>Environment Check</h3>
+        <div class="checks" id="envChecks"></div>
+      </div>
+
+      <div class="step">
+        <label>Site Name</label>
+        <input type="text" id="siteName" value="My Website" placeholder="Your site name">
+      </div>
+
+      <div class="step">
+        <label>Admin Username</label>
+        <input type="text" id="adminUser" value="admin" placeholder="Admin username">
+      </div>
+
+      <div class="step">
+        <label>Admin Email</label>
+        <input type="email" id="adminEmail" value="" placeholder="admin@example.com">
+      </div>
+
+      <div class="step">
+        <label>Admin Password (min 6 chars, include letters + numbers)</label>
+        <input type="password" id="adminPassword" placeholder="Admin password">
+      </div>
+
+      <button class="btn" id="installBtn" onclick="doInstall()">Start Install</button>
+      <div class="result" id="result"></div>
+    </div>
+  </div>
+
+  <script>
+    async function init() {
+      try {
+        // Check if already installed
+        const check = await fetch('/api/install/check').then(r => r.json());
+        if (check.data && check.data.installed) {
+          window.location.href = '/';
+          return;
+        }
+
+        // Check environment
+        const env = await fetch('/api/install/env').then(r => r.json());
+        const container = document.getElementById('envChecks');
+        let hasError = false;
+        env.data.forEach(item => {
+          const cls = item.status === 'ok' ? 'ok' : item.status === 'error' ? 'err' : 'warn';
+          if (item.status === 'error') hasError = true;
+          container.innerHTML += '<div class="check-item"><span>' + item.name + '</span><span class="' + cls + '">' + item.message + '</span></div>';
+        });
+
+        document.getElementById('checking').classList.add('hidden');
+        document.getElementById('wizard').classList.remove('hidden');
+        if (hasError) document.getElementById('installBtn').disabled = true;
+      } catch (e) {
+        document.getElementById('checking').innerHTML = '<p style="text-align:center;color:#ff4d4f;">Connection failed: ' + e.message + '</p>';
+      }
+    }
+
+    async function doInstall() {
+      const btn = document.getElementById('installBtn');
+      const result = document.getElementById('result');
+      const password = document.getElementById('adminPassword').value;
+
+      if (!password || password.length < 6) {
+        result.style.display = 'block';
+        result.className = 'result error';
+        result.textContent = 'Password must be at least 6 characters';
+        return;
+      }
+      if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
+        result.style.display = 'block';
+        result.className = 'result error';
+        result.textContent = 'Password must include letters and numbers';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Installing...';
+
+      try {
+        const resp = await fetch('/api/install/run', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            siteName: document.getElementById('siteName').value,
+            adminUser: document.getElementById('adminUser').value,
+            adminEmail: document.getElementById('adminEmail').value,
+            adminPassword: password,
+          })
+        });
+        const data = await resp.json();
+
+        if (data.code === 0) {
+          result.style.display = 'block';
+          result.className = 'result success';
+          result.innerHTML = 'Install successful! Redirecting...';
+          setTimeout(() => window.location.href = '/admin', 1500);
+        } else {
+          throw new Error(data.message);
+        }
+      } catch (e) {
+        result.style.display = 'block';
+        result.className = 'result error';
+        result.textContent = 'Install failed: ' + e.message;
+        btn.disabled = false;
+        btn.textContent = 'Start Install';
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
