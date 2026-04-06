@@ -82,8 +82,8 @@ class RedisCacheDriver implements CacheDriver {
 
   async init(): Promise<void> {
     try {
-      const IORedis: any = await import('ioredis');
-      const RedisClass = IORedis.default ?? IORedis;
+      const IORedis = await import('ioredis');
+      const RedisClass = IORedis.default;
       this.client = new RedisClass(this.url, {
         maxRetriesPerRequest: 3,
         retryStrategy(times: number) {

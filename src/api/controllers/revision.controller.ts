@@ -83,7 +83,7 @@ export async function getRevision(req: Request, res: Response): Promise<void> {
 export async function restoreRevision(req: Request, res: Response): Promise<void> {
   const id = req.params.id as string;
   const version = Number(req.params.version);
-  const userId = (req as any).user?.id;
+  const userId = req.user?.id;
   if (!userId) throw AppError.unauthorized();
 
   const revision = await prisma.articleRevision.findUnique({

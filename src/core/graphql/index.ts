@@ -17,7 +17,24 @@ import {
   GraphQLID,
   GraphQLEnumType,
 } from 'graphql';
+import type { Request, Response, NextFunction, RequestHandler } from 'express';
 import prisma from '../../database/prisma/client.js';
+
+// ================================================================
+// 通用类型
+// ================================================================
+
+interface EntityWithDates {
+  createdAt?: Date | null;
+  updatedAt?: Date | null;
+}
+
+interface CategoryParent {
+  id: string;
+  createdAt?: Date | null;
+}
+
+type ResolverArgs = Record<string, unknown>;
 
 // ================================================================
 // 枚举类型
@@ -54,18 +71,18 @@ const CategoryType: GraphQLObjectType = new GraphQLObjectType({
     cover: { type: GraphQLString },
     parentId: { type: GraphQLString },
     sortOrder: { type: GraphQLInt },
-    createdAt: { type: GraphQLString, resolve: (c: any) => c.createdAt?.toISOString() },
+    createdAt: { type: GraphQLString, resolve: (c: CategoryParent) => c.createdAt?.toISOString() },
     children: {
       type: new GraphQLList(CategoryType),
-      resolve: (parent: any) => prisma.category.findMany({ where: { parentId: parent.id }, orderBy: { sortOrder: 'asc' } }),
+      resolve: (parent: CategoryParent) => prisma.category.findMany({ where: { parentId: parent.id }, orderBy: { sortOrder: 'asc' } }),
     },
     articles: {
       type: new GraphQLList(ArticleType),
       args: { limit: { type: GraphQLInt, defaultValue: 10 } },
-      resolve: (parent: any, args: any) => prisma.article.findMany({
+      resolve: (parent: CategoryParent, args: ResolverArgs) => prisma.article.findMany({
         where: { categoryId: parent.id, status: 1 },
         orderBy: { createdAt: 'desc' },
-        take: args.limit,
+        take: args.limit as number,
       }),
     },
   }),
@@ -88,9 +105,17 @@ const UserType = new GraphQLObjectType({
     nickname: { type: GraphQLString },
     avatar: { type: GraphQLString },
     company: { type: GraphQLString },
-    createdAt: { type: GraphQLString, resolve: (u: any) => u.createdAt?.toISOString() },
+    createdAt: { type: GraphQLString, resolve: (u: EntityWithDates) => u.createdAt?.toISOString() },
   }),
 });
+
+interface ArticleParent {
+  id: string;
+  categoryId: string | null;
+  authorId: string;
+  createdAt?: Date | null;
+  updatedAt?: Date | null;
+}
 
 const ArticleType: GraphQLObjectType = new GraphQLObjectType({
   name: 'Article',
@@ -109,21 +134,21 @@ const ArticleType: GraphQLObjectType = new GraphQLObjectType({
     seoTitle: { type: GraphQLString },
     seoKeywords: { type: GraphQLString },
     seoDesc: { type: GraphQLString },
-    createdAt: { type: GraphQLString, resolve: (a: any) => a.createdAt?.toISOString() },
-    updatedAt: { type: GraphQLString, resolve: (a: any) => a.updatedAt?.toISOString() },
+    createdAt: { type: GraphQLString, resolve: (a: ArticleParent) => a.createdAt?.toISOString() },
+    updatedAt: { type: GraphQLString, resolve: (a: ArticleParent) => a.updatedAt?.toISOString() },
     category: {
       type: CategoryType,
-      resolve: (parent: any) => parent.categoryId
+      resolve: (parent: ArticleParent) => parent.categoryId
         ? prisma.category.findUnique({ where: { id: parent.categoryId } })
         : null,
     },
     author: {
       type: UserType,
-      resolve: (parent: any) => prisma.user.findUnique({ where: { id: parent.authorId } }),
+      resolve: (parent: ArticleParent) => prisma.user.findUnique({ where: { id: parent.authorId } }),
     },
     tags: {
       type: new GraphQLList(TagType),
-      resolve: (parent: any) => prisma.article.findUnique({ where: { id: parent.id } }).then((a: any) => a?.tags ?? []),
+      resolve: (parent: ArticleParent) => prisma.article.findUnique({ where: { id: parent.id } }).then((a: { tags: { id: string; name: string; slug: string }[] } | null) => a?.tags ?? []),
     },
   }),
 });
@@ -138,7 +163,7 @@ const PageType = new GraphQLObjectType({
     template: { type: GraphQLString },
     isHome: { type: GraphQLBoolean },
     seoTitle: { type: GraphQLString },
-    createdAt: { type: GraphQLString, resolve: (p: any) => p.createdAt?.toISOString() },
+    createdAt: { type: GraphQLString, resolve: (p: EntityWithDates) => p.createdAt?.toISOString() },
   }),
 });
 
@@ -179,19 +204,22 @@ const QueryType = new GraphQLObjectType({
         sortBy: { type: GraphQLString, defaultValue: 'createdAt' },
         sortOrder: { type: SortOrderEnum, defaultValue: 'desc' },
       },
-      resolve: async (_: any, args: any) => {
-        const { page, pageSize, categoryId, tag, status, sortBy, sortOrder } = args;
-        const where: any = { status };
+      resolve: async (_: unknown, args: ResolverArgs) => {
+        const { page, pageSize, categoryId, tag, status, sortBy, sortOrder } = args as {
+          page: number; pageSize: number; categoryId?: string; tag?: string;
+          status: number; sortBy: string; sortOrder: string;
+        };
+        const where: Record<string, unknown> = { status };
         if (categoryId) where.categoryId = categoryId;
         if (tag) where.tags = { some: { slug: tag } };
 
         const [items, total] = await Promise.all([
           prisma.article.findMany({
-            where, include: { category: true },
+            where: where as never, include: { category: true },
             orderBy: { [sortBy]: sortOrder },
             skip: (page - 1) * pageSize, take: Math.min(pageSize, 50),
           }),
-          prisma.article.count({ where }),
+          prisma.article.count({ where: where as never }),
         ]);
 
         return { items, total, page, pageSize, totalPages: Math.ceil(total / pageSize) };
@@ -201,9 +229,9 @@ const QueryType = new GraphQLObjectType({
     article: {
       type: ArticleType,
       args: { id: { type: GraphQLID }, slug: { type: GraphQLString } },
-      resolve: (_: any, args: any) => {
-        if (args.id) return prisma.article.findUnique({ where: { id: args.id }, include: { category: true } });
-        if (args.slug) return prisma.article.findUnique({ where: { slug: args.slug }, include: { category: true } });
+      resolve: (_: unknown, args: ResolverArgs) => {
+        if (args.id) return prisma.article.findUnique({ where: { id: args.id as string }, include: { category: true } });
+        if (args.slug) return prisma.article.findUnique({ where: { slug: args.slug as string }, include: { category: true } });
         return null;
       },
     },
@@ -216,26 +244,28 @@ const QueryType = new GraphQLObjectType({
         pageSize: { type: GraphQLInt, defaultValue: 50 },
         type: { type: GraphQLString },
       },
-      resolve: async (_: any, args: any) => {
-        const where: any = {};
+      resolve: async (_: unknown, args: ResolverArgs) => {
+        const where: Record<string, unknown> = {};
         if (args.type) where.type = args.type;
+        const page = args.page as number;
+        const pageSize = args.pageSize as number;
         const [items, total] = await Promise.all([
           prisma.category.findMany({
-            where, orderBy: { sortOrder: 'asc' },
-            skip: (args.page - 1) * args.pageSize, take: args.pageSize,
+            where: where as never, orderBy: { sortOrder: 'asc' },
+            skip: (page - 1) * pageSize, take: pageSize,
           }),
-          prisma.category.count({ where }),
+          prisma.category.count({ where: where as never }),
         ]);
-        return { items, total, page: args.page, pageSize: args.pageSize, totalPages: Math.ceil(total / args.pageSize) };
+        return { items, total, page, pageSize, totalPages: Math.ceil(total / pageSize) };
       },
     },
 
     category: {
       type: CategoryType,
       args: { id: { type: GraphQLID }, slug: { type: GraphQLString } },
-      resolve: (_: any, args: any) => {
-        if (args.id) return prisma.category.findUnique({ where: { id: args.id } });
-        if (args.slug) return prisma.category.findUnique({ where: { slug: args.slug } });
+      resolve: (_: unknown, args: ResolverArgs) => {
+        if (args.id) return prisma.category.findUnique({ where: { id: args.id as string } });
+        if (args.slug) return prisma.category.findUnique({ where: { slug: args.slug as string } });
         return null;
       },
     },
@@ -247,24 +277,26 @@ const QueryType = new GraphQLObjectType({
         page: { type: GraphQLInt, defaultValue: 1 },
         pageSize: { type: GraphQLInt, defaultValue: 20 },
       },
-      resolve: async (_: any, args: any) => {
+      resolve: async (_: unknown, args: ResolverArgs) => {
+        const page = args.page as number;
+        const pageSize = args.pageSize as number;
         const [items, total] = await Promise.all([
           prisma.page.findMany({
             where: { status: 1 }, orderBy: { createdAt: 'desc' },
-            skip: (args.page - 1) * args.pageSize, take: args.pageSize,
+            skip: (page - 1) * pageSize, take: pageSize,
           }),
           prisma.page.count({ where: { status: 1 } }),
         ]);
-        return { items, total, page: args.page, pageSize: args.pageSize, totalPages: Math.ceil(total / args.pageSize) };
+        return { items, total, page, pageSize, totalPages: Math.ceil(total / pageSize) };
       },
     },
 
     page: {
       type: PageType,
       args: { id: { type: GraphQLID }, slug: { type: GraphQLString } },
-      resolve: (_: any, args: any) => {
-        if (args.id) return prisma.page.findUnique({ where: { id: args.id } });
-        if (args.slug) return prisma.page.findUnique({ where: { slug: args.slug } });
+      resolve: (_: unknown, args: ResolverArgs) => {
+        if (args.id) return prisma.page.findUnique({ where: { id: args.id as string } });
+        if (args.slug) return prisma.page.findUnique({ where: { slug: args.slug as string } });
         return null;
       },
     },
@@ -289,7 +321,7 @@ const QueryType = new GraphQLObjectType({
         const configs = await prisma.systemConfig.findMany({
           where: { key: { in: ['site.name', 'site.description', 'site.language'] } },
         });
-        const map = Object.fromEntries(configs.map((c: any) => [c.key, c.value]));
+        const map = Object.fromEntries(configs.map((c: { key: string; value: string }) => [c.key, c.value]));
         return {
           name: map['site.name'] ?? '',
           description: map['site.description'] ?? '',
@@ -310,7 +342,7 @@ const schema = new GraphQLSchema({ query: QueryType });
 // Express 中间件
 // ================================================================
 
-export function graphqlMiddleware() {
+export function graphqlMiddleware(): RequestHandler {
   return createHandler({ schema });
 }
 
@@ -318,9 +350,9 @@ export function graphqlMiddleware() {
  * GraphQL 端点中间件
  * GET/POST /api/graphql
  */
-export function graphqlEndpoint() {
+export function graphqlEndpoint(): RequestHandler {
   const handler = createHandler({ schema });
-  return (req: any, res: any, next: any) => {
+  return (req: Request, res: Response, next: NextFunction) => {
     if (req.path !== '/api/graphql') return next();
     return handler(req, res, next);
   };

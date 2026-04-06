@@ -59,7 +59,7 @@ export async function listArticleTranslations(req: Request, res: Response): Prom
 export async function upsertArticleTranslation(req: Request, res: Response): Promise<void> {
   const id = req.params.id as string;
   const locale = req.params.locale as string;
-  const userId = (req as any).user?.id;
+  const userId = req.user?.id;
   validateLocale(locale);
   if (!userId) throw AppError.unauthorized();
 

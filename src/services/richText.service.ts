@@ -6,17 +6,31 @@
 
 import { marked } from 'marked';
 import { JSDOM } from 'jsdom';
+import type { DOMWindow } from 'jsdom';
 
-// 动态导入 DOMPurify 避免类型问题
-let DOMPurify: any;
+// DOMPurify 无官方类型，使用结构化接口
+interface SanitizeConfig {
+  ALLOWED_TAGS?: string[];
+  ALLOWED_ATTR?: string[];
+  ALLOW_DATA_ATTR?: boolean;
+  FORBID_TAGS?: string[];
+  FORBID_ATTR?: string[];
+}
 
-async function initDOMPurify() {
+interface DOMPurifyInstance {
+  sanitize(dirty: string, config?: SanitizeConfig): string;
+  addHook(hook: string, callback: (node: Element) => void): void;
+}
+
+let DOMPurify: DOMPurifyInstance | null = null;
+
+async function initDOMPurify(): Promise<void> {
   if (DOMPurify) return;
   const createDOMPurify = (await import('dompurify')).default;
-  const window = new JSDOM('').window;
-  DOMPurify = createDOMPurify(window as any);
+  const window = new JSDOM('').window as unknown as DOMWindow & Window;
+  DOMPurify = createDOMPurify(window) as DOMPurifyInstance;
   
-  DOMPurify.addHook('afterSanitizeAttributes', (node: any) => {
+  DOMPurify.addHook('afterSanitizeAttributes', (node: Element) => {
     if (node.tagName === 'A') node.setAttribute('rel', 'noopener noreferrer');
     if (node.tagName === 'IMG') node.setAttribute('loading', 'lazy');
   });
@@ -50,7 +64,7 @@ const PURIFY_CONFIG = {
 export async function markdownToHtml(markdown: string): Promise<string> {
   await initDOMPurify();
   const rawHtml = await marked.parse(markdown, { gfm: true, breaks: true });
-  return String(DOMPurify.sanitize(rawHtml, PURIFY_CONFIG));
+  return DOMPurify!.sanitize(rawHtml, PURIFY_CONFIG);
 }
 
 /**
@@ -58,7 +72,7 @@ export async function markdownToHtml(markdown: string): Promise<string> {
  */
 export async function sanitizeHtml(html: string): Promise<string> {
   await initDOMPurify();
-  return String(DOMPurify.sanitize(html, PURIFY_CONFIG));
+  return DOMPurify!.sanitize(html, PURIFY_CONFIG);
 }
 
 /**
@@ -105,8 +119,8 @@ export function generateToc(html: string): TocItem[] {
 export function extractImages(html: string): string[] {
   const dom = new JSDOM(html);
   return Array.from(dom.window.document.querySelectorAll('img'))
-    .map((img: any) => img.getAttribute('src'))
-    .filter((src: string | null): src is string => !!src);
+    .map((img) => img.getAttribute('src'))
+    .filter((src): src is string => !!src);
 }
 
 /**
@@ -114,11 +128,11 @@ export function extractImages(html: string): string[] {
  */
 export function highlightCodeBlocks(html: string): string {
   const dom = new JSDOM(html);
-  dom.window.document.querySelectorAll('pre code').forEach((block: any) => {
+  dom.window.document.querySelectorAll('pre code').forEach((block) => {
     const pre = block.parentElement;
     if (!pre) return;
-    const langClass = Array.from(block.classList as string[]).find((c: string) => c.startsWith('language-'));
-    const lang = (langClass as string)?.replace('language-', '') ?? 'text';
+    const langClass = Array.from(block.classList).find((c) => c.startsWith('language-'));
+    const lang = langClass?.replace('language-', '') ?? 'text';
     pre.setAttribute('data-language', lang);
     pre.classList.add('code-block', `lang-${lang}`);
   });
