@@ -1,0 +1,27 @@
+{
+  "name": "图片水印",
+  "slug": "content-watermark",
+  "version": "1.0.0",
+  "description": "上传图片时自动添加文字水印（需要 sharp 库）",
+  "author": "Qidot Team",
+  "main": "index.js",
+  "hooks": ["media.upload"],
+  "config": {
+    "text": {
+      "type": "string",
+      "label": "水印文字",
+      "default": "© Qidot CMS"
+    },
+    "position": {
+      "type": "select",
+      "label": "水印位置",
+      "options": ["bottom-right", "bottom-left", "center"],
+      "default": "bottom-right"
+    },
+    "opacity": {
+      "type": "number",
+      "label": "透明度 (0-1)",
+      "default": 0.3
+    }
+  }
+}

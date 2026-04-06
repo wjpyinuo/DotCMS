@@ -1,0 +1,15 @@
+{
+  "name": "SEO Sitemap 自动生成",
+  "slug": "seo-sitemap",
+  "version": "1.0.0",
+  "description": "文章创建/更新/删除时自动重新生成 Sitemap.xml",
+  "author": "Qidot Team",
+  "main": "index.js",
+  "hooks": [
+    "article.create",
+    "article.update",
+    "article.delete",
+    "page.create",
+    "page.update"
+  ]
+}

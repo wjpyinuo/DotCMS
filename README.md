@@ -119,6 +119,51 @@ qidot-cms/
 - `/api/system/cleanup/*` — 清理任务
 - `/api/logs` — 操作日志
 
+## 📚 文档
+
+| 文档 | 说明 |
+|------|------|
+| [架构设计](docs/architecture.md) | 系统架构与技术决策 |
+| [安装指南](docs/installation.md) | Docker / 手动安装 |
+| [API 参考](docs/api-reference.md) | 完整 RESTful API 文档 |
+| [配置参考](docs/configuration.md) | 环境变量与系统配置 |
+| [安全指南](docs/security.md) | 安全特性与最佳实践 |
+| [插件开发](docs/plugin-development.md) | 如何编写自定义插件 |
+| [部署指南](docs/deployment.md) | Docker / PM2 / Nginx |
+| [模板开发](docs/template-development.md) | Nunjucks 模板系统 |
+
+## 🔌 示例插件
+
+| 插件 | 说明 |
+|------|------|
+| `seo-sitemap` | 文章变更时自动生成 Sitemap.xml |
+| `welcome-email` | 用户注册时发送欢迎邮件 |
+| `activity-logger` | 记录所有管理操作到独立日志 |
+| `content-watermark` | 上传图片时自动添加水印 |
+
+## 🧪 测试
+
+```bash
+# 运行所有测试
+npm test
+
+# 监听模式
+npm run test:watch
+
+# 覆盖率报告
+npm run test:coverage
+```
+
+## 📋 贡献
+
+欢迎贡献！请阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 了解详情。
+
+请遵守 [行为准则](CODE_OF_CONDUCT.md)。
+
+## 📝 更新日志
+
+查看 [CHANGELOG.md](CHANGELOG.md) 了解版本历史。
+
 ## License
 
-私有项目 - 保留所有权利
+MIT License — 详见 [LICENSE](LICENSE)

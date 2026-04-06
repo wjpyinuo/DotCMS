@@ -1,0 +1,17 @@
+{
+  "name": "操作日志增强",
+  "slug": "activity-logger",
+  "version": "1.0.0",
+  "description": "记录所有插件级别的操作事件到日志文件",
+  "author": "Qidot Team",
+  "main": "index.js",
+  "hooks": [
+    "article.create",
+    "article.update",
+    "article.delete",
+    "user.register",
+    "user.login",
+    "comment.create",
+    "inquiry.create"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "name": "欢迎邮件",
+  "slug": "welcome-email",
+  "version": "1.0.0",
+  "description": "用户注册时自动发送欢迎邮件",
+  "author": "Qidot Team",
+  "main": "index.js",
+  "hooks": ["user.register"]
+}
