@@ -9,37 +9,56 @@
 import jwt from 'jsonwebtoken';
 import prisma from '../../database/prisma/client.js';
 import { AppError } from '../../core/app-error.js';
+import type { Request, Response, NextFunction, RequestHandler } from 'express';
 
 // ---- 配置 ----
-function getJwtSecret() {
+function getJwtSecret(): string {
   const secret = process.env.JWT_SECRET;
   if (!secret) throw new Error('JWT_SECRET 环境变量未设置');
   return secret;
 }
 
-const JWT_EXPIRES = process.env.JWT_EXPIRES || '7d';
+const JWT_EXPIRES: string = process.env.JWT_EXPIRES || '7d';
+
+// ---- 类型扩展 ----
+export interface JwtPayload {
+  id: string;
+  username: string;
+  roleId: string;
+  iat?: number;
+  exp?: number;
+  iss?: string;
+}
+
+declare global {
+  namespace Express {
+    interface Request {
+      user?: JwtPayload;
+    }
+  }
+}
 
 // ---- Token 生成 ----
 
 /**
  * 生成访问 Token
  */
-export function generateToken(user) {
+export function generateToken(user: { id: string; username: string; roleId: string }): string {
   return jwt.sign(
     { id: user.id, username: user.username, roleId: user.roleId },
     getJwtSecret(),
-    { expiresIn: JWT_EXPIRES, issuer: 'qidot-cms' }
+    { expiresIn: JWT_EXPIRES, issuer: 'qidot-cms' },
   );
 }
 
 /**
  * 生成刷新 Token（30天）
  */
-export function generateRefreshToken(user) {
+export function generateRefreshToken(user: { id: string }): string {
   return jwt.sign(
     { id: user.id, type: 'refresh' },
     getJwtSecret(),
-    { expiresIn: '30d', issuer: 'qidot-cms' }
+    { expiresIn: '30d', issuer: 'qidot-cms' },
   );
 }
 
@@ -48,18 +67,18 @@ export function generateRefreshToken(user) {
 /**
  * 必须认证 — 拦截未登录请求
  */
-export function authGuard(req, res, next) {
+export function authGuard(req: Request, _res: Response, next: NextFunction): void {
   const token = extractToken(req);
   if (!token) {
     throw AppError.unauthorized();
   }
 
   try {
-    const decoded = jwt.verify(token, getJwtSecret(), { issuer: 'qidot-cms' });
+    const decoded = jwt.verify(token, getJwtSecret(), { issuer: 'qidot-cms' }) as JwtPayload;
     req.user = decoded;
     next();
-  } catch (err) {
-    if (err.name === 'TokenExpiredError') {
+  } catch (err: unknown) {
+    if (err instanceof Error && err.name === 'TokenExpiredError') {
       throw AppError.unauthorized('登录已过期，请重新登录');
     }
     throw AppError.unauthorized('无效的登录凭证');
@@ -69,11 +88,11 @@ export function authGuard(req, res, next) {
 /**
  * 可选认证 — 有 token 就解析，没有也放行
  */
-export function optionalAuth(req, res, next) {
+export function optionalAuth(req: Request, _res: Response, next: NextFunction): void {
   const token = extractToken(req);
   if (token) {
     try {
-      req.user = jwt.verify(token, getJwtSecret(), { issuer: 'qidot-cms' });
+      req.user = jwt.verify(token, getJwtSecret(), { issuer: 'qidot-cms' }) as JwtPayload;
     } catch {
       // token 无效静默跳过
     }
@@ -83,10 +102,9 @@ export function optionalAuth(req, res, next) {
 
 /**
  * 权限检查 — 要求用户拥有指定权限
- * @param  {...string} permissions 需要的权限列表（任一匹配即通过）
  */
-export function requirePermission(...permissions) {
-  return async (req, res, next) => {
+export function requirePermission(...permissions: string[]): RequestHandler {
+  return async (req: Request, _res: Response, next: NextFunction) => {
     if (!req.user) throw AppError.unauthorized();
 
     const role = await prisma.role.findUnique({
@@ -98,10 +116,8 @@ export function requirePermission(...permissions) {
     // 系统角色（超级管理员）跳过检查
     if (role.isSystem) return next();
 
-    const userPerms = JSON.parse(role.permissions || '[]');
-    const hasPermission = permissions.some(
-      p => userPerms.includes(p) || userPerms.includes('*')
-    );
+    const userPerms: string[] = JSON.parse(role.permissions || '[]');
+    const hasPermission = permissions.some((p) => userPerms.includes(p) || userPerms.includes('*'));
 
     if (!hasPermission) throw AppError.forbidden();
     next();
@@ -114,7 +130,7 @@ export function requirePermission(...permissions) {
  * 从请求中提取 Token
  * 优先级：Authorization header > Cookie
  */
-function extractToken(req) {
+function extractToken(req: Request): string | null {
   const header = req.headers.authorization;
   if (header?.startsWith('Bearer ')) {
     return header.slice(7);
