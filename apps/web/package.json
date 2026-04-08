@@ -21,8 +21,8 @@
   },
   "devDependencies": {
     "@nuxtjs/tailwindcss": "^6.14.0",
-    "@nuxtjs/seo": "^2.0.0",
-    "@nuxt/icon": "^1.10.0",
+    "@nuxtjs/seo": "^5.1.2",
+    "@nuxt/icon": "^2.2.1",
     "typescript": "^5.7.0"
   }
 }
