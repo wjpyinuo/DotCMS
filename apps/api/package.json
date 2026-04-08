@@ -16,7 +16,7 @@
     "@hono/zod-validator": "^0.7.6",
     "@dotcms/db": "workspace:*",
     "@dotcms/shared": "workspace:*",
-    "bcrypt": "^5.1.0",
+    "bcrypt": "^6.0.0",
     "bullmq": "^5.73.1",
     "hono": "^4.12.12",
     "ioredis": "^5.10.1",
@@ -28,7 +28,7 @@
     "zod": "^3.24.0"
   },
   "devDependencies": {
-    "@types/bcrypt": "^5.0.0",
+    "@types/bcrypt": "^6.0.0",
     "@types/jsonwebtoken": "^9.0.0",
     "@types/node": "^22.0.0",
     "@types/nodemailer": "^6.4.0",
