@@ -56,6 +56,7 @@ import { openapiRoutes, getOpenApiSpec } from './services/openapi'
 import { templateRoutes } from './services/template'
 import { startCleanupScheduler, stopCleanupScheduler } from './services/jobs'
 import { eventBus, HookEvents } from './services/events'
+import { loadPlugins } from './services/plugin-loader'
 
 const app = new Hono()
 
@@ -135,12 +136,15 @@ async function bootstrap() {
   queue.start()
   startCleanupScheduler()
 
-  // 注册事件监听
+  // 注册核心事件监听
   eventBus.on(HookEvents.ARTICLE_DELETE, 'cache-clear', async (data: any) => {
     const { getCache } = await import('./services/cache')
     await getCache().delete('sitemap')
     return data
   })
+
+  // 加载插件
+  await loadPlugins()
 
   console.log('🚀 DotCMS v3 全部子系统已就绪')
 }

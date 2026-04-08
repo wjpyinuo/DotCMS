@@ -1,11 +1,20 @@
 import { Hono } from 'hono'
 import { authGuard, requirePermission } from '../middleware/auth'
+import { getLoadedPlugins } from '../services/plugin-loader'
 
 export const pluginRoutes = new Hono()
   .get('/', authGuard, requirePermission('plugin:manage'), async (c) => {
-    const { prisma } = await import('@dotcms/db')
-    const plugins = await prisma.plugin.findMany({ orderBy: { createdAt: 'desc' } }).catch(() => [])
-    return c.json({ code: 200, data: plugins })
+    // 合并文件系统插件 + 数据库插件
+    const filePlugins = getLoadedPlugins().map(p => ({
+      name: p.meta.name,
+      slug: p.meta.slug,
+      version: p.meta.version,
+      hooks: p.meta.hooks || [],
+      active: p.active,
+      source: 'filesystem',
+      error: p.error,
+    }))
+    return c.json({ code: 200, data: filePlugins })
   })
   .put('/:id/toggle', authGuard, requirePermission('plugin:manage'), async (c) => {
     const { prisma } = await import('@dotcms/db')
