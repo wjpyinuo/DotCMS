@@ -45,16 +45,15 @@ const columns = [
 
 onMounted(async () => {
   try {
-    const [overviewRes, articlesRes] = await Promise.all([
+    const [overview, articlesData] = await Promise.all([
       api.get('/dashboard/overview'),
       api.get('/articles', { params: { pageSize: 5 } }),
     ])
-    const d = overviewRes.data
-    stats.value[0].value = d.articles
-    stats.value[1].value = d.members
-    stats.value[2].value = d.products || 0
-    stats.value[3].value = d.inquiries || 0
-    articles.value = articlesRes.data?.items || []
+    stats.value[0].value = overview.articles
+    stats.value[1].value = overview.members
+    stats.value[2].value = overview.products || 0
+    stats.value[3].value = overview.inquiries || 0
+    articles.value = articlesData?.items || []
   } catch { /* 忽略 */ }
 })
 </script>
