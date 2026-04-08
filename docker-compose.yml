@@ -45,7 +45,7 @@ services:
     networks: [dotcms-net]
 
   admin:
-    image: nginx:alpine
+    image: nginx:1.27-alpine
     container_name: dotcms-admin
     restart: unless-stopped
     ports: ["3002:80"]
