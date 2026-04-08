@@ -73,6 +73,8 @@ class RedisCache implements CacheDriver {
   async close() { await this.redis.quit() }
 }
 
+let redisClient: any = null
+
 let cacheInstance: CacheDriver | null = null
 
 export async function initCache(): Promise<CacheDriver> {
@@ -84,6 +86,7 @@ export async function initCache(): Promise<CacheDriver> {
       const { default: Redis } = await import('ioredis')
       const redis = new Redis(redisUrl, { maxRetriesPerRequest: 3 })
       await redis.ping()
+      redisClient = redis
       cacheInstance = new RedisCache(redis)
       logger.info('[Cache] Redis 驱动已连接')
     } catch (err) {
@@ -100,4 +103,11 @@ export async function initCache(): Promise<CacheDriver> {
 export function getCache(): CacheDriver {
   if (!cacheInstance) throw new Error('缓存未初始化，请先调用 initCache()')
   return cacheInstance
+}
+
+/**
+ * 获取原始 Redis 客户端实例（仅当 Redis 可用时返回，否则 null）
+ */
+export function getRedisClient(): any | null {
+  return redisClient
 }

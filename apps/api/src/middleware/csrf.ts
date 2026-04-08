@@ -23,7 +23,9 @@ export function csrfGuard() {
 export function csrfTokenEndpoint() {
   return (c: Context) => {
     const token = crypto.randomBytes(32).toString('hex')
-    c.header('Set-Cookie', `csrf_token=${token}; Path=/; SameSite=Strict; HttpOnly`)
+    const isProduction = process.env.NODE_ENV === 'production'
+    const secureFlag = isProduction ? '; Secure' : ''
+    c.header('Set-Cookie', `csrf_token=${token}; Path=/; SameSite=Strict; HttpOnly${secureFlag}`)
     return c.json({ code: 200, data: { token } })
   }
 }
