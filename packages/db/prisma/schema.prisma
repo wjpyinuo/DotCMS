@@ -2,7 +2,7 @@
 // 数据库：MySQL 8.4 / SQLite (开发)
 
 generator client {
-  provider = "prisma-client-js"
+  provider = "prisma-client"
 }
 
 datasource db {
