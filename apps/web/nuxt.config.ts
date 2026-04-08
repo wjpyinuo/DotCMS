@@ -1,6 +1,8 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
-  compatibilityDate: '2025-04-01',
+  // ---- Nuxt 4 兼容性 ----
+  compatibilityDate: '2026-04-01',
+  future: { compatibilityVersion: 4 },
 
   modules: [
     '@nuxtjs/tailwindcss',
@@ -8,6 +10,11 @@ export default defineNuxtConfig({
     '@pinia/nuxt',
     '@nuxt/icon',
   ],
+
+  // ---- Pinia 3 配置 ----
+  pinia: {
+    storesDirs: ['./stores/**'],
+  },
 
   site: {
     url: process.env.NUXT_PUBLIC_SITE_URL || 'http://localhost:3001',
@@ -20,6 +27,8 @@ export default defineNuxtConfig({
       viewport: 'width=device-width, initial-scale=1',
       htmlAttrs: { lang: 'zh-CN' },
     },
+    // Nuxt 4: 页面过渡动画
+    pageTransition: { name: 'page', mode: 'out-in' },
   },
 
   runtimeConfig: {
@@ -38,6 +47,11 @@ export default defineNuxtConfig({
 
   nitro: {
     compressPublicAssets: true,
+  },
+
+  // ---- Nuxt 4: 类型安全路由 ----
+  experimental: {
+    typedPages: true,
   },
 
   devtools: { enabled: true },

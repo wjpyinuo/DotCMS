@@ -1,17 +1,37 @@
 import { defineStore } from 'pinia'
 import api, { saveTokens, clearTokens } from '@/api'
 
+// ---- Pinia 3: 类型定义 ----
+interface AuthUser {
+  id: string
+  username: string
+  nickname: string
+  avatar?: string
+  roleId?: string
+  email?: string
+  status: number
+}
+
+interface AuthState {
+  token: string
+  user: AuthUser | null
+  permissions: string[]
+}
+
 export const useAuthStore = defineStore('auth', {
-  state: () => ({
+  state: (): AuthState => ({
     token: localStorage.getItem('token') || '',
-    user: null as any,
-    permissions: JSON.parse(localStorage.getItem('permissions') || '[]') as string[],
+    user: null,
+    permissions: JSON.parse(localStorage.getItem('permissions') || '[]'),
   }),
+
   getters: {
-    isSuperAdmin: (state) => state.permissions.includes('*'),
-    hasPermission: (state) => (perm: string) =>
+    isSuperAdmin: (state): boolean => state.permissions.includes('*'),
+    hasPermission: (state) => (perm: string): boolean =>
       state.permissions.includes('*') || state.permissions.includes(perm),
+    isLoggedIn: (state): boolean => !!state.token,
   },
+
   actions: {
     async login(username: string, password: string) {
       // 拦截器已解包 → res = { accessToken, refreshToken, user }
@@ -23,6 +43,7 @@ export const useAuthStore = defineStore('auth', {
       // 获取角色权限
       await this.fetchPermissions()
     },
+
     async fetchPermissions() {
       try {
         if (!this.user?.roleId) return
@@ -33,16 +54,21 @@ export const useAuthStore = defineStore('auth', {
         this.permissions = []
       }
     },
+
     async fetchUser() {
       if (!this.token) return
       const res = await api.get('/auth/me')
       this.user = res
       await this.fetchPermissions()
     },
+
+    // Pinia 3: 使用 $patch 函数语法重置状态
     logout() {
-      this.token = ''
-      this.user = null
-      this.permissions = []
+      this.$patch({
+        token: '',
+        user: null,
+        permissions: [],
+      })
       clearTokens()
       localStorage.removeItem('permissions')
     },

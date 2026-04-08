@@ -35,7 +35,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+definePageMeta({ name: 'register', layout: 'default' })
 
 const config = useRuntimeConfig()
 const router = useRouter()

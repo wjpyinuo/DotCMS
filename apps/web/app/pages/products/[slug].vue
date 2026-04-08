@@ -58,12 +58,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+definePageMeta({ name: 'products-detail' })
 
 const route = useRoute()
 const config = useRuntimeConfig()
+const slug = computed(() => route.params.slug as string)
 
-const { data } = await useFetch<any>(`${config.public.apiBase}/api/products/${route.params.slug}`)
+const { data } = await useFetch<any>(
+  () => `${config.public.apiBase}/api/products/${slug.value}`,
+  { onResponseError() {} },
+)
 const article = computed(() => data.value?.data)
 const skus = computed(() => article.value?.skus || [])
 

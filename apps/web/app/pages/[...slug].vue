@@ -11,15 +11,21 @@
 </template>
 
 <script setup lang="ts">
+definePageMeta({ name: 'catchall-slug' })
+
 const config = useRuntimeConfig()
 const route = useRoute()
-const slug = route.params.slug as string[]
-
-const { data: resp } = await useFetch<any>(`${config.public.apiBase}/api/pages`)
-const page = computed(() => {
-  const items = resp.value?.data?.items ?? []
-  return items.find((p: any) => p.slug === slug.join('/')) ?? null
+const slug = computed(() => {
+  const params = route.params.slug
+  return Array.isArray(params) ? params.join('/') : (params || '')
 })
+
+const { data: resp } = await useFetch<any>(`${config.public.apiBase}/api/pages/slug/${slug.value}`, {
+  onResponseError() {
+    // 404 时静默降级
+  },
+})
+const page = computed(() => resp.value?.data ?? null)
 
 useSeoMeta({
   title: () => page.value?.seoTitle || page.value?.title || '页面不存在',

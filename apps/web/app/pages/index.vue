@@ -53,6 +53,8 @@
 </template>
 
 <script setup lang="ts">
+definePageMeta({ name: 'home' })
+
 const config = useRuntimeConfig()
 const { data } = await useFetch<any>(`${config.public.apiBase}/api/articles`, {
   query: { pageSize: 6, status: 1 },

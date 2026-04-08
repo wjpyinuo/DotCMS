@@ -66,18 +66,20 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-
 const config = useRuntimeConfig()
 const siteName = ref('DotCMS')
 const isLoggedIn = ref(false)
 
-// 从 API 获取导航
-const { data: navData } = await useFetch<any>(`${config.public.apiBase}/api/navigations`).catch(() => ({ data: ref(null) }))
+// 从 API 获取导航（Nuxt 4: 使用 onResponseError 安全处理）
+const { data: navData } = await useFetch<any>(`${config.public.apiBase}/api/navigations`, {
+  onResponseError() {
+    // 导航获取失败时静默降级
+  },
+})
 const navigations = computed(() => navData.value?.data || [])
 
 const headerNav = computed(() => {
-  const nav = navigations.value.find((n: any) => n.location === 'header')
+  const nav = navigations.value?.find((n: any) => n.location === 'header')
   return nav ? JSON.parse(nav.items || '[]') : [
     { label: '首页', url: '/' },
     { label: '资讯', url: '/articles' },
@@ -86,7 +88,7 @@ const headerNav = computed(() => {
 })
 
 const footerNav = computed(() => {
-  const nav = navigations.value.find((n: any) => n.location === 'footer')
+  const nav = navigations.value?.find((n: any) => n.location === 'footer')
   return nav ? JSON.parse(nav.items || '[]') : [
     { label: '首页', url: '/' },
     { label: '隐私政策', url: '/pages/privacy' },
@@ -99,3 +101,15 @@ if (import.meta.client) {
   isLoggedIn.value = !!localStorage.getItem('token')
 }
 </script>
+
+<style scoped>
+/* Nuxt 4 页面过渡 */
+.page-enter-active,
+.page-leave-active {
+  transition: opacity 0.2s ease;
+}
+.page-enter-from,
+.page-leave-to {
+  opacity: 0;
+}
+</style>

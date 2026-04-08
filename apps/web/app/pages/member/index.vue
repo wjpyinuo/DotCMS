@@ -23,6 +23,8 @@
 </template>
 
 <script setup lang="ts">
+definePageMeta({ name: 'member-index' })
+
 const user = useState('user', () => null)
 useSeoMeta({ title: '会员中心' })
 </script>

@@ -18,13 +18,18 @@
 </template>
 
 <script setup lang="ts">
+definePageMeta({ name: 'articles-detail' })
+
 const config = useRuntimeConfig()
 const route = useRoute()
-const slug = route.params.slug as string
-const { data: articleResp } = await useFetch<any>(`${config.public.apiBase}/api/articles`, {
-  query: { keyword: slug, pageSize: 1 },
-})
-const article = computed(() => articleResp.value?.data?.items?.[0] ?? null)
+const slug = computed(() => route.params.slug as string)
+
+const { data: articleResp } = await useFetch<any>(
+  () => `${config.public.apiBase}/api/articles/slug/${slug.value}`,
+  { onResponseError() {} },
+)
+const article = computed(() => articleResp.value?.data ?? null)
+
 useSeoMeta({
   title: () => article.value?.seoTitle || article.value?.title || '文章详情',
   description: () => article.value?.seoDesc || article.value?.excerpt,

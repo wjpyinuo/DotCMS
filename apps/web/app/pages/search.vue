@@ -45,7 +45,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+definePageMeta({ name: 'search' })
 
 const route = useRoute()
 const config = useRuntimeConfig()

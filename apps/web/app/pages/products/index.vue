@@ -16,6 +16,8 @@
 </template>
 
 <script setup lang="ts">
+definePageMeta({ name: 'products-index' })
+
 const config = useRuntimeConfig()
 const { data } = await useFetch<any>(`${config.public.apiBase}/api/articles`, {
   query: { pageSize: 20, status: 1 },
