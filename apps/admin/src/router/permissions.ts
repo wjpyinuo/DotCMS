@@ -50,6 +50,8 @@ export const MENU_CONFIG: MenuConfig[] = [
     permissions: ['config:*'],
     children: [
       { key: 'navigations', label: '导航管理', path: '/navigations', permissions: ['config:*'] },
+      { key: 'roles', label: '角色管理', path: '/roles', permissions: ['config:*'] },
+      { key: 'logs', label: '操作日志', path: '/logs', permissions: ['config:*'] },
       { key: 'settings', label: '系统设置', path: '/settings', permissions: ['config:*'] },
     ],
   },
