@@ -13,23 +13,48 @@ const router = createRouter({
       path: '/',
       component: () => import('@/layouts/MainLayout.vue'),
       children: [
-        { path: '', name: 'Dashboard', component: () => import('@/views/Dashboard.vue') },
-        { path: 'articles', name: 'Articles', component: () => import('@/views/content/ArticleList.vue') },
-        { path: 'articles/create', name: 'ArticleCreate', component: () => import('@/views/content/ArticleEdit.vue') },
-        { path: 'articles/:id', name: 'ArticleEdit', component: () => import('@/views/content/ArticleEdit.vue') },
-        { path: 'categories', name: 'Categories', component: () => import('@/views/content/CategoryList.vue') },
-        { path: 'pages', name: 'Pages', component: () => import('@/views/content/PageList.vue') },
-        { path: 'media', name: 'Media', component: () => import('@/views/content/MediaList.vue') },
-        { path: 'members', name: 'Members', component: () => import('@/views/member/MemberList.vue') },
-        { path: 'settings', name: 'Settings', component: () => import('@/views/system/Settings.vue') },
+        { path: '', name: 'Dashboard', component: () => import('@/views/Dashboard.vue'), meta: { permissions: [] } },
+        // 内容管理
+        { path: 'articles', name: 'Articles', component: () => import('@/views/content/ArticleList.vue'), meta: { permissions: ['article:*'] } },
+        { path: 'articles/create', name: 'ArticleCreate', component: () => import('@/views/content/ArticleEdit.vue'), meta: { permissions: ['article:*'] } },
+        { path: 'articles/:id', name: 'ArticleEdit', component: () => import('@/views/content/ArticleEdit.vue'), meta: { permissions: ['article:*'] } },
+        { path: 'categories', name: 'Categories', component: () => import('@/views/content/CategoryList.vue'), meta: { permissions: ['category:*'] } },
+        { path: 'pages', name: 'Pages', component: () => import('@/views/content/PageList.vue'), meta: { permissions: ['page:*'] } },
+        { path: 'media', name: 'Media', component: () => import('@/views/content/MediaList.vue'), meta: { permissions: ['media:*'] } },
+        // 会员
+        { path: 'members', name: 'Members', component: () => import('@/views/member/MemberList.vue'), meta: { permissions: ['member:*'] } },
+        // 系统
+        { path: 'settings', name: 'Settings', component: () => import('@/views/system/Settings.vue'), meta: { permissions: ['config:*'] } },
       ],
+    },
+    // 403
+    {
+      path: '/403',
+      name: 'Forbidden',
+      component: () => import('@/views/Forbidden.vue'),
+      meta: { public: true },
     },
   ],
 })
 
 router.beforeEach((to) => {
+  // 公开页面 → 直接放行
+  if (to.meta.public) return
+
+  // 检查登录
   const token = localStorage.getItem('token')
-  if (!to.meta.public && !token) return '/login'
+  if (!token) return '/login'
+
+  // 检查权限
+  const permissions = to.meta.permissions as string[] | undefined
+  if (!permissions || permissions.length === 0) return // 无权限要求 → 放行
+
+  // 从 localStorage 获取用户权限（登录时保存）
+  const userPerms = JSON.parse(localStorage.getItem('permissions') || '[]')
+  if (userPerms.includes('*')) return // 超级管理员
+
+  const hasAccess = permissions.some((p: string) => userPerms.includes(p))
+  if (!hasAccess) return '/403'
 })
 
 export default router

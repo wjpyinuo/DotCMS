@@ -2,29 +2,24 @@
   <a-layout class="min-h-screen">
     <a-layout-sider v-model:collapsed="collapsed" :trigger="null" collapsible theme="dark">
       <div class="h-16 flex items-center justify-center text-white text-lg font-bold">
-        {{ collapsed ? 'Q' : 'DotCMS' }}
+        {{ collapsed ? 'D' : 'DotCMS' }}
       </div>
       <a-menu v-model:selectedKeys="selectedKeys" theme="dark" mode="inline">
-        <a-menu-item key="/" @click="$router.push('/')">
-          <template #icon><DashboardOutlined /></template>
-          <span>仪表盘</span>
-        </a-menu-item>
-        <a-sub-menu key="content">
-          <template #icon><FileTextOutlined /></template>
-          <template #title>内容管理</template>
-          <a-menu-item key="/articles" @click="$router.push('/articles')">文章管理</a-menu-item>
-          <a-menu-item key="/categories" @click="$router.push('/categories')">分类管理</a-menu-item>
-          <a-menu-item key="/pages" @click="$router.push('/pages')">页面管理</a-menu-item>
-          <a-menu-item key="/media" @click="$router.push('/media')">媒体库</a-menu-item>
-        </a-sub-menu>
-        <a-menu-item key="/members" @click="$router.push('/members')">
-          <template #icon><UserOutlined /></template>
-          <span>会员管理</span>
-        </a-menu-item>
-        <a-menu-item key="/settings" @click="$router.push('/settings')">
-          <template #icon><SettingOutlined /></template>
-          <span>系统设置</span>
-        </a-menu-item>
+        <template v-for="menu in visibleMenus" :key="menu.key">
+          <!-- 子菜单 -->
+          <a-sub-menu v-if="menu.children" :key="menu.key">
+            <template #icon><component :is="iconMap[menu.icon!]" v-if="menu.icon" /></template>
+            <template #title>{{ menu.label }}</template>
+            <a-menu-item v-for="child in menu.children" :key="child.path!" @click="$router.push(child.path!)">
+              {{ child.label }}
+            </a-menu-item>
+          </a-sub-menu>
+          <!-- 普通菜单项 -->
+          <a-menu-item v-else :key="menu.path!" @click="$router.push(menu.path!)">
+            <template #icon><component :is="iconMap[menu.icon!]" v-if="menu.icon" /></template>
+            <span>{{ menu.label }}</span>
+          </a-menu-item>
+        </template>
       </a-menu>
     </a-layout-sider>
 
@@ -41,6 +36,8 @@
           </a-space>
           <template #overlay>
             <a-menu>
+              <a-menu-item key="profile" @click="$router.push('/settings')">个人设置</a-menu-item>
+              <a-menu-divider />
               <a-menu-item key="logout" @click="handleLogout">退出登录</a-menu-item>
             </a-menu>
           </template>
@@ -55,9 +52,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { MENU_CONFIG, filterMenus } from '@/router/permissions'
 import {
   DashboardOutlined, FileTextOutlined, UserOutlined, SettingOutlined,
   MenuUnfoldOutlined, MenuFoldOutlined,
@@ -68,6 +66,19 @@ const router = useRouter()
 const authStore = useAuthStore()
 const collapsed = ref(false)
 const selectedKeys = ref([route.path])
+
+// 图标映射
+const iconMap: Record<string, any> = {
+  DashboardOutlined,
+  FileTextOutlined,
+  UserOutlined,
+  SettingOutlined,
+}
+
+// 根据用户权限过滤菜单
+const visibleMenus = computed(() => {
+  return filterMenus(MENU_CONFIG, authStore.permissions)
+})
 
 watch(() => route.path, (p) => { selectedKeys.value = [p] })
 
