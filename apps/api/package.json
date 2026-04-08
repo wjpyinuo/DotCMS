@@ -1,0 +1,39 @@
+{
+  "name": "@dotcms/api",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsup src/index.ts --format esm --target es2022 --clean",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.0",
+    "@hono/zod-validator": "^0.4.0",
+    "@dotcms/db": "workspace:*",
+    "@dotcms/shared": "workspace:*",
+    "bcrypt": "^5.1.0",
+    "hono": "^4.7.0",
+    "ioredis": "^5.6.0",
+    "jsonwebtoken": "^9.0.0",
+    "nanoid": "^5.1.0",
+    "nodemailer": "^7.0.0",
+    "sharp": "^0.34.0",
+    "winston": "^3.17.0",
+    "zod": "^3.24.0"
+  },
+  "devDependencies": {
+    "@types/bcrypt": "^5.0.0",
+    "@types/jsonwebtoken": "^9.0.0",
+    "@types/node": "^22.0.0",
+    "@types/nodemailer": "^6.4.0",
+    "tsup": "^8.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.0.0"
+  }
+}

@@ -1,0 +1,1 @@
+{ "name": "欢迎邮件", "slug": "welcome-email", "version": "3.0.0", "main": "index.ts", "hooks": ["user.register"] }

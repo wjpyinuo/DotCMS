@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.output/
+.nuxt/
+.nitro/
+.turbo/
+*.log
+.env
+.env.local
+.env.production
+uploads/
+*.tsbuildinfo
+.DS_Store
+coverage/
+.vite/

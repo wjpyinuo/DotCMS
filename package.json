@@ -1,0 +1,33 @@
+{
+  "name": "dotcms",
+  "version": "3.0.0",
+  "private": true,
+  "description": "DotCMS — 企业级智能建站系统 v3",
+  "type": "module",
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "start": "turbo start",
+    "test": "turbo test",
+    "lint": "turbo lint",
+    "typecheck": "turbo typecheck",
+    "db:generate": "pnpm --filter @dotcms/db generate",
+    "db:push": "pnpm --filter @dotcms/db push",
+    "db:migrate": "pnpm --filter @dotcms/db migrate",
+    "db:migrate:prod": "pnpm --filter @dotcms/db migrate:prod",
+    "db:seed": "pnpm --filter @dotcms/db seed",
+    "db:studio": "pnpm --filter @dotcms/db studio",
+    "admin:build": "pnpm --filter @dotcms/admin build",
+    "docker:build": "docker compose build",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down"
+  },
+  "devDependencies": {
+    "turbo": "^2.3.0",
+    "typescript": "^5.7.0"
+  },
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

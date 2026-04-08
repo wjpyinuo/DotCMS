@@ -1,0 +1,109 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: production
+    container_name: dotcms-api
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3000}:3000"
+    env_file: .env
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=mysql://dotcms:${MYSQL_PASSWORD}@db:3306/cms?charset=utf8mb4&connection_limit=20
+      - REDIS_URL=redis://:${REDIS_PASSWORD:-}@redis:6379/0
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits: { memory: 256M, cpus: '0.5' }
+    networks: [dotcms-net]
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: dotcms-web
+    restart: unless-stopped
+    ports: ["3001:3001"]
+    environment:
+      - NUXT_PUBLIC_API_BASE=http://api:3000
+      - NUXT_PUBLIC_SITE_URL=${SITE_URL:-http://localhost:3001}
+    depends_on: [api]
+    deploy:
+      resources:
+        limits: { memory: 256M }
+    networks: [dotcms-net]
+
+  admin:
+    image: nginx:alpine
+    container_name: dotcms-admin
+    restart: unless-stopped
+    ports: ["3002:80"]
+    volumes:
+      - ./apps/admin/dist:/usr/share/nginx/html:ro
+    depends_on: [api]
+    networks: [dotcms-net]
+
+  db:
+    image: mysql:8.4
+    container_name: dotcms-db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: cms
+      MYSQL_USER: dotcms
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    command: >
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+      --max-connections=200
+      --innodb-buffer-pool-size=256M
+      --slow-query-log=1
+      --long-query-time=2
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits: { memory: 512M }
+    networks: [dotcms-net]
+
+  redis:
+    image: redis:7-alpine
+    container_name: dotcms-redis
+    restart: unless-stopped
+    volumes:
+      - redis-data:/data
+    command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits: { memory: 192M }
+    networks: [dotcms-net]
+
+volumes:
+  mysql-data:
+  redis-data:
+  uploads:
+
+networks:
+  dotcms-net:
+    driver: bridge
