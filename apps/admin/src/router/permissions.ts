@@ -45,10 +45,13 @@ export const MENU_CONFIG: MenuConfig[] = [
   },
   {
     key: 'system',
-    label: '系统设置',
+    label: '系统管理',
     icon: 'SettingOutlined',
-    path: '/settings',
     permissions: ['config:*'],
+    children: [
+      { key: 'navigations', label: '导航管理', path: '/navigations', permissions: ['config:*'] },
+      { key: 'settings', label: '系统设置', path: '/settings', permissions: ['config:*'] },
+    ],
   },
 ]
 

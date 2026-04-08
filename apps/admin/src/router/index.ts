@@ -24,6 +24,7 @@ const router = createRouter({
         // 会员
         { path: 'members', name: 'Members', component: () => import('@/views/member/MemberList.vue'), meta: { permissions: ['member:*'] } },
         // 系统
+        { path: 'navigations', name: 'Navigations', component: () => import('@/views/system/NavigationList.vue'), meta: { permissions: ['config:*'] } },
         { path: 'settings', name: 'Settings', component: () => import('@/views/system/Settings.vue'), meta: { permissions: ['config:*'] } },
       ],
     },
