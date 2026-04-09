@@ -1,6 +1,7 @@
 import { prisma } from '@dotcms/db'
 import { Hono } from 'hono'
 import { authGuard, requirePermission } from '../middleware/auth'
+import { logger } from '../utils/logger'
 
 export const translationRoutes = new Hono()
   // 文章翻译列表
@@ -33,11 +34,19 @@ export const translationRoutes = new Hono()
   })
   // 删除翻译
   .delete('/article/:articleId/:locale', authGuard, requirePermission('article:delete'), async (c) => {
-    await prisma.translation.delete({
-      where: { contentType_contentId_locale: {
-        contentType: 'article', contentId: c.req.param('articleId'), locale: c.req.param('locale'),
-      } },
-    }).catch(() => {})
+    try {
+      await prisma.translation.delete({
+        where: { contentType_contentId_locale: {
+          contentType: 'article', contentId: c.req.param('articleId'), locale: c.req.param('locale'),
+        } },
+      })
+    } catch (err: any) {
+      // P2025 = Record to delete does not exist
+      if (err?.code !== 'P2025') {
+        logger.error('[Translation] 删除失败:', err)
+        throw err
+      }
+    }
     return c.json({ code: 200, message: '已删除' })
   })
   // 支持的语言

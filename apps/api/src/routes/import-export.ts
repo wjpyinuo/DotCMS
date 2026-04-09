@@ -1,6 +1,7 @@
 import { prisma } from '@dotcms/db'
 import { Hono } from 'hono'
 import { authGuard, requirePermission } from '../middleware/auth'
+import { logger } from '../utils/logger'
 
 export const importExportRoutes = new Hono()
   .get('/articles/export', authGuard, requirePermission('article:read'), async (c) => {
@@ -29,19 +30,28 @@ export const importExportRoutes = new Hono()
     if (!Array.isArray(body)) return c.json({ code: 400, message: '请提供文章数组' }, 400)
 
     let count = 0
+    let failed = 0
     for (const item of body) {
-      await prisma.article.create({
-        data: {
-          title: item.title || 'Untitled',
-          slug: item.slug || `imported-${Date.now()}-${count}`,
-          content: item.content || '',
-          excerpt: item.excerpt || '',
-          cover: item.cover || '',
-          authorId: user.id,
-          status: 0,
-        },
-      }).catch(() => {})
-      count++
+      try {
+        await prisma.article.create({
+          data: {
+            title: item.title || 'Untitled',
+            slug: item.slug || `imported-${Date.now()}-${count}`,
+            content: item.content || '',
+            excerpt: item.excerpt || '',
+            cover: item.cover || '',
+            authorId: user.id,
+            status: 0,
+          },
+        })
+        count++
+      } catch (err) {
+        failed++
+        logger.warn(`[Import] 文章导入失败: "${item.title}"`, err)
+      }
     }
-    return c.json({ code: 200, message: `成功导入 ${count} 篇文章` })
+    const msg = failed > 0
+      ? `导入完成：成功 ${count} 篇，失败 ${failed} 篇`
+      : `成功导入 ${count} 篇文章`
+    return c.json({ code: 200, message: msg })
   })

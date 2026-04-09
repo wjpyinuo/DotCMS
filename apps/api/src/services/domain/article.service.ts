@@ -7,6 +7,7 @@
 import { sanitizeHtml, sanitizeText } from '../../utils/sanitize'
 import { AppError } from '../../utils/errors'
 import { logger } from '../../utils/logger'
+import { fireAndForget } from '../../utils/safe-async'
 import { articleRepository, type ArticleCreateInput, type ArticleUpdateInput } from '../../repositories/article.repository'
 
 // ===== Types =====
@@ -263,7 +264,7 @@ export class ArticleService {
       // Redis 不可用时降级
     }
 
-    articleRepository.incrementViewCount(id).catch(() => {})
+    fireAndForget(articleRepository.incrementViewCount(id), 'article:view-count')
   }
 }
 

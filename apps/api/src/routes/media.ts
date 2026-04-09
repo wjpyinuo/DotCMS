@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { authGuard, requirePermission } from '../middleware/auth'
+import { logger } from '../utils/logger'
 import { AppError } from '../utils/errors'
 
 // ==================== 上传安全配置 ====================
@@ -200,9 +201,13 @@ export const mediaRoutes = new Hono()
     const media = await prisma.media.findUnique({ where: { id } })
     if (!media) throw AppError.notFound('文件不存在')
 
-    // 删除物理文件
+    // 删除物理文件（文件可能已不存在，记录日志但不阻断）
     const filePath = path.join(UPLOAD_DIR(), media.filename)
-    await fs.unlink(filePath).catch(() => {})
+    await fs.unlink(filePath).catch((err) => {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+        logger.warn(`[Media] 文件删除失败: ${filePath}`, err)
+      }
+    })
 
     await prisma.media.delete({ where: { id } })
     return c.json({ code: 200, message: '删除成功' })

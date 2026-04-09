@@ -2,6 +2,7 @@ import { prisma } from '@dotcms/db'
 import { Hono } from 'hono'
 import { authGuard, requirePermission } from '../middleware/auth'
 import { getLoadedPlugins } from '../services/plugin-loader'
+import { logger } from '../utils/logger'
 
 export const pluginRoutes = new Hono()
   .get('/', authGuard, requirePermission('plugin:manage'), async (c) => {
@@ -24,7 +25,14 @@ export const pluginRoutes = new Hono()
     return c.json({ code: 200, message: plugin.isActive ? '已禁用' : '已启用' })
   })
   .delete('/:id', authGuard, requirePermission('plugin:manage'), async (c) => {
-    await prisma.plugin.delete({ where: { id: c.req.param('id') } }).catch(() => {})
+    try {
+      await prisma.plugin.delete({ where: { id: c.req.param('id') } })
+    } catch (err: any) {
+      if (err?.code !== 'P2025') {
+        logger.error('[Plugin] 删除失败:', err)
+        throw err
+      }
+    }
     return c.json({ code: 200, message: '已删除' })
   })
   // Webhooks
