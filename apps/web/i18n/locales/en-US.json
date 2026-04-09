@@ -20,6 +20,13 @@
     "member_center": "Member Center",
     "logout": "Logout"
   },
+  "footer": {
+    "quick_links": "Quick Links",
+    "contact": "Contact Us",
+    "about": "About",
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Service"
+  },
   "common": {
     "loading": "Loading...",
     "no_data": "No data",
@@ -31,14 +38,25 @@
     "delete": "Delete",
     "submit": "Submit",
     "page_not_found": "Page not found",
-    "back_home": "Back to Home"
+    "back_home": "Back to Home",
+    "search_placeholder": "Search...",
+    "view_all": "View All"
   },
   "article": {
     "list_title": "Articles",
     "search_placeholder": "Search articles...",
     "category": "Category",
     "published_at": "Published",
-    "views": "views"
+    "views": "views",
+    "related": "Related Articles"
+  },
+  "product": {
+    "list_title": "Products",
+    "detail": "Product Details",
+    "price": "Price",
+    "inquiry": "Inquire Now",
+    "in_stock": "In Stock",
+    "out_of_stock": "Out of Stock"
   },
   "auth": {
     "login_title": "Login",
@@ -50,6 +68,20 @@
     "phone": "Phone",
     "forgot_password": "Forgot password?",
     "no_account": "Don't have an account?",
-    "has_account": "Already have an account?"
+    "has_account": "Already have an account?",
+    "oauth_login": "Sign in with"
+  },
+  "search": {
+    "title": "Search",
+    "placeholder": "Search articles...",
+    "results": "Search Results",
+    "no_results": "No results found",
+    "search_time": "Search time"
+  },
+  "member": {
+    "profile": "Profile",
+    "favorites": "My Favorites",
+    "messages": "Messages",
+    "points": "Points"
   }
 }
