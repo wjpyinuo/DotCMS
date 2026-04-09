@@ -15,7 +15,7 @@ datasource db {
 model User {
   id        String   @id @default(uuid()) @db.VarChar(36)
   username  String   @unique @db.VarChar(50)
-  password  String   @db.VarChar(255)
+  password  String   @db.VarChar(255) @omit
   nickname  String   @db.VarChar(100)
   email     String   @default("") @db.VarChar(255)
   phone     String   @default("") @db.VarChar(20)
@@ -73,6 +73,7 @@ model Article {
   seoKeywords  String    @default("") @db.VarChar(200)
   seoDesc      String    @default("") @db.VarChar(500)
   publishedAt  DateTime?
+  deletedAt    DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
@@ -82,6 +83,7 @@ model Article {
   skus       ProductSku[]
 
   @@index([status])
+  @@index([deletedAt])
   @@index([categoryId])
   @@index([authorId])
   @@index([slug])
@@ -95,6 +97,8 @@ model Category {
   name        String     @db.VarChar(100)
   slug        String     @unique @db.VarChar(100)
   parentId    String?    @db.VarChar(36)
+  path        String     @default("") @db.VarChar(500)
+  depth       Int        @default(0)
   type        String     @default("article") @db.VarChar(20)
   cover       String     @default("") @db.VarChar(500)
   description String     @default("") @db.Text
@@ -109,6 +113,7 @@ model Category {
 
   @@index([type])
   @@index([parentId])
+  @@index([path])
   @@map("categories")
 }
 
@@ -146,13 +151,13 @@ model Page {
 // ========== 产品 ==========
 
 model ProductSku {
-  id        String @id @default(uuid()) @db.VarChar(36)
-  articleId String @db.VarChar(36)
+  id        String  @id @default(uuid()) @db.VarChar(36)
+  articleId String  @db.VarChar(36)
   article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
-  name      String @default("") @db.VarChar(200)
-  price     Float  @default(0)
-  stock     Int    @default(0)
-  attrs     Json   @default("{}")
+  name      String  @default("") @db.VarChar(200)
+  price     Decimal @default(0) @db.Decimal(10, 2)
+  stock     Int     @default(0)
+  attrs     Json    @default("{}")
   isActive  Boolean @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
