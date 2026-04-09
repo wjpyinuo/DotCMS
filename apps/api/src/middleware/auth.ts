@@ -109,19 +109,50 @@ export async function optionalAuth(c: Context, next: Next) {
   await next()
 }
 
+// ========== 权限缓存（消除 N+1） ==========
+interface CachedPerms {
+  permissions: string[]
+  isSystem: boolean
+  expires: number
+}
+const permCache = new Map<string, CachedPerms>()
+const PERM_TTL = 5 * 60 * 1000 // 5 分钟
+
+export function invalidatePermCache(roleId: string) {
+  permCache.delete(roleId)
+}
+
+export function clearPermCache() {
+  permCache.clear()
+}
+
+async function getCachedPermissions(roleId: string): Promise<CachedPerms> {
+  const cached = permCache.get(roleId)
+  if (cached && Date.now() < cached.expires) return cached
+
+  const role = await prisma.role.findUnique({ where: { id: roleId } })
+  if (!role) throw AppError.forbidden('角色不存在')
+
+  const entry: CachedPerms = {
+    permissions: JSON.parse((role.permissions as string) || '[]'),
+    isSystem: role.isSystem,
+    expires: Date.now() + PERM_TTL,
+  }
+  permCache.set(roleId, entry)
+  return entry
+}
+
 /**
- * 权限检查
+ * 权限检查 — 带缓存
  */
 export function requirePermission(...permissions: string[]) {
   return async (c: Context, next: Next) => {
     const user = c.get('user')
     if (!user) throw AppError.unauthorized()
 
-    const role = await prisma.role.findUnique({ where: { id: user.roleId } })
-    if (!role) throw AppError.forbidden('角色不存在')
-    if (role.isSystem) return next()
+    const { permissions: userPerms, isSystem } = await getCachedPermissions(user.roleId)
+    if (isSystem) return next()
 
-    const userPerms: string[] = JSON.parse((role.permissions as string) || '[]')
     const hasPermission = permissions.some(p => userPerms.includes(p) || userPerms.includes('*'))
     if (!hasPermission) throw AppError.forbidden()
 
