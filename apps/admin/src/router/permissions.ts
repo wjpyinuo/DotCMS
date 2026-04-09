@@ -15,45 +15,46 @@ export interface MenuItem {
  * 菜单配置
  *
  * icon 使用 @ant-design/icons-vue 组件名，由 MainLayout 动态解析。
+ * label 为 i18n key，由 t() 翻译。
  * permissions 为权限标识数组，空数组表示无需特殊权限。
  */
 export const MENU_CONFIG: MenuItem[] = [
   {
     key: 'dashboard',
-    label: '仪表盘',
+    label: 'menu.dashboard',
     path: '/',
     icon: 'DashboardOutlined',
     permissions: [],
   },
   {
     key: 'content',
-    label: '内容管理',
+    label: 'menu.content',
     icon: 'FileTextOutlined',
     permissions: ['article:*', 'page:*', 'category:*', 'media:*'],
     children: [
-      { key: 'articles', label: '文章管理', path: '/articles', permissions: ['article:*'] },
-      { key: 'categories', label: '分类管理', path: '/categories', permissions: ['category:*'] },
-      { key: 'pages', label: '页面管理', path: '/pages', permissions: ['page:*'] },
-      { key: 'media', label: '媒体管理', path: '/media', permissions: ['media:*'] },
+      { key: 'articles', label: 'menu.articles', path: '/articles', permissions: ['article:*'] },
+      { key: 'categories', label: 'menu.categories', path: '/categories', permissions: ['category:*'] },
+      { key: 'pages', label: 'menu.pages', path: '/pages', permissions: ['page:*'] },
+      { key: 'media', label: 'menu.media', path: '/media', permissions: ['media:*'] },
     ],
   },
   {
     key: 'member',
-    label: '会员管理',
+    label: 'menu.members',
     icon: 'UserOutlined',
     path: '/members',
     permissions: ['member:*'],
   },
   {
     key: 'system',
-    label: '系统管理',
+    label: 'menu.system',
     icon: 'SettingOutlined',
     permissions: ['config:*'],
     children: [
-      { key: 'navigations', label: '导航管理', path: '/navigations', permissions: ['config:*'] },
-      { key: 'roles', label: '角色管理', path: '/roles', permissions: ['config:*'] },
-      { key: 'logs', label: '操作日志', path: '/logs', permissions: ['config:*'] },
-      { key: 'settings', label: '系统设置', path: '/settings', permissions: ['config:*'] },
+      { key: 'navigations', label: 'menu.navigations', path: '/navigations', permissions: ['config:*'] },
+      { key: 'roles', label: 'menu.roles', path: '/roles', permissions: ['config:*'] },
+      { key: 'logs', label: 'menu.logs', path: '/logs', permissions: ['config:*'] },
+      { key: 'settings', label: 'menu.settings', path: '/settings', permissions: ['config:*'] },
     ],
   },
 ]
