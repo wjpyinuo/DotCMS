@@ -51,6 +51,7 @@ import { httpCache } from './middleware/cache'
 import { sanitizeInput } from './middleware/sanitize'
 
 // ====== 服务 ======
+import { validateEnv } from './config/env'
 import { initCache } from './services/cache'
 import { initQueue } from './services/queue'
 import { openapiRoutes, getOpenApiSpec } from './services/openapi'
@@ -69,45 +70,51 @@ app.use('*', async (c, next) => {
   const ip = c.req.header('x-forwarded-for') || c.req.header('x-real-ip') || ''
   logContext.run({ requestId: reqId, ip }, () => next())
 })
-app.use('*', secureHeaders({
-  contentSecurityPolicy: {
-    defaultSrc: ["'self'"],
-    scriptSrc: ["'self'"],
-    styleSrc: ["'self'"],
-    imgSrc: ["'self'", 'data:', 'https:'],
-    connectSrc: ["'self'"],
-    fontSrc: ["'self'", 'data:'],
-    objectSrc: ["'none'"],
-    frameAncestors: ["'none'"],
-  },
-  crossOriginEmbedderPolicy: false,
-  xFrameOptions: 'DENY',
-  xContentTypeOptions: 'nosniff',
-  referrerPolicy: 'strict-origin-when-cross-origin',
-  permissionsPolicy: {
-    camera: [],
-    microphone: [],
-    geolocation: [],
-  },
-}))
+app.use(
+  '*',
+  secureHeaders({
+    contentSecurityPolicy: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'"],
+      imgSrc: ["'self'", 'data:', 'https:'],
+      connectSrc: ["'self'"],
+      fontSrc: ["'self'", 'data:'],
+      objectSrc: ["'none'"],
+      frameAncestors: ["'none'"],
+    },
+    crossOriginEmbedderPolicy: false,
+    xFrameOptions: 'DENY',
+    xContentTypeOptions: 'nosniff',
+    referrerPolicy: 'strict-origin-when-cross-origin',
+    permissionsPolicy: {
+      camera: [],
+      microphone: [],
+      geolocation: [],
+    },
+  }),
+)
 // CORS 白名单 — 生产环境必须显式配置 CORS_ORIGIN
 const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3001,http://localhost:5173')
   .split(',')
-  .map(s => s.trim())
+  .map((s) => s.trim())
   .filter(Boolean)
 
-app.use('*', cors({
-  origin: (origin) => {
-    // 无 Origin 头（同源请求 / curl / 服务器间调用）放行
-    if (!origin) return undefined
-    return allowedOrigins.includes(origin) ? origin : undefined
-  },
-  credentials: true,
-  allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
-  allowHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'X-CSRF-Token', 'Idempotency-Key'],
-  exposeHeaders: ['X-Request-Id', 'X-Response-Time'],
-  maxAge: 86400,
-}))
+app.use(
+  '*',
+  cors({
+    origin: (origin) => {
+      // 无 Origin 头（同源请求 / curl / 服务器间调用）放行
+      if (!origin) return undefined
+      return allowedOrigins.includes(origin) ? origin : undefined
+    },
+    credentials: true,
+    allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+    allowHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'X-CSRF-Token', 'Idempotency-Key'],
+    exposeHeaders: ['X-Request-Id', 'X-Response-Time'],
+    maxAge: 86400,
+  }),
+)
 app.use('*', httpLogger())
 app.use('/api/*', rateLimiter())
 app.use('/api/*', sanitizeInput)
@@ -167,23 +174,7 @@ app.onError(errorHandler)
 
 // ========== 启动初始化 ==========
 async function bootstrap() {
-  // ---- 环境变量校验 ----
-  const requiredEnvVars = ['DATABASE_URL', 'JWT_SECRET', 'ENCRYPTION_KEY'] as const
-  const missing = requiredEnvVars.filter(key => !process.env[key])
-  if (missing.length > 0) {
-    console.error(`❌ 缺少必需的环境变量: ${missing.join(', ')}`)
-    console.error('请参考 .env.example 配置后重新启动')
-    process.exit(1)
-  }
-  // 校验密钥长度
-  if (process.env.JWT_SECRET!.length < 32) {
-    console.error('❌ JWT_SECRET 长度不足 32 字符，请使用更安全的密钥')
-    process.exit(1)
-  }
-  if (process.env.ENCRYPTION_KEY!.length < 32) {
-    console.error('❌ ENCRYPTION_KEY 长度不足 32 字符，请使用更安全的密钥')
-    process.exit(1)
-  }
+  validateEnv()
 
   await initCache()
   const queue = await initQueue()
@@ -211,8 +202,14 @@ async function bootstrap() {
 bootstrap().catch(console.error)
 
 // 优雅关闭（调度器清理 — 具体关闭逻辑在 index.ts）
-process.on('SIGTERM', () => { stopCleanupScheduler(); import('./services/views-sync').then(m => m.stopViewSync()) })
-process.on('SIGINT', () => { stopCleanupScheduler(); import('./services/views-sync').then(m => m.stopViewSync()) })
+process.on('SIGTERM', () => {
+  stopCleanupScheduler()
+  import('./services/views-sync').then((m) => m.stopViewSync())
+})
+process.on('SIGINT', () => {
+  stopCleanupScheduler()
+  import('./services/views-sync').then((m) => m.stopViewSync())
+})
 
 export type AppType = typeof app
 export default app
