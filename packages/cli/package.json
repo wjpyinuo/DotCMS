@@ -1,0 +1,19 @@
+{
+  "name": "create-dotcms",
+  "version": "1.0.0",
+  "description": "DotCMS 项目脚手架 — 一键创建企业级建站项目",
+  "bin": {
+    "create-dotcms": "./index.mjs"
+  },
+  "type": "module",
+  "files": ["index.mjs"],
+  "keywords": ["dotcms", "cms", "scaffold", "hono", "nuxt", "vue"],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wjpyinuo/DotCMS"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
