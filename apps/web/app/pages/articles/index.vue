@@ -27,11 +27,10 @@
 <script setup lang="ts">
 definePageMeta({ name: 'articles-index' })
 
-const config = useRuntimeConfig()
 const route = useRoute()
-const { data } = await useFetch<any>(`${config.public.apiBase}/api/articles`, {
+const { data: articles } = useApiData('/api/articles', {
   query: { page: () => route.query.page ?? 1, pageSize: 12 },
+  transform: (res: any) => res?.data?.items ?? [],
 })
-const articles = computed(() => data.value?.data?.items ?? [])
 useSeoMeta({ title: '资讯中心' })
 </script>
