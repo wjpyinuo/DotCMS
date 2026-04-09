@@ -120,6 +120,19 @@ import { nanoid } from 'nanoid'
 
 const UPLOAD_DIR = () => process.env.UPLOAD_DIR || './uploads'
 
+/**
+ * 安全路径拼接 — 防路径穿越
+ * 确保解析后的路径始终在上传目录内
+ */
+function safePath(filename: string): string {
+  const uploadDir = path.resolve(UPLOAD_DIR())
+  const resolved = path.resolve(uploadDir, filename)
+  if (!resolved.startsWith(uploadDir + path.sep) && resolved !== uploadDir) {
+    throw AppError.badRequest('非法文件路径')
+  }
+  return resolved
+}
+
 export const mediaRoutes = new Hono()
   .get('/', authGuard, async (c) => {
     const page = Number(c.req.query('page') ?? 1)
@@ -165,7 +178,7 @@ export const mediaRoutes = new Hono()
     // 保存文件
     const uploadDir = UPLOAD_DIR()
     await fs.mkdir(uploadDir, { recursive: true })
-    const filePath = path.join(uploadDir, safeName)
+    const filePath = safePath(safeName)
     await fs.writeFile(filePath, buffer)
 
     // 获取图片尺寸（仅限图片类型）
@@ -201,8 +214,8 @@ export const mediaRoutes = new Hono()
     const media = await prisma.media.findUnique({ where: { id } })
     if (!media) throw AppError.notFound('文件不存在')
 
-    // 删除物理文件（文件可能已不存在，记录日志但不阻断）
-    const filePath = path.join(UPLOAD_DIR(), media.filename)
+    // 删除物理文件（安全路径 + 文件可能已不存在）
+    const filePath = safePath(media.filename)
     await fs.unlink(filePath).catch((err) => {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
         logger.warn(`[Media] 文件删除失败: ${filePath}`, err)
