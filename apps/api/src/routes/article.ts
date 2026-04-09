@@ -15,7 +15,7 @@ export const articleRoutes = new Hono()
   .get('/', optionalAuth, zValidator('query', articleQuerySchema), async (c) => {
     const { page, pageSize, categoryId, status, keyword, sortBy, sortOrder } = c.req.valid('query')
 
-    const where: any = {}
+    const where: any = { deletedAt: null }
     // 公开接口只返回已发布文章
     if (status !== undefined) where.status = status
     else where.status = 1
@@ -61,7 +61,7 @@ export const articleRoutes = new Hono()
         tags: true,
       },
     })
-    if (!article) throw AppError.notFound('文章不存在')
+    if (!article || article.deletedAt) throw AppError.notFound('文章不存在')
 
     // 非已发布文章需要作者或管理员权限
     if (article.status !== 1) {
@@ -69,8 +69,18 @@ export const articleRoutes = new Hono()
       if (!user || (user.id !== article.authorId)) throw AppError.notFound('文章不存在')
     }
 
-    // 异步自增浏览量
-    prisma.article.update({ where: { id }, data: { viewCount: { increment: 1 } } }).catch(() => {})
+    // 浏览量：Redis 缓冲 + 异步落库（减少热文章写压力）
+    try {
+      const { getRedisClient } = await import('../services/cache')
+      const redis = getRedisClient()
+      if (redis) {
+        await redis.incr(`views:article:${id}`)
+      } else {
+        prisma.article.update({ where: { id }, data: { viewCount: { increment: 1 } } }).catch(() => {})
+      }
+    } catch {
+      prisma.article.update({ where: { id }, data: { viewCount: { increment: 1 } } }).catch(() => {})
+    }
 
     return c.json<ApiResponse<any>>({ code: 200, data: article })
   })
@@ -154,24 +164,40 @@ export const articleRoutes = new Hono()
     }
   )
 
-  // ========== 删除文章 ==========
+  // ========== 删除文章（软删除） ==========
   .delete('/:id', authGuard, requirePermission('article:delete'),
     zValidator('param', uuidParamSchema),
     async (c) => {
       const { id } = c.req.valid('param')
 
       const existing = await prisma.article.findUnique({ where: { id } })
-      if (!existing) throw AppError.notFound('文章不存在')
+      if (!existing || existing.deletedAt) throw AppError.notFound('文章不存在')
 
-      // 事务删除：清理关联数据
-      await prisma.$transaction([
-        prisma.favorite.deleteMany({ where: { articleId: id } }),
-        prisma.comment.deleteMany({ where: { articleId: id } }),
-        prisma.articleRevision.deleteMany({ where: { articleId: id } }),
-        prisma.article.delete({ where: { id } }),
-      ])
+      // 软删除：标记 deletedAt，不物理删除数据
+      await prisma.article.update({
+        where: { id },
+        data: { deletedAt: new Date(), status: 0 },
+      })
 
       return c.json({ code: 200, message: '删除成功' })
+    }
+  )
+
+  // ========== 恢复已删除文章 ==========
+  .post('/:id/restore', authGuard, requirePermission('article:update'),
+    zValidator('param', uuidParamSchema),
+    async (c) => {
+      const { id } = c.req.valid('param')
+
+      const existing = await prisma.article.findUnique({ where: { id } })
+      if (!existing || !existing.deletedAt) throw AppError.notFound('文章不存在或未被删除')
+
+      await prisma.article.update({
+        where: { id },
+        data: { deletedAt: null },
+      })
+
+      return c.json({ code: 200, message: '恢复成功' })
     }
   )
 
@@ -199,12 +225,10 @@ export const articleRoutes = new Hono()
         )
         break
       case 'delete':
-        await prisma.$transaction([
-          prisma.favorite.deleteMany({ where: { articleId: { in: ids } } }),
-          prisma.comment.deleteMany({ where: { articleId: { in: ids } } }),
-          prisma.articleRevision.deleteMany({ where: { articleId: { in: ids } } }),
-          prisma.article.deleteMany({ where: { id: { in: ids } } }),
-        ])
+        await prisma.article.updateMany({
+          where: { id: { in: ids } },
+          data: { deletedAt: new Date(), status: 0 },
+        })
         break
       case 'setCategory':
         if (!value || !uuidRegex.test(value)) throw AppError.badRequest('分类 ID 不正确')
