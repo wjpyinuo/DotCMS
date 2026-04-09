@@ -142,6 +142,10 @@ app.route('/health', healthRoutes)
 app.route('/install', installRoutes)
 app.route('/', templateRoutes())
 
+// RSS Feed
+import { rssRoutes } from './services/rss'
+app.route('/api/v1/rss', rssRoutes)
+
 // ========== API v1 路由自动注册 ==========
 const API_V1_PREFIX = '/api/v1'
 const ROUTES_DIR = path.resolve(__dirname, 'routes')
@@ -184,6 +188,10 @@ async function bootstrap() {
 
   const { startViewSync } = await import('./services/views-sync')
   startViewSync()
+
+  // 定时发布
+  const { startScheduledPublish } = await import('./services/scheduled-publish')
+  startScheduledPublish()
 
   eventBus.on(HookEvents.ARTICLE_DELETE, 'cache-clear', async (data: any) => {
     const { getCache } = await import('./services/cache')
