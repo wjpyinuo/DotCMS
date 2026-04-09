@@ -24,7 +24,7 @@ declare module 'hono' {
   }
 }
 
-function getSecret(): string {
+export function getSecret(): string {
   const s = process.env.JWT_SECRET
   if (!s) throw new Error('JWT_SECRET 未设置')
   return s
@@ -33,7 +33,7 @@ function getSecret(): string {
 /**
  * 从 Cookie 中提取指定值
  */
-function getCookie(c: Context, name: string): string | null {
+export function getCookie(c: Context, name: string): string | null {
   const cookieHeader = c.req.header('Cookie')
   if (!cookieHeader) return null
   const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`))
