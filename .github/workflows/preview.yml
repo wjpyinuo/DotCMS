@@ -1,0 +1,193 @@
+name: Preview Deploy
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+
+  test:
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: test
+          MYSQL_DATABASE: test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:push
+        env:
+          DATABASE_URL: mysql://root:test@localhost:3306/test
+      - run: pnpm --filter @dotcms/api test -- --coverage
+        env:
+          DATABASE_URL: mysql://root:test@localhost:3306/test
+          JWT_SECRET: test-jwt-secret-for-ci-only-32chars!
+          ENCRYPTION_KEY: test-encryption-key-for-ci-only-32!
+          REDIS_URL: redis://localhost:6379
+
+  build:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-dist-${{ github.event.pull_request.number }}
+          path: |
+            apps/api/dist
+            apps/admin/dist
+            packages/shared/dist
+          retention-days: 3
+
+  deploy-preview:
+    runs-on: ubuntu-latest
+    needs: build
+    if: ${{ vars.PREVIEW_SERVER_HOST != '' }}
+    environment:
+      name: preview-pr-${{ github.event.pull_request.number }}
+      url: http://${{ vars.PREVIEW_SERVER_HOST }}:3000
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview-dist-${{ github.event.pull_request.number }}
+
+      - name: Deploy to preview server
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ vars.PREVIEW_SERVER_HOST }}
+          username: ${{ vars.PREVIEW_SERVER_USER }}
+          key: ${{ secrets.PREVIEW_SERVER_SSH_KEY }}
+          script: |
+            PR_NUM=${{ github.event.pull_request.number }}
+            PREVIEW_DIR="/opt/dotcms-preview/pr-${PR_NUM}"
+
+            mkdir -p ${PREVIEW_DIR}
+            cd ${PREVIEW_DIR}
+
+            # 拉取最新代码
+            git fetch origin pull/${PR_NUM}/head:pr-${PR_NUM}
+            git checkout pr-${PR_NUM}
+
+            # 构建
+            pnpm install --frozen-lockfile
+            pnpm build
+
+            # 停止旧实例（如有）
+            docker compose -p dotcms-pr-${PR_NUM} down 2>/dev/null || true
+
+            # 启动预览实例（端口偏移避免冲突）
+            PORT_OFFSET=$((3000 + PR_NUM * 10))
+            PORT_API=$((PORT_OFFSET)) \
+            PORT_WEB=$((PORT_OFFSET + 1)) \
+            PORT_ADMIN=$((PORT_OFFSET + 2)) \
+            docker compose -p dotcms-pr-${PR_NUM} up -d --build
+
+            echo "✅ Preview: http://${{ vars.PREVIEW_SERVER_HOST }}:${PORT_API}"
+
+      - name: Comment preview URL on PR
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request.number;
+            const offset = 3000 + pr * 10;
+            const host = '${{ vars.PREVIEW_SERVER_HOST }}';
+            const body = [
+              `## 🚀 Preview Environment`,
+              ``,
+              `| 服务 | 地址 |`,
+              `|------|------|`,
+              `| API | http://${host}:${offset}/health |`,
+              `| 前台 | http://${host}:${offset + 1} |`,
+              `| 后台 | http://${host}:${offset + 2} |`,
+              ``,
+              `> PR #${pr} · 自动生成`,
+            ].join('\n');
+
+            // 查找已有评论
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: pr,
+            });
+            const existing = comments.find(c => c.body.includes('🚀 Preview Environment'));
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: pr,
+                body,
+              });
+            }
+
+  cleanup-preview:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.merged == true || github.event.pull_request.state == 'closed'
+    steps:
+      - name: Cleanup preview deployment
+        if: ${{ vars.PREVIEW_SERVER_HOST != '' }}
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ vars.PREVIEW_SERVER_HOST }}
+          username: ${{ vars.PREVIEW_SERVER_USER }}
+          key: ${{ secrets.PREVIEW_SERVER_SSH_KEY }}
+          script: |
+            PR_NUM=${{ github.event.pull_request.number }}
+            PREVIEW_DIR="/opt/dotcms-preview/pr-${PR_NUM}"
+            docker compose -p dotcms-pr-${PR_NUM} down -v 2>/dev/null || true
+            rm -rf ${PREVIEW_DIR}
+            echo "🧹 Cleaned up preview for PR #${PR_NUM}"
