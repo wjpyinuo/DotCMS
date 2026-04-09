@@ -30,14 +30,44 @@ model Role {
   id          String   @id @default(uuid()) @db.VarChar(36)
   name        String   @unique @db.VarChar(50)
   slug        String   @unique @db.VarChar(50)
-  permissions Json     @default("[]")
+  permissions Json     @default("[]")  // 保留兼容，新项目使用 rolePermissions
   isSystem    Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  users User[]
+  users           User[]
+  rolePermissions RolePermission[]
 
   @@map("roles")
+}
+
+/// 权限定义（S4: RBAC 关系表）
+model Permission {
+  id        String @id @default(uuid()) @db.VarChar(36)
+  resource  String @db.VarChar(50)  // "article", "user", "system"
+  action    String @db.VarChar(20)  // "read", "write", "delete"
+  label     String @default("") @db.VarChar(100)  // 人类可读标签
+  createdAt DateTime @default(now())
+
+  rolePermissions RolePermission[]
+
+  @@unique([resource, action])
+  @@map("permissions")
+}
+
+/// 角色-权限关联（S4: RBAC 关系表）
+model RolePermission {
+  id           String     @id @default(uuid()) @db.VarChar(36)
+  roleId       String     @db.VarChar(36)
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permissionId String     @db.VarChar(36)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  @@unique([roleId, permissionId])
+  @@index([roleId])
+  @@index([permissionId])
+  @@map("role_permissions")
 }
 
 model OAuthAccount {

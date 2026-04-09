@@ -335,8 +335,26 @@ async function getCachedPermissions(roleId: string): Promise<CachedPerms> {
   const role = await prisma.role.findUnique({ where: { id: roleId } })
   if (!role) throw AppError.forbidden('角色不存在')
 
+  // S4: 优先从 RolePermission 关系表查询
+  let permissions: string[] = []
+  try {
+    const rolePerms = await prisma.rolePermission.findMany({
+      where: { roleId },
+      include: { permission: { select: { resource: true, action: true } } },
+    })
+    if (rolePerms.length > 0) {
+      permissions = rolePerms.map(rp => `${rp.permission.resource}:${rp.permission.action}`)
+    } else {
+      // 降级：从 JSON 字段读取（兼容旧数据）
+      permissions = JSON.parse((role.permissions as string) || '[]')
+    }
+  } catch {
+    // 降级：从 JSON 字段读取
+    permissions = JSON.parse((role.permissions as string) || '[]')
+  }
+
   const entry: CachedPerms = {
-    permissions: JSON.parse((role.permissions as string) || '[]'),
+    permissions,
     isSystem: role.isSystem,
     expires: Date.now() + PERM_TTL,
   }
