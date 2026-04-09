@@ -1,20 +1,38 @@
 <template>
   <div>
     <div class="flex items-center justify-between mb-6">
-      <h2 class="text-2xl font-bold">文章管理</h2>
-      <a-button type="primary" @click="$router.push('/articles/create')">新建文章</a-button>
+      <h2 class="text-2xl font-bold">{{ t('article.title') }}</h2>
+      <a-button type="primary" @click="$router.push('/articles/create')">{{ t('article.create') }}</a-button>
     </div>
 
     <div class="mb-4 flex gap-4">
-      <a-input-search v-model:value="keyword" placeholder="搜索文章..." style="width: 300px" @search="fetchArticles" allow-clear />
-      <a-select v-model:value="statusFilter" style="width: 120px" @change="fetchArticles" allow-clear placeholder="状态">
-        <a-select-option :value="1">已发布</a-select-option>
-        <a-select-option :value="0">草稿</a-select-option>
+      <a-input-search
+        v-model:value="keyword"
+        :placeholder="t('article.search')"
+        style="width: 300px"
+        @search="fetchArticles"
+        allow-clear
+      />
+      <a-select
+        v-model:value="statusFilter"
+        style="width: 120px"
+        @change="fetchArticles"
+        allow-clear
+        :placeholder="t('common.status')"
+      >
+        <a-select-option :value="1">{{ t('article.published') }}</a-select-option>
+        <a-select-option :value="0">{{ t('article.draft') }}</a-select-option>
       </a-select>
     </div>
 
-    <a-table :columns="columns" :data-source="articles" :loading="loading" :pagination="pagination"
-      @change="handleTableChange" row-key="id">
+    <a-table
+      :columns="columns"
+      :data-source="articles"
+      :loading="loading"
+      :pagination="pagination"
+      @change="handleTableChange"
+      row-key="id"
+    >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'title'">
           <a @click="$router.push(`/articles/${record.id}`)" class="text-blue-600 hover:underline">
@@ -23,14 +41,14 @@
         </template>
         <template v-if="column.key === 'status'">
           <a-tag :color="record.status === 1 ? 'green' : 'orange'">
-            {{ record.status === 1 ? '已发布' : '草稿' }}
+            {{ record.status === 1 ? t('article.published') : t('article.draft') }}
           </a-tag>
         </template>
         <template v-if="column.key === 'action'">
           <a-space>
-            <a @click="$router.push(`/articles/${record.id}`)">编辑</a>
-            <a-popconfirm title="确认删除？" @confirm="handleDelete(record.id)">
-              <a class="text-red-500">删除</a>
+            <a @click="$router.push(`/articles/${record.id}`)">{{ t('common.edit') }}</a>
+            <a-popconfirm :title="t('deleteConfirm')" @confirm="handleDelete(record.id)">
+              <a class="text-red-500">{{ t('common.delete') }}</a>
             </a-popconfirm>
           </a-space>
         </template>
@@ -40,23 +58,25 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import { message } from 'ant-design-vue'
+import { useI18n } from 'vue-i18n'
 import api from '@/api'
 
+const { t } = useI18n()
 const loading = ref(false)
 const articles = ref([])
 const keyword = ref('')
 const statusFilter = ref<number | undefined>(undefined)
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 
-const columns = [
-  { title: '标题', dataIndex: 'title', key: 'title', ellipsis: true },
-  { title: '分类', dataIndex: ['category', 'name'], key: 'category', width: 120 },
-  { title: '状态', dataIndex: 'status', key: 'status', width: 100 },
-  { title: '浏览', dataIndex: 'viewCount', key: 'viewCount', width: 80 },
-  { title: '操作', key: 'action', width: 150, fixed: 'right' },
-]
+const columns = computed(() => [
+  { title: t('common.title'), dataIndex: 'title', key: 'title', ellipsis: true },
+  { title: t('article.category'), dataIndex: ['category', 'name'], key: 'category', width: 120 },
+  { title: t('common.status'), dataIndex: 'status', key: 'status', width: 100 },
+  { title: t('article.viewCount'), dataIndex: 'viewCount', key: 'viewCount', width: 80 },
+  { title: t('common.action'), key: 'action', width: 150, fixed: 'right' },
+])
 
 async function fetchArticles() {
   loading.value = true
@@ -78,7 +98,7 @@ async function fetchArticles() {
 
 async function handleDelete(id: string) {
   await api.delete(`/articles/${id}`)
-  message.success('删除成功')
+  message.success(t('deleteSuccess'))
   fetchArticles()
 }
 

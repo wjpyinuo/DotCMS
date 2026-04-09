@@ -1,58 +1,62 @@
 <template>
   <div>
-    <h2 class="text-2xl font-bold mb-6">{{ isEdit ? '编辑文章' : '新建文章' }}</h2>
+    <h2 class="text-2xl font-bold mb-6">{{ isEdit ? t('article.edit') : t('article.create') }}</h2>
     <a-form :model="form" layout="vertical" @finish="handleSubmit">
       <a-row :gutter="24">
         <a-col :span="18">
-          <a-form-item label="标题" name="title" :rules="[{ required: true }]">
-            <a-input v-model:value="form.title" placeholder="文章标题" size="large" />
+          <a-form-item :label="t('common.title')" name="title" :rules="[{ required: true }]">
+            <a-input v-model:value="form.title" :placeholder="t('article.articleTitle')" size="large" />
           </a-form-item>
           <a-form-item label="Slug" name="slug">
-            <a-input v-model:value="form.slug" placeholder="自动生成，可自定义" />
+            <a-input v-model:value="form.slug" placeholder="" />
           </a-form-item>
-          <a-form-item label="内容" name="content" :rules="[{ required: true, message: '请输入文章内容' }]">
+          <a-form-item
+            :label="t('article.content')"
+            name="content"
+            :rules="[{ required: true, message: t('article.contentRequired') }]"
+          >
             <TiptapEditor v-model="form.content" />
           </a-form-item>
-          <a-form-item label="摘要" name="excerpt">
-            <a-textarea v-model:value="form.excerpt" :rows="3" placeholder="文章摘要，用于列表展示" />
+          <a-form-item :label="t('article.excerpt')" name="excerpt">
+            <a-textarea v-model:value="form.excerpt" :rows="3" :placeholder="t('article.excerptPlaceholder')" />
           </a-form-item>
         </a-col>
         <a-col :span="6">
-          <a-card title="发布设置" size="small">
-            <a-form-item label="状态">
+          <a-card :title="t('article.publishSettings')" size="small">
+            <a-form-item :label="t('common.status')">
               <a-radio-group v-model:value="form.status" button-style="solid">
-                <a-radio-button :value="0">草稿</a-radio-button>
-                <a-radio-button :value="1">发布</a-radio-button>
+                <a-radio-button :value="0">{{ t('article.draft') }}</a-radio-button>
+                <a-radio-button :value="1">{{ t('article.publish') }}</a-radio-button>
               </a-radio-group>
             </a-form-item>
-            <a-form-item label="分类">
-              <a-select v-model:value="form.categoryId" placeholder="选择分类" allow-clear>
+            <a-form-item :label="t('article.category')">
+              <a-select v-model:value="form.categoryId" :placeholder="t('article.selectCategory')" allow-clear>
                 <a-select-option v-for="cat in categories" :key="cat.id" :value="cat.id">
                   {{ cat.name }}
                 </a-select-option>
               </a-select>
             </a-form-item>
-            <a-form-item label="封面图">
-              <a-input v-model:value="form.cover" placeholder="图片 URL" />
+            <a-form-item :label="t('article.cover')">
+              <a-input v-model:value="form.cover" :placeholder="t('article.coverPlaceholder')" />
             </a-form-item>
             <a-form-item>
-              <a-checkbox v-model:checked="form.isTop">置顶</a-checkbox>
-              <a-checkbox v-model:checked="form.isRecommend">推荐</a-checkbox>
+              <a-checkbox v-model:checked="form.isTop">{{ t('article.sticky') }}</a-checkbox>
+              <a-checkbox v-model:checked="form.isRecommend">{{ t('article.recommend') }}</a-checkbox>
             </a-form-item>
           </a-card>
-          <a-card title="SEO 设置" size="small" class="mt-4">
-            <a-form-item label="SEO 标题">
+          <a-card :title="t('article.seoSettings')" size="small" class="mt-4">
+            <a-form-item :label="t('article.seoTitle')">
               <a-input v-model:value="form.seoTitle" />
             </a-form-item>
-            <a-form-item label="关键词">
+            <a-form-item :label="t('article.seoKeywords')">
               <a-input v-model:value="form.seoKeywords" />
             </a-form-item>
-            <a-form-item label="描述">
+            <a-form-item :label="t('article.seoDesc')">
               <a-textarea v-model:value="form.seoDesc" :rows="3" />
             </a-form-item>
           </a-card>
           <a-button type="primary" html-type="submit" size="large" block class="mt-4" :loading="submitting">
-            {{ isEdit ? '更新' : '创建' }}
+            {{ isEdit ? t('article.update') : t('article.create') }}
           </a-button>
         </a-col>
       </a-row>
@@ -64,8 +68,11 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
+import { useI18n } from 'vue-i18n'
 import api from '@/api'
 import TiptapEditor from '@/components/TiptapEditor.vue'
+
+const { t } = useI18n()
 
 const route = useRoute()
 const router = useRouter()
@@ -74,9 +81,18 @@ const submitting = ref(false)
 const categories = ref([])
 
 const form = reactive({
-  title: '', slug: '', content: '', excerpt: '', cover: '',
-  categoryId: undefined as string | undefined, status: 0 as number,
-  isTop: false, isRecommend: false, seoTitle: '', seoKeywords: '', seoDesc: '',
+  title: '',
+  slug: '',
+  content: '',
+  excerpt: '',
+  cover: '',
+  categoryId: undefined as string | undefined,
+  status: 0 as number,
+  isTop: false,
+  isRecommend: false,
+  seoTitle: '',
+  seoKeywords: '',
+  seoDesc: '',
 })
 
 onMounted(async () => {
@@ -94,14 +110,14 @@ async function handleSubmit() {
   try {
     if (isEdit.value) {
       await api.put(`/articles/${route.params.id}`, form)
-      message.success('更新成功')
+      message.success(t('article.updateSuccess'))
     } else {
       await api.post('/articles', form)
-      message.success('创建成功')
+      message.success(t('article.createSuccess'))
     }
     router.push('/articles')
   } catch (err: any) {
-    message.error(err.response?.data?.message || '操作失败')
+    message.error(err.response?.data?.message || t('common.failed'))
   } finally {
     submitting.value = false
   }
