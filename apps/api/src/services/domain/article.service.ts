@@ -9,6 +9,7 @@ import { AppError } from '../../utils/errors'
 import { logger } from '../../utils/logger'
 import { fireAndForget } from '../../utils/safe-async'
 import { articleRepository, type ArticleCreateInput, type ArticleUpdateInput } from '../../repositories/article.repository'
+import { indexArticle, removeArticleFromIndex } from '../search'
 
 // ===== Types =====
 
@@ -160,6 +161,18 @@ export class ArticleService {
       await articleRepository.connectTags((article as any).id, input.tagIds)
     }
 
+    // 索引到搜索引擎
+    fireAndForget(indexArticle({
+      id: (article as any).id, title: (article as any).title, slug: (article as any).slug,
+      excerpt: (article as any).excerpt || '', content: (article as any).content || '',
+      cover: (article as any).cover || '', categoryId: (article as any).categoryId,
+      status: (article as any).status, isTop: (article as any).isTop,
+      isRecommend: (article as any).isRecommend, viewCount: 0,
+      seoKeywords: (article as any).seoKeywords || '',
+      publishedAt: (article as any).publishedAt ? new Date((article as any).publishedAt).toISOString() : null,
+      deletedAt: null, createdAt: new Date((article as any).createdAt).toISOString(),
+    }), 'search:index-create')
+
     logger.info(`[Article] 创建: ${(article as any).id} "${(article as any).title}" by ${authorId}`)
     return article
   }
@@ -184,6 +197,19 @@ export class ArticleService {
       await articleRepository.setTags(id, tagIds)
     }
 
+    // 索引到搜索引擎
+    fireAndForget(indexArticle({
+      id, title: (article as any).title, slug: (article as any).slug,
+      excerpt: (article as any).excerpt || '', content: (article as any).content || '',
+      cover: (article as any).cover || '', categoryId: (article as any).categoryId,
+      status: (article as any).status, isTop: (article as any).isTop,
+      isRecommend: (article as any).isRecommend, viewCount: (article as any).viewCount || 0,
+      seoKeywords: (article as any).seoKeywords || '',
+      publishedAt: (article as any).publishedAt ? new Date((article as any).publishedAt).toISOString() : null,
+      deletedAt: (article as any).deletedAt ? new Date((article as any).deletedAt).toISOString() : null,
+      createdAt: new Date((article as any).createdAt).toISOString(),
+    }), 'search:index-update')
+
     logger.info(`[Article] 更新: ${id}`)
     return article
   }
@@ -196,6 +222,7 @@ export class ArticleService {
     if (!existing || (existing as any).deletedAt) throw AppError.notFound('文章不存在')
 
     await articleRepository.update(id, { deletedAt: new Date(), status: 0 })
+    fireAndForget(removeArticleFromIndex(id), 'search:remove')
     logger.info(`[Article] 软删除: ${id}`)
   }
 
@@ -209,6 +236,17 @@ export class ArticleService {
     }
 
     await articleRepository.update(id, { deletedAt: null })
+    // 恢复后重新索引
+    fireAndForget(indexArticle({
+      id, title: (existing as any).title, slug: (existing as any).slug,
+      excerpt: (existing as any).excerpt || '', content: (existing as any).content || '',
+      cover: (existing as any).cover || '', categoryId: (existing as any).categoryId,
+      status: (existing as any).status, isTop: (existing as any).isTop,
+      isRecommend: (existing as any).isRecommend, viewCount: (existing as any).viewCount || 0,
+      seoKeywords: (existing as any).seoKeywords || '',
+      publishedAt: (existing as any).publishedAt ? new Date((existing as any).publishedAt).toISOString() : null,
+      deletedAt: null, createdAt: new Date((existing as any).createdAt).toISOString(),
+    }), 'search:index-restore')
     logger.info(`[Article] 恢复: ${id}`)
   }
 
