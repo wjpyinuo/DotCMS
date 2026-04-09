@@ -38,7 +38,7 @@ import { templateRoutes } from './services/template'
 import { startCleanupScheduler, stopCleanupScheduler } from './services/jobs'
 import { eventBus, HookEvents } from './services/events'
 import { loadPlugins } from './services/plugin-loader'
-import { metricsRoutes } from './services/metrics'
+import { metricsRoutes, recordRequest } from './services/metrics'
 
 // ====== DI 容器 ======
 import { container } from './container'
@@ -99,6 +99,18 @@ app.use(
   }),
 )
 app.use('*', httpLogger())
+
+// ========== Metrics 采集 ==========
+app.use('*', async (c, next) => {
+  const start = Date.now()
+  await next()
+  const duration = Date.now() - start
+  const path = c.req.path
+  // 跳过 metrics/health 端点自身，避免噪声
+  if (path !== '/metrics' && !path.startsWith('/health')) {
+    recordRequest(c.req.method, path, c.res.status, duration)
+  }
+})
 
 // ========== 请求体大小限制 ==========
 app.use('/api/*', async (c, next) => {

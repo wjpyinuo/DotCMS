@@ -14,16 +14,31 @@ const metrics = {
   httpRequests: new Map<string, number>(),
   httpRequestDuration: new Map<string, number[]>(),
   activeConnections: 0,
+  startTime: Date.now(),
 }
+
+// 定期清理过期延迟数据（每 5 分钟）
+setInterval(() => {
+  for (const [key, durations] of metrics.httpRequestDuration) {
+    if (durations.length > 1000) {
+      metrics.httpRequestDuration.set(key, durations.slice(-500))
+    }
+  }
+}, 5 * 60_000).unref()
 
 /**
  * 记录 HTTP 请求
  */
 export function recordRequest(method: string, path: string, statusCode: number, durationMs: number) {
-  const key = `${method}_${path}_${statusCode}`
+  // 归一化路径：去除 UUID/数字参数，减少基数
+  const normalizedPath = path
+    .replace(/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '/:id')
+    .replace(/\/\d+/g, '/:id')
+
+  const key = `${method}_${normalizedPath}_${statusCode}`
   metrics.httpRequests.set(key, (metrics.httpRequests.get(key) || 0) + 1)
 
-  const durationKey = `${method}_${path}`
+  const durationKey = `${method}_${normalizedPath}`
   if (!metrics.httpRequestDuration.has(durationKey)) {
     metrics.httpRequestDuration.set(durationKey, [])
   }
@@ -35,6 +50,16 @@ export function recordRequest(method: string, path: string, statusCode: number, 
 
 export function incrementConnections() { metrics.activeConnections++ }
 export function decrementConnections() { metrics.activeConnections = Math.max(0, metrics.activeConnections - 1) }
+
+/**
+ * 计算百分位数
+ */
+function percentile(arr: number[], p: number): number {
+  if (arr.length === 0) return 0
+  const sorted = [...arr].sort((a, b) => a - b)
+  const idx = Math.ceil(p / 100 * sorted.length) - 1
+  return Math.round(sorted[Math.max(0, idx)] * 100) / 100
+}
 
 /**
  * 生成 Prometheus 格式指标
@@ -64,8 +89,21 @@ function formatPrometheus(): string {
   lines.push('# HELP dotcms_http_requests_total Total HTTP requests')
   lines.push('# TYPE dotcms_http_requests_total counter')
   for (const [key, count] of metrics.httpRequests) {
-    const [method, path, status] = key.split('_')
+    const [method, ...rest] = key.split('_')
+    const status = rest.pop()!
+    const path = rest.join('_')
     lines.push(`dotcms_http_requests_total{method="${method}",path="${path}",status="${status}"} ${count}`)
+  }
+
+  // HTTP 延迟百分位数
+  lines.push('# HELP dotcms_http_request_duration_ms HTTP request duration in milliseconds')
+  lines.push('# TYPE dotcms_http_request_duration_ms summary')
+  for (const [key, durations] of metrics.httpRequestDuration) {
+    const [method, ...rest] = key.split('_')
+    const path = rest.join('_')
+    lines.push(`dotcms_http_request_duration_ms{method="${method}",path="${path}",quantile="0.5"} ${percentile(durations, 50)}`)
+    lines.push(`dotcms_http_request_duration_ms{method="${method}",path="${path}",quantile="0.95"} ${percentile(durations, 95)}`)
+    lines.push(`dotcms_http_request_duration_ms{method="${method}",path="${path}",quantile="0.99"} ${percentile(durations, 99)}`)
   }
 
   return lines.join('\n') + '\n'
