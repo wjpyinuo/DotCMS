@@ -4,9 +4,11 @@ import 'ant-design-vue/dist/reset.css'
 import 'virtual:uno.css'
 import App from './App.vue'
 import router from './router'
+import { i18n } from './i18n'
 
 const app = createApp(App)
 app.use(createPinia())
 app.use(router)
+app.use(i18n)
 // Ant Design Vue 组件由 unplugin-vue-components 按需自动导入
 app.mount('#app')
