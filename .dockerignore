@@ -37,6 +37,16 @@ npm-debug.log*
 # Testing
 coverage
 .nyc_output
+apps/api/tests
+
+# CI/CD
+.github
+
+# Documentation
+CHANGELOG.md
+CONTRIBUTING.md
+FIXLOG.md
+README.md
 
 # Misc
 .editorconfig
@@ -44,5 +54,7 @@ coverage
 .prettierignore
 eslint.config.js
 turbo.json
-pnpm-lock.yaml
+.husky
+.lintstagedrc.json
+commitlint.config.mjs
 
