@@ -9,9 +9,11 @@ model User {
   avatar    String   @default("") @db.VarChar(500)
   roleId    String   @db.VarChar(36)
   role      Role     @relation(fields: [roleId], references: [id])
-  status    Int      @default(1)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  status             Int      @default(1)
+  twoFactorEnabled   Boolean  @default(false)
+  twoFactorSecret    String?  @db.VarChar(255) @omit
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   articles  Article[]
   comments  Comment[]
