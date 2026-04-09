@@ -1,13 +1,13 @@
 /**
  * Article Service — 文章业务逻辑层
  *
- * 职责：封装文章相关的全部业务逻辑，与 HTTP 层解耦。
+ * 职责：封装文章相关的全部业务逻辑，通过 Repository 访问数据。
  * 路由层只做参数校验 + 调用 service，不直接操作数据库。
  */
-import { prisma } from '@dotcms/db'
 import { sanitizeHtml, sanitizeText } from '../../utils/sanitize'
 import { AppError } from '../../utils/errors'
 import { logger } from '../../utils/logger'
+import { articleRepository, type ArticleCreateInput, type ArticleUpdateInput } from '../../repositories/article.repository'
 
 // ===== Types =====
 
@@ -61,28 +61,6 @@ export interface BatchInput {
   value?: string
 }
 
-export interface PaginatedResult<T> {
-  items: T[]
-  pagination: {
-    page: number
-    pageSize: number
-    total: number
-    totalPages: number
-  }
-}
-
-const ARTICLE_INCLUDE = {
-  category: { select: { id: true, name: true, slug: true } },
-  author: { select: { id: true, nickname: true, avatar: true } },
-  tags: { select: { id: true, name: true, slug: true, color: true } },
-} as const
-
-const ARTICLE_DETAIL_INCLUDE = {
-  category: true,
-  author: { select: { id: true, nickname: true, avatar: true } },
-  tags: true,
-} as const
-
 // ===== Helpers =====
 
 function slugify(text: string): string {
@@ -128,52 +106,32 @@ export class ArticleService {
       ]
     }
 
-    const [items, total] = await Promise.all([
-      prisma.article.findMany({
-        where,
-        orderBy: [{ isTop: 'desc' }, { [sortBy]: sortOrder }],
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-        include: ARTICLE_INCLUDE,
-      }),
-      prisma.article.count({ where }),
-    ])
-
-    return {
-      items,
-      pagination: {
-        page,
-        pageSize,
-        total,
-        totalPages: Math.ceil(total / pageSize),
-      },
-    }
+    return articleRepository.findManyPaginated({
+      page,
+      pageSize,
+      where,
+      sortBy,
+      sortOrder,
+    })
   }
 
   /**
    * 获取文章详情
-   * @param viewerId 查看者 ID（可选，用于权限判断未发布文章）
    */
   async getById(id: string, viewerId?: string) {
-    const article = await prisma.article.findUnique({
-      where: { id },
-      include: ARTICLE_DETAIL_INCLUDE,
-    })
+    const article = await articleRepository.findById(id)
 
-    if (!article || article.deletedAt) {
+    if (!article || (article as any).deletedAt) {
       throw AppError.notFound('文章不存在')
     }
 
-    // 未发布文章只有作者本人可见
-    if (article.status !== 1) {
-      if (!viewerId || viewerId !== article.authorId) {
+    if ((article as any).status !== 1) {
+      if (!viewerId || viewerId !== (article as any).authorId) {
         throw AppError.notFound('文章不存在')
       }
     }
 
-    // 浏览量：Redis 缓冲 + 异步落库
     await this.incrementViewCount(id)
-
     return article
   }
 
@@ -184,31 +142,24 @@ export class ArticleService {
     const sanitized = sanitizeArticleInput(input)
     const slug = input.slug ?? slugify(input.title)
 
-    const article = await prisma.article.create({
-      data: {
-        ...sanitized,
-        title: sanitized.title ?? sanitizeText(input.title),
-        slug,
-        cover: input.cover ?? '',
-        categoryId: input.categoryId,
-        status: input.status ?? 0,
-        isTop: input.isTop ?? false,
-        isRecommend: input.isRecommend ?? false,
-        authorId,
-        publishedAt: input.status === 1 ? new Date() : null,
-      },
-      include: ARTICLE_INCLUDE,
-    })
+    const article = await articleRepository.create({
+      ...sanitized,
+      title: sanitized.title ?? sanitizeText(input.title),
+      slug,
+      cover: input.cover ?? '',
+      categoryId: input.categoryId ?? null,
+      status: input.status ?? 0,
+      isTop: input.isTop ?? false,
+      isRecommend: input.isRecommend ?? false,
+      authorId,
+      publishedAt: input.status === 1 ? new Date() : null,
+    } as ArticleCreateInput)
 
-    // 关联标签
     if (input.tagIds?.length) {
-      await prisma.article.update({
-        where: { id: article.id },
-        data: { tags: { connect: input.tagIds.map(id => ({ id })) } },
-      })
+      await articleRepository.connectTags((article as any).id, input.tagIds)
     }
 
-    logger.info(`[Article] 创建: ${article.id} "${article.title}" by ${authorId}`)
+    logger.info(`[Article] 创建: ${(article as any).id} "${(article as any).title}" by ${authorId}`)
     return article
   }
 
@@ -216,25 +167,21 @@ export class ArticleService {
    * 更新文章
    */
   async update(id: string, input: UpdateArticleInput) {
-    const existing = await prisma.article.findUnique({ where: { id } })
+    const existing = await articleRepository.findById(id)
     if (!existing) throw AppError.notFound('文章不存在')
 
     const sanitized = sanitizeArticleInput(input)
     const { tagIds, ...rest } = input
 
-    // 状态从草稿变为发布时自动设置发布时间
-    if (input.status === 1 && existing.status !== 1) {
+    if (input.status === 1 && (existing as any).status !== 1) {
       sanitized.publishedAt = new Date()
     }
 
-    const article = await prisma.article.update({
-      where: { id },
-      data: {
-        ...sanitized,
-        ...(tagIds ? { tags: { set: tagIds.map(tid => ({ id: tid })) } } : {}),
-      },
-      include: ARTICLE_DETAIL_INCLUDE,
-    })
+    const article = await articleRepository.update(id, sanitized as ArticleUpdateInput)
+
+    if (tagIds) {
+      await articleRepository.setTags(id, tagIds)
+    }
 
     logger.info(`[Article] 更新: ${id}`)
     return article
@@ -244,14 +191,10 @@ export class ArticleService {
    * 软删除文章
    */
   async softDelete(id: string) {
-    const existing = await prisma.article.findUnique({ where: { id } })
-    if (!existing || existing.deletedAt) throw AppError.notFound('文章不存在')
+    const existing = await articleRepository.findById(id)
+    if (!existing || (existing as any).deletedAt) throw AppError.notFound('文章不存在')
 
-    await prisma.article.update({
-      where: { id },
-      data: { deletedAt: new Date(), status: 0 },
-    })
-
+    await articleRepository.update(id, { deletedAt: new Date(), status: 0 })
     logger.info(`[Article] 软删除: ${id}`)
   }
 
@@ -259,16 +202,12 @@ export class ArticleService {
    * 恢复已删除文章
    */
   async restore(id: string) {
-    const existing = await prisma.article.findUnique({ where: { id } })
-    if (!existing || !existing.deletedAt) {
+    const existing = await articleRepository.findById(id)
+    if (!existing || !(existing as any).deletedAt) {
       throw AppError.notFound('文章不存在或未被删除')
     }
 
-    await prisma.article.update({
-      where: { id },
-      data: { deletedAt: null },
-    })
-
+    await articleRepository.update(id, { deletedAt: null })
     logger.info(`[Article] 恢复: ${id}`)
   }
 
@@ -287,29 +226,17 @@ export class ArticleService {
 
     switch (action) {
       case 'publish':
-        await prisma.article.updateMany({
-          where: { id: { in: ids } },
-          data: { status: 1, publishedAt: new Date() },
-        })
+        await articleRepository.updateMany(ids, { status: 1, publishedAt: new Date() })
         break
       case 'draft':
-        await prisma.article.updateMany({
-          where: { id: { in: ids } },
-          data: { status: 0 },
-        })
+        await articleRepository.updateMany(ids, { status: 0 })
         break
       case 'delete':
-        await prisma.article.updateMany({
-          where: { id: { in: ids } },
-          data: { deletedAt: new Date(), status: 0 },
-        })
+        await articleRepository.updateMany(ids, { deletedAt: new Date(), status: 0 })
         break
       case 'setCategory':
         if (!value || !uuidRegex.test(value)) throw AppError.badRequest('分类 ID 不正确')
-        await prisma.article.updateMany({
-          where: { id: { in: ids } },
-          data: { categoryId: value },
-        })
+        await articleRepository.updateMany(ids, { categoryId: value })
         break
       default:
         throw AppError.badRequest('不支持的批量操作')
@@ -336,13 +263,8 @@ export class ArticleService {
       // Redis 不可用时降级
     }
 
-    // 内存降级：直接写库（fire-and-forget）
-    prisma.article.update({
-      where: { id },
-      data: { viewCount: { increment: 1 } },
-    }).catch(() => {})
+    articleRepository.incrementViewCount(id).catch(() => {})
   }
 }
 
-// 单例导出
 export const articleService = new ArticleService()

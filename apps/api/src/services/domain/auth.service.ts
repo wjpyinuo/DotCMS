@@ -6,9 +6,10 @@
  */
 import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken'
-import { prisma } from '@dotcms/db'
+import crypto from 'node:crypto'
 import { AppError } from '../../utils/errors'
 import { logger } from '../../utils/logger'
+import { userRepository } from '../../repositories/user.repository'
 
 // ===== Types =====
 
@@ -159,7 +160,7 @@ export class AuthService {
       throw AppError.tooManyRequests('登录失败次数过多，账户已临时锁定 15 分钟')
     }
 
-    const user = await prisma.user.findUnique({ where: { username } })
+    const user = await userRepository.findByUsername(username)
     if (!user) {
       const result = await recordLoginFailure(username)
       if (result.locked) throw AppError.tooManyRequests('登录失败次数过多，账户已临时锁定 15 分钟')
@@ -195,29 +196,23 @@ export class AuthService {
    * 用户注册
    */
   async register(input: RegisterInput): Promise<{ user: AuthUser; tokens: TokenPair }> {
-    const exists = await prisma.user.findFirst({
-      where: { OR: [{ username: input.username }, ...(input.email ? [{ email: input.email }] : [])] },
-    })
+    const exists = await userRepository.findByUsernameOrEmail(input.username, input.email)
     if (exists) throw AppError.conflict('用户名或邮箱已存在')
 
     // 获取或创建默认会员角色
-    let defaultRole = await prisma.role.findUnique({ where: { slug: 'member' } })
+    let defaultRole = await userRepository.findRoleBySlug('member')
     if (!defaultRole) {
-      defaultRole = await prisma.role.create({
-        data: { name: '普通会员', slug: 'member', permissions: '[]' },
-      })
+      defaultRole = await userRepository.createRole({ name: '普通会员', slug: 'member', permissions: '[]' })
     }
 
     const hashed = await bcrypt.hash(input.password, BCRYPT_ROUNDS)
-    const user = await prisma.user.create({
-      data: {
-        username: input.username,
-        password: hashed,
-        nickname: input.nickname,
-        email: input.email ?? '',
-        phone: input.phone ?? '',
-        roleId: defaultRole.id,
-      },
+    const user = await userRepository.create({
+      username: input.username,
+      password: hashed,
+      nickname: input.nickname,
+      email: input.email ?? '',
+      phone: input.phone ?? '',
+      roleId: defaultRole.id,
     })
 
     const tokens = this.generateTokens(user)
@@ -255,14 +250,7 @@ export class AuthService {
    * 获取当前用户信息
    */
   async getMe(userId: string) {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        id: true, username: true, nickname: true, email: true,
-        phone: true, avatar: true, roleId: true, status: true,
-        createdAt: true, updatedAt: true,
-      },
-    })
+    const user = await userRepository.findById(userId)
     if (!user) throw AppError.notFound('用户不存在')
     return user
   }
@@ -275,10 +263,7 @@ export class AuthService {
       const decoded = jwt.verify(refreshToken, getSecret(), { issuer: 'dotcms' }) as { id: string; type: string }
       if (decoded.type !== 'refresh') throw AppError.badRequest('请使用 Refresh Token')
 
-      const user = await prisma.user.findUnique({
-        where: { id: decoded.id },
-        select: { id: true, username: true, roleId: true, status: true },
-      })
+      const user = await userRepository.findByIdForAuth(decoded.id)
       if (!user || user.status !== 1) throw AppError.unauthorized('用户不存在或已禁用')
 
       return this.generateTokens(user)
@@ -292,7 +277,6 @@ export class AuthService {
    * 签发 Token 对
    */
   private generateTokens(user: { id: string; username: string; roleId: string }): TokenPair {
-    const crypto = require('node:crypto')
     const jti = crypto.randomUUID()
     const payload = { id: user.id, username: user.username, roleId: user.roleId, jti }
     const secret = getSecret()
