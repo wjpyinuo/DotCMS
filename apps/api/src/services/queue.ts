@@ -5,7 +5,7 @@
  *   - 修复 BullMQ Worker 未 dispatch handler 的致命 bug
  *   - BullMQ 驱动现在正确调用 register() 注册的 handler
  *   - Worker 支持动态 concurrency 配置
- *   - 死信队列增加告警日志
+ *   - 死信队列增加告警事件（可通过 eventEmitter 监听）
  *
  * 改进：
  *   - 内存队列支持重试 + 死信队列
@@ -14,6 +14,10 @@
  *   - 优雅关闭（等待进行中任务完成）
  */
 import { logger } from '../utils/logger'
+import { EventEmitter } from 'node:events'
+
+/** 队列事件 */
+export const queueEvents = new EventEmitter()
 
 type JobHandler = (data: unknown) => Promise<void>
 
@@ -127,6 +131,14 @@ class MemoryQueue implements QueueDriver {
         } else {
           this.deadLetter.push(job)
           logger.error(`[Queue] 任务进入死信队列: ${job.name} (${job.id}) — ${job.lastError}`)
+          // 发出死信告警事件，外部可监听做通知（钉钉/Slack/Webhook）
+          queueEvents.emit('dead-letter', {
+            jobId: job.id,
+            jobName: job.name,
+            error: job.lastError,
+            attempts: job.attempts,
+            data: job.data,
+          })
         }
       }
     }
@@ -257,6 +269,16 @@ export async function initQueue(): Promise<QueueDriver> {
       })
       defaultWorker.on('failed', (job, err) => {
         logger.error(`[Queue:BullMQ] 任务失败: ${job?.name} (${job?.id}) — ${err.message}`)
+        // 如果是最终失败（attempts 耗尽），发出死信事件
+        if (job && job.attemptsMade >= (job.opts?.attempts ?? 3)) {
+          queueEvents.emit('dead-letter', {
+            jobId: job.id,
+            jobName: job.name,
+            error: err.message,
+            attempts: job.attemptsMade,
+            data: job.data,
+          })
+        }
       })
       defaultWorker.on('error', (err) => {
         logger.error(`[Queue:BullMQ] Worker 错误: ${err.message}`)

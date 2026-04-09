@@ -199,6 +199,14 @@ async function bootstrap() {
     return data
   })
 
+  // 死信队列告警 — 可扩展为钉钉/Slack/Webhook 通知
+  const { queueEvents } = await import('./services/queue')
+  queueEvents.on('dead-letter', (info) => {
+    logger.error(`🚨 [Alert] 死信任务: ${info.jobName} (${info.jobId}) — ${info.error}`)
+    // TODO: 接入通知渠道
+    // await notifySlack(`Dead letter: ${info.jobName} — ${info.error}`)
+  })
+
   // 加载插件
   await loadPlugins()
 
