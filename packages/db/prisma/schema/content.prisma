@@ -1,0 +1,170 @@
+// 内容管理领域
+model Article {
+  id           String    @id @default(uuid()) @db.VarChar(36)
+  title        String    @db.VarChar(200)
+  slug         String    @unique @db.VarChar(200)
+  excerpt      String    @default("") @db.Text
+  content      String    @db.LongText
+  cover        String    @default("") @db.VarChar(500)
+  categoryId   String?   @db.VarChar(36)
+  category     Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  authorId     String    @db.VarChar(36)
+  author       User      @relation(fields: [authorId], references: [id])
+  status       Int       @default(0)
+  isTop        Boolean   @default(false)
+  isRecommend  Boolean   @default(false)
+  viewCount    Int       @default(0)
+  seoTitle     String    @default("") @db.VarChar(100)
+  seoKeywords  String    @default("") @db.VarChar(200)
+  seoDesc      String    @default("") @db.VarChar(500)
+  publishedAt  DateTime?
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  tags       Tag[]
+  comments   Comment[]
+  favorites  Favorite[]
+  skus       ProductSku[]
+
+  @@index([status])
+  @@index([deletedAt])
+  @@index([categoryId])
+  @@index([authorId])
+  @@index([slug])
+  @@index([isTop, isRecommend])
+  @@index([publishedAt])
+  @@map("articles")
+}
+
+model Category {
+  id          String     @id @default(uuid()) @db.VarChar(36)
+  name        String     @db.VarChar(100)
+  slug        String     @unique @db.VarChar(100)
+  parentId    String?    @db.VarChar(36)
+  path        String     @default("") @db.VarChar(500)
+  depth       Int        @default(0)
+  type        String     @default("article") @db.VarChar(20)
+  cover       String     @default("") @db.VarChar(500)
+  description String     @default("") @db.Text
+  sortOrder   Int        @default(0)
+  seoTitle    String     @default("") @db.VarChar(100)
+  seoKeywords String     @default("") @db.VarChar(200)
+  seoDesc     String     @default("") @db.VarChar(500)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  articles Article[]
+
+  @@index([type])
+  @@index([parentId])
+  @@index([path])
+  @@map("categories")
+}
+
+model Tag {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  name      String   @unique @db.VarChar(50)
+  slug      String   @unique @db.VarChar(50)
+  color     String   @default("") @db.VarChar(20)
+  createdAt DateTime @default(now())
+
+  articles Article[]
+
+  @@map("tags")
+}
+
+model Page {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  title       String   @db.VarChar(200)
+  slug        String   @unique @db.VarChar(200)
+  content     String   @db.LongText
+  cover       String   @default("") @db.VarChar(500)
+  status      Int      @default(0)
+  isHome      Boolean  @default(false)
+  seoTitle    String   @default("") @db.VarChar(100)
+  seoKeywords String   @default("") @db.VarChar(200)
+  seoDesc     String   @default("") @db.VarChar(500)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status])
+  @@index([slug])
+  @@map("pages")
+}
+
+model ArticleRevision {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  articleId String   @db.VarChar(36)
+  version   Int
+  title     String   @db.VarChar(200)
+  content   String   @db.LongText
+  excerpt   String   @default("") @db.Text
+  authorId  String   @db.VarChar(36)
+  createdAt DateTime @default(now())
+
+  @@unique([articleId, version])
+  @@index([articleId])
+  @@map("article_revisions")
+}
+
+model ContentRelation {
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  sourceType   String   @db.VarChar(50)
+  sourceId     String   @db.VarChar(36)
+  targetType   String   @db.VarChar(50)
+  targetId     String   @db.VarChar(36)
+  relationType String   @default("related") @db.VarChar(50)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  @@index([sourceType, sourceId])
+  @@index([targetType, targetId])
+  @@map("content_relations")
+}
+
+model Comment {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  articleId String   @db.VarChar(36)
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  userId    String   @db.VarChar(36)
+  user      User     @relation(fields: [userId], references: [id])
+  parentId  String?  @db.VarChar(36)
+  content   String   @db.Text
+  status    Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([articleId])
+  @@index([userId])
+  @@index([status])
+  @@map("comments")
+}
+
+model Favorite {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  userId    String   @db.VarChar(36)
+  user      User     @relation(fields: [userId], references: [id])
+  articleId String   @db.VarChar(36)
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, articleId])
+  @@map("favorites")
+}
+
+model Translation {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  contentType String   @db.VarChar(50)
+  contentId   String   @db.VarChar(36)
+  locale      String   @db.VarChar(10)
+  title       String   @default("") @db.VarChar(500)
+  content     String   @default("") @db.LongText
+  excerpt     String   @default("") @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([contentType, contentId, locale])
+  @@index([contentType, contentId])
+  @@map("translations")
+}

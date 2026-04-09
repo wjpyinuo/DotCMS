@@ -1,0 +1,55 @@
+// 用户与权限领域
+model User {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  username  String   @unique @db.VarChar(50)
+  password  String   @db.VarChar(255) @omit
+  nickname  String   @db.VarChar(100)
+  email     String   @default("") @db.VarChar(255) @unique
+  phone     String   @default("") @db.VarChar(20)
+  avatar    String   @default("") @db.VarChar(500)
+  roleId    String   @db.VarChar(36)
+  role      Role     @relation(fields: [roleId], references: [id])
+  status    Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  articles  Article[]
+  comments  Comment[]
+  favorites Favorite[]
+  messages  Message[]
+  oauthAccounts OAuthAccount[]
+  inquiries Inquiry[]
+
+  @@index([username])
+  @@index([email])
+  @@index([status])
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  name        String   @unique @db.VarChar(50)
+  slug        String   @unique @db.VarChar(50)
+  permissions Json     @default("[]")
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users User[]
+
+  @@map("roles")
+}
+
+model OAuthAccount {
+  id            String   @id @default(uuid()) @db.VarChar(36)
+  userId        String   @db.VarChar(36)
+  user          User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider      String   @db.VarChar(20)
+  providerId    String   @db.VarChar(100)
+  providerData  Json     @default("{}")
+  createdAt     DateTime @default(now())
+
+  @@unique([provider, providerId])
+  @@index([userId])
+  @@map("oauth_accounts")
+}

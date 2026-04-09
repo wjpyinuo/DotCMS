@@ -1,0 +1,158 @@
+// 产品与商务领域
+model ProductSku {
+  id        String  @id @default(uuid()) @db.VarChar(36)
+  articleId String  @db.VarChar(36)
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  name      String  @default("") @db.VarChar(200)
+  price     Decimal @default(0) @db.Decimal(10, 2)
+  stock     Int     @default(0)
+  attrs     Json    @default("{}")
+  isActive  Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([articleId])
+  @@map("product_skus")
+}
+
+model ProductAttribute {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  name      String   @db.VarChar(50)
+  type      String   @default("text") @db.VarChar(20)
+  options   Json     @default("[]")
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("product_attributes")
+}
+
+model Inquiry {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  userId    String?  @db.VarChar(36)
+  user      User?    @relation(fields: [userId], references: [id])
+  name      String   @db.VarChar(100)
+  phone     String   @db.VarChar(20)
+  email     String   @default("") @db.VarChar(255)
+  company   String   @default("") @db.VarChar(200)
+  content   String   @db.Text
+  articleId String?  @db.VarChar(36)
+  status    Int      @default(0)
+  reply     String   @default("") @db.Text
+  repliedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([userId])
+  @@map("inquiries")
+}
+
+// 会员系统
+model Message {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  userId    String   @db.VarChar(36)
+  user      User     @relation(fields: [userId], references: [id])
+  title     String   @db.VarChar(200)
+  content   String   @db.Text
+  type      String   @default("system") @db.VarChar(20)
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+  @@map("messages")
+}
+
+model PointLog {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  userId    String   @db.VarChar(36)
+  amount    Int
+  reason    String   @db.VarChar(200)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("point_logs")
+}
+
+// 抽奖系统
+model LotteryActivity {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  name        String   @db.VarChar(200)
+  description String   @default("") @db.Text
+  type        String   @default("wheel") @db.VarChar(20)
+  cover       String   @default("") @db.VarChar(500)
+  status      Int      @default(0)
+  startTime   DateTime?
+  endTime     DateTime?
+  dailyLimit  Int      @default(0)
+  totalLimit  Int      @default(0)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  prizes  LotteryPrize[]
+  draws   LotteryDraw[]
+  records LotteryRecord[]
+
+  @@index([status])
+  @@map("lottery_activities")
+}
+
+model LotteryPrize {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  activityId  String   @db.VarChar(36)
+  activity    LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  name        String   @db.VarChar(100)
+  image       String   @default("") @db.VarChar(500)
+  level       String   @default("") @db.VarChar(20)
+  type        String   @default("virtual") @db.VarChar(20)
+  value       String   @default("") @db.VarChar(200)
+  probability Float    @default(0)
+  stock       Int      @default(0)
+  drawn       Int      @default(0)
+  dailyLimit  Int      @default(0)
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  records LotteryRecord[]
+
+  @@index([activityId])
+  @@map("lottery_prizes")
+}
+
+model LotteryDraw {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  activityId String   @db.VarChar(36)
+  activity   LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  userId     String   @db.VarChar(36)
+  drawCount  Int      @default(1)
+  prizeId    String?  @db.VarChar(36)
+  prizeName  String   @default("") @db.VarChar(100)
+  isWin      Boolean  @default(false)
+  ip         String   @default("") @db.VarChar(50)
+  createdAt  DateTime @default(now())
+
+  @@index([activityId, userId])
+  @@index([userId])
+  @@map("lottery_draws")
+}
+
+model LotteryRecord {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  activityId String   @db.VarChar(36)
+  activity   LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  prizeId    String?  @db.VarChar(36)
+  prize      LotteryPrize? @relation(fields: [prizeId], references: [id], onDelete: SetNull)
+  userId     String   @db.VarChar(36)
+  prizeName  String   @default("") @db.VarChar(100)
+  prizeType  String   @default("") @db.VarChar(20)
+  prizeValue String   @default("") @db.VarChar(200)
+  status     Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@index([activityId, status])
+  @@index([userId])
+  @@map("lottery_records")
+}

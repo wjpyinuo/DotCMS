@@ -31,6 +31,8 @@ const envSchema = z.object({
   MYSQL_ROOT_PASSWORD: z.string().optional(),
   MYSQL_PASSWORD: z.string().optional(),
   INSTALL_TOKEN: z.string().optional(),
+  DB_POOL_SIZE: z.coerce.number().int().positive().default(10),
+  DB_POOL_TIMEOUT: z.coerce.number().int().positive().default(10),
 })
 
 export type Env = z.infer<typeof envSchema>
