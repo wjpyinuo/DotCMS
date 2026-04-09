@@ -13,6 +13,7 @@ import { AppError } from '../utils/errors'
 import { logger } from '../utils/logger'
 import { resolveLocale } from '../i18n/messages'
 import { captureException } from '../services/monitoring'
+import { captureException as sentryCapture } from '../services/sentry'
 
 export const errorHandler: ErrorHandler = (err, c) => {
   const requestId = c.get('requestId') || c.req.header('x-request-id') || undefined
@@ -63,11 +64,13 @@ export const errorHandler: ErrorHandler = (err, c) => {
 
   // 未知错误
   logger.error(`Unhandled error ${c.req.method} ${c.req.path}:`, err)
-  captureException(err instanceof Error ? err : new Error(String(err)), {
+  const errorObj = err instanceof Error ? err : new Error(String(err))
+  captureException(errorObj, {
     method: c.req.method,
     path: c.req.path,
     requestId,
   })
+  sentryCapture(errorObj)
   return c.json(
     {
       code: 500,

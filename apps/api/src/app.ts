@@ -13,6 +13,9 @@ import { timing } from 'hono/timing'
 import { logContext } from './utils/logger'
 import { logger } from './utils/logger'
 
+// ====== Sentry ======
+import { initSentry, sentryMiddleware } from './services/sentry'
+
 // ====== 手动注册路由（非标准路径或需特殊处理的） ======
 import { healthRoutes } from './routes/health'
 import { installRoutes } from './routes/install'
@@ -46,12 +49,14 @@ import path from 'node:path'
 
 const app = new Hono()
 
-// ========== 注册核心依赖 ==========
+// ========== Sentry & 核心依赖 ==========
+initSentry()
 container.registerInstance('prisma', prisma)
 container.register('logger', () => logger)
 
 // ========== 全局中间件 ==========
 app.use('*', timing())
+app.use('*', sentryMiddleware())
 app.use('*', requestId())
 app.use('*', async (c, next) => {
   const reqId = c.get('requestId') || c.req.header('x-request-id') || ''

@@ -16,6 +16,7 @@
     "@hono/zod-validator": "^0.7.6",
     "@dotcms/db": "workspace:*",
     "@dotcms/shared": "workspace:*",
+    "@sentry/node": "^8.55.0",
     "bcrypt": "^6.0.0",
     "bullmq": "^5.73.1",
     "hono": "^4.12.12",

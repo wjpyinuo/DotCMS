@@ -12,6 +12,7 @@
   "dependencies": {
     "@ant-design/icons-vue": "^7.0.1",
     "@dotcms/shared": "workspace:*",
+    "@sentry/vue": "^8.55.0",
     "@tiptap/starter-kit": "^3.22.3",
     "@tiptap/vue-3": "^3.22.3",
     "ant-design-vue": "^4.2.6",
