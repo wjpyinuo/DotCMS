@@ -1,11 +1,33 @@
 /**
  * 事件总线 — 生命周期钩子
+ *
+ * 改进：
+ *   - 错误隔离：每个监听器独立 try/catch，失败不影响后续
+ *   - 失败计数：连续失败 N 次的监听器自动禁用
+ *   - once 监听器也按 priority 排序
+ *   - emit 返回执行结果摘要
  */
 import { logger } from '../utils/logger'
 
 type EventHandler = (data: any, ctx?: any) => Promise<any>
 
-interface HookEntry { id: string; handler: EventHandler; priority: number }
+interface HookEntry {
+  id: string
+  handler: EventHandler
+  priority: number
+  /** 连续失败次数 */
+  failures: number
+}
+
+interface EmitResult {
+  data: any
+  /** 执行失败的监听器 ID */
+  failed: string[]
+  /** 被自动禁用的监听器 ID */
+  disabled: string[]
+}
+
+const MAX_CONSECUTIVE_FAILURES = 5
 
 class EventBus {
   private listeners = new Map<string, HookEntry[]>()
@@ -13,13 +35,15 @@ class EventBus {
 
   on(event: string, id: string, handler: EventHandler, priority = 10) {
     if (!this.listeners.has(event)) this.listeners.set(event, [])
-    this.listeners.get(event)!.push({ id, handler, priority })
+    this.listeners.get(event)!.push({ id, handler, priority, failures: 0 })
     this.listeners.get(event)!.sort((a, b) => a.priority - b.priority)
   }
 
   once(event: string, id: string, handler: EventHandler, priority = 10) {
     if (!this.onceListeners.has(event)) this.onceListeners.set(event, [])
-    this.onceListeners.get(event)!.push({ id, handler, priority })
+    this.onceListeners.get(event)!.push({ id, handler, priority, failures: 0 })
+    // once 监听器也按优先级排序
+    this.onceListeners.get(event)!.sort((a, b) => a.priority - b.priority)
   }
 
   off(event: string, id: string) {
@@ -27,34 +51,56 @@ class EventBus {
     if (hooks) this.listeners.set(event, hooks.filter(h => h.id !== id))
   }
 
-  async emit(event: string, data: any, ctx?: any) {
+  async emit(event: string, data: any, ctx?: any): Promise<EmitResult> {
     let result = { ...data }
+    const failed: string[] = []
+    const disabled: string[] = []
 
     // 持久监听器
-    for (const { handler } of this.listeners.get(event) ?? []) {
-      try {
-        const modified = await handler(result, ctx)
-        if (modified && typeof modified === 'object') result = { ...result, ...modified }
-      } catch (err) {
-        logger.error(`[Event] 钩子执行失败: ${event}`, err)
+    const hooks = this.listeners.get(event)
+    if (hooks) {
+      // 反向遍历，支持安全移除
+      for (let i = hooks.length - 1; i >= 0; i--) {
+        const hook = hooks[i]
+        // 连续失败过多 → 自动禁用
+        if (hook.failures >= MAX_CONSECUTIVE_FAILURES) {
+          hooks.splice(i, 1)
+          disabled.push(hook.id)
+          logger.warn(`[Event] 监听器 ${hook.id} 连续失败 ${hook.failures} 次，已自动禁用: ${event}`)
+          continue
+        }
+
+        try {
+          const modified = await hook.handler(result, ctx)
+          if (modified && typeof modified === 'object') result = { ...result, ...modified }
+          hook.failures = 0 // 成功则重置
+        } catch (err) {
+          hook.failures++
+          failed.push(hook.id)
+          logger.error(
+            `[Event] 监听器 ${hook.id} 执行失败 (${hook.failures}/${MAX_CONSECUTIVE_FAILURES}): ${event}`,
+            err,
+          )
+        }
       }
     }
 
-    // 一次性监听器
+    // 一次性监听器（已按 priority 排序）
     const onceHooks = this.onceListeners.get(event)
     if (onceHooks) {
-      for (const { handler } of onceHooks) {
+      for (const hook of onceHooks) {
         try {
-          const modified = await handler(result, ctx)
+          const modified = await hook.handler(result, ctx)
           if (modified && typeof modified === 'object') result = { ...result, ...modified }
         } catch (err) {
-          logger.error(`[Event] once 钩子失败: ${event}`, err)
+          failed.push(hook.id)
+          logger.error(`[Event] once 监听器 ${hook.id} 失败: ${event}`, err)
         }
       }
       this.onceListeners.delete(event)
     }
 
-    return result
+    return { data: result, failed, disabled }
   }
 
   getEventInfo() {
@@ -80,4 +126,4 @@ export const HookEvents = {
   FORM_SUBMIT: 'form.submit',
   MEMBER_POINTS_CHANGE: 'member.points_change',
   SYSTEM_CONFIG_UPDATE: 'system.config_update',
-}
+} as const
