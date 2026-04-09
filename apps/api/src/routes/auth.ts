@@ -37,7 +37,7 @@ export const authRoutes = new Hono()
     return c.json<ApiResponse<LoginResponse>>({
       code: 200,
       message: "登录成功",
-      data: { ...tokens, user: { ...user, password: undefined } as any },
+      data: { ...tokens, user: { id: user.id, username: user.username, nickname: user.nickname, email: user.email, roleId: user.roleId, status: user.status } },
     })
   })
 
@@ -77,7 +77,7 @@ export const authRoutes = new Hono()
     return c.json<ApiResponse<LoginResponse>>({
       code: 201,
       message: "注册成功",
-      data: { ...tokens, user: { ...user, password: undefined } as any },
+      data: { ...tokens, user: { id: user.id, username: user.username, nickname: user.nickname, email: user.email, roleId: user.roleId, status: user.status } },
     }, 201)
   })
 
@@ -111,7 +111,7 @@ export const authRoutes = new Hono()
     if (!refreshToken) throw AppError.badRequest("缺少 refreshToken")
 
     try {
-      const decoded = jwt.verify(refreshToken, getSecret(), { issuer: "dotcms" }) as any
+      const decoded = jwt.verify(refreshToken, getSecret(), { issuer: "dotcms" }) as { id: string; type: string }
       if (decoded.type !== "refresh") throw AppError.badRequest("请使用 Refresh Token")
 
       const user = await prisma.user.findUnique({
@@ -131,4 +131,3 @@ export const authRoutes = new Hono()
       throw AppError.unauthorized("无效的 Refresh Token")
     }
   })
-
