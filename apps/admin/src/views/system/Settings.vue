@@ -133,11 +133,11 @@ const timezones = [
   { label: 'Europe/London (UTC+0)', value: 'Europe/London' },
 ]
 
-const languages = [
-  { label: '简体中文', value: 'zh-CN' },
-  { label: 'English', value: 'en-US' },
-  { label: '日本語', value: 'ja-JP' },
-]
+const languages = computed(() => [
+  { label: t('settings.langZhCN'), value: 'zh-CN' },
+  { label: t('settings.langEnUS'), value: 'en-US' },
+  { label: t('settings.langJaJP'), value: 'ja-JP' },
+])
 
 const themes = computed(() => [{ label: t('settings.defaultTheme'), value: 'default' }])
 

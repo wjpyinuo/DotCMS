@@ -7,7 +7,7 @@
         class="toolbar-btn"
         :class="{ active: editor.isActive('bold') }"
         @click="editor.chain().focus().toggleBold().run()"
-        title="加粗"
+        :title="t('tiptap.bold')"
       >
         <span style="font-weight: 700">B</span>
       </button>
@@ -16,7 +16,7 @@
         class="toolbar-btn"
         :class="{ active: editor.isActive('italic') }"
         @click="editor.chain().focus().toggleItalic().run()"
-        title="斜体"
+        :title="t('tiptap.italic')"
       >
         <span style="font-style: italic">I</span>
       </button>
@@ -25,7 +25,7 @@
         class="toolbar-btn"
         :class="{ active: editor.isActive('strike') }"
         @click="editor.chain().focus().toggleStrike().run()"
-        title="删除线"
+        :title="t('tiptap.strike')"
       >
         <span style="text-decoration: line-through">S</span>
       </button>
@@ -35,7 +35,7 @@
         class="toolbar-btn"
         :class="{ active: editor.isActive('heading', { level: 1 }) }"
         @click="editor.chain().focus().toggleHeading({ level: 1 }).run()"
-        title="标题 1"
+        :title="t('tiptap.h1')"
       >
         H1
       </button>
@@ -44,7 +44,7 @@
         class="toolbar-btn"
         :class="{ active: editor.isActive('heading', { level: 2 }) }"
         @click="editor.chain().focus().toggleHeading({ level: 2 }).run()"
-        title="标题 2"
+        :title="t('tiptap.h2')"
       >
         H2
       </button>
@@ -53,7 +53,7 @@
         class="toolbar-btn"
         :class="{ active: editor.isActive('heading', { level: 3 }) }"
         @click="editor.chain().focus().toggleHeading({ level: 3 }).run()"
-        title="标题 3"
+        :title="t('tiptap.h3')"
       >
         H3
       </button>
@@ -63,7 +63,7 @@
         class="toolbar-btn"
         :class="{ active: editor.isActive('bulletList') }"
         @click="editor.chain().focus().toggleBulletList().run()"
-        title="无序列表"
+        :title="t('tiptap.bulletList')"
       >
         •
       </button>
@@ -72,7 +72,7 @@
         class="toolbar-btn"
         :class="{ active: editor.isActive('orderedList') }"
         @click="editor.chain().focus().toggleOrderedList().run()"
-        title="有序列表"
+        :title="t('tiptap.orderedList')"
       >
         1.
       </button>
@@ -81,7 +81,7 @@
         class="toolbar-btn"
         :class="{ active: editor.isActive('blockquote') }"
         @click="editor.chain().focus().toggleBlockquote().run()"
-        title="引用"
+        :title="t('tiptap.blockquote')"
       >
         ❝
       </button>
@@ -90,7 +90,7 @@
         class="toolbar-btn"
         :class="{ active: editor.isActive('codeBlock') }"
         @click="editor.chain().focus().toggleCodeBlock().run()"
-        title="代码块"
+        :title="t('tiptap.codeBlock')"
       >
         &lt;/&gt;
       </button>
@@ -99,7 +99,7 @@
         type="button"
         class="toolbar-btn"
         @click="editor.chain().focus().setHorizontalRule().run()"
-        title="分割线"
+        :title="t('tiptap.horizontalRule')"
       >
         ―
       </button>
@@ -108,7 +108,7 @@
         class="toolbar-btn"
         @click="editor.chain().focus().undo().run()"
         :disabled="!editor.can().undo()"
-        title="撤销"
+        :title="t('tiptap.undo')"
       >
         ↩
       </button>
@@ -117,7 +117,7 @@
         class="toolbar-btn"
         @click="editor.chain().focus().redo().run()"
         :disabled="!editor.can().redo()"
-        title="重做"
+        :title="t('tiptap.redo')"
       >
         ↪
       </button>
@@ -131,6 +131,9 @@
 import { useEditor, EditorContent } from '@tiptap/vue-3'
 import StarterKit from '@tiptap/starter-kit'
 import { watch, onBeforeUnmount } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   modelValue: string

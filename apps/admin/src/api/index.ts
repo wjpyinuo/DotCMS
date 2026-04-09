@@ -91,7 +91,7 @@ api.interceptors.response.use(
         return body.data ?? body
       }
       // 业务错误（如 code: 400）
-      const err = new Error(body.message || '请求失败') as any
+      const err = new Error(body.message || 'Request failed') as any
       err.code = body.code
       err.response = res
       return Promise.reject(err)
