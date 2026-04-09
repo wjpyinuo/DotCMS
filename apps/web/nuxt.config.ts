@@ -1,5 +1,14 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import themeConfig from './theme.config'
+
+// 解析当前激活主题
+const activeTheme = themeConfig.active || 'default'
+const themeLayer = `./themes/${activeTheme}`
+
 export default defineNuxtConfig({
+  // ---- 主题系统：通过 Nuxt Layer 加载 ----
+  extends: [themeLayer],
+
   // ---- Nuxt 4 兼容性 ----
   compatibilityDate: '2026-04-01',
   future: { compatibilityVersion: 4 },
@@ -65,6 +74,7 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       apiBase: process.env.NUXT_PUBLIC_API_BASE || 'http://localhost:3000',
+      theme: activeTheme,
     },
   },
 
