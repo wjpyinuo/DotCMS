@@ -1,6 +1,6 @@
 {
   "name": "dotcms",
-  "version": "4.0.4",
+  "version": "4.0.5",
   "private": true,
   "description": "DotCMS — 企业级智能建站系统 v4 (Nuxt 4 + Vue Router 5 + Pinia 3)",
   "type": "module",
