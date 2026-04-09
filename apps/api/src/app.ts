@@ -39,6 +39,7 @@ import { startCleanupScheduler, stopCleanupScheduler } from './services/jobs'
 import { eventBus, HookEvents } from './services/events'
 import { loadPlugins } from './services/plugin-loader'
 import { metricsRoutes, recordRequest } from './services/metrics'
+import { graphqlRoutes } from './services/graphql'
 
 // ====== DI 容器 ======
 import { container } from './container'
@@ -136,6 +137,7 @@ app.get('/api/csrf-token', csrfTokenEndpoint())
 app.get('/api/openapi.json', (c) => c.json(getOpenApiSpec()))
 app.route('/api', openapiRoutes())
 app.route('/', metricsRoutes)
+app.route('/api/graphql', graphqlRoutes)
 app.route('/health', healthRoutes)
 app.route('/install', installRoutes)
 app.route('/', templateRoutes())
