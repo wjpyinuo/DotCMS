@@ -1,3 +1,4 @@
+import { syncViewCounts } from './views-sync'
 import { prisma } from '@dotcms/db'
 /**
  * 定时清理调度器
@@ -41,4 +42,19 @@ export function stopCleanupScheduler() {
     cleanupTimer = null
     logger.info('[Jobs] 定时清理调度器已停止')
   }
+}
+
+// 浏览量同步定时器（每 5 分钟）
+let viewSyncTimer: ReturnType<typeof setInterval> | null = null
+
+export function startViewSync() {
+  if (viewSyncTimer) return
+  viewSyncTimer = setInterval(async () => {
+    try { await syncViewCounts() } catch { /* 静默 */ }
+  }, 5 * 60 * 1000)
+  viewSyncTimer.unref()
+}
+
+export function stopViewSync() {
+  if (viewSyncTimer) { clearInterval(viewSyncTimer); viewSyncTimer = null }
 }
