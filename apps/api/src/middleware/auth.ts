@@ -90,7 +90,7 @@ export async function authGuard(c: Context, next: Next) {
     await next()
   } catch (err) {
     if (err instanceof AppError) throw err
-    if ((err as any).name === 'TokenExpiredError') throw AppError.unauthorized('Token 已过期')
+    if (err instanceof jwt.TokenExpiredError) throw AppError.unauthorized('Token 已过期')
     throw AppError.unauthorized('无效的 Token')
   }
 }
