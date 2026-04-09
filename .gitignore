@@ -34,3 +34,4 @@ Thumbs.db
 # Database backups
 backup/
 
+node-compile-cache/
