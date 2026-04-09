@@ -2,7 +2,7 @@ import { prisma } from '@dotcms/db'
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
-import { authGuard, requirePermission } from '../middleware/auth'
+import { authGuard, requirePermission, revokeAllUserTokens } from '../middleware/auth'
 import { AppError } from '../utils/errors'
 import { sanitizeText } from '../utils/sanitize'
 import bcrypt from 'bcrypt'
@@ -90,6 +90,12 @@ export const userRoutes = new Hono()
     if (body.password) updateData.password = await bcrypt.hash(body.password, 12)
 
     const user = await prisma.user.update({ where: { id }, data: updateData, select: USER_SELECT })
+
+    // 改密或禁用 → 吊销该用户所有 Token，强制重新登录
+    if (body.password || body.status === 0) {
+      await revokeAllUserTokens(id)
+    }
+
     return c.json({ code: 200, message: '更新成功', data: user })
   })
 
