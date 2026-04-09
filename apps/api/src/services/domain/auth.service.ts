@@ -10,6 +10,7 @@ import crypto from 'node:crypto'
 import { AppError } from '../../utils/errors'
 import { logger } from '../../utils/logger'
 import { userRepository } from '../../repositories/user.repository'
+import { blacklistToken } from '../../middleware/auth'
 
 // ===== Types =====
 
@@ -256,15 +257,23 @@ export class AuthService {
   }
 
   /**
-   * 刷新 Token
+   * 刷新 Token — 吊销旧 refresh token 防重放
    */
   async refresh(refreshToken: string): Promise<TokenPair> {
     try {
-      const decoded = jwt.verify(refreshToken, getSecret(), { issuer: 'dotcms' }) as { id: string; type: string }
+      const decoded = jwt.verify(refreshToken, getSecret(), { issuer: 'dotcms' }) as {
+        id: string; type: string; jti?: string; exp?: number
+      }
       if (decoded.type !== 'refresh') throw AppError.badRequest('请使用 Refresh Token')
 
       const user = await userRepository.findByIdForAuth(decoded.id)
       if (!user || user.status !== 1) throw AppError.unauthorized('用户不存在或已禁用')
+
+      // 吊销旧 refresh token（防止重放攻击）
+      if (decoded.jti && decoded.exp) {
+        const ttl = decoded.exp - Math.floor(Date.now() / 1000)
+        if (ttl > 0) await blacklistToken(decoded.jti, ttl)
+      }
 
       return this.generateTokens(user)
     } catch (err) {

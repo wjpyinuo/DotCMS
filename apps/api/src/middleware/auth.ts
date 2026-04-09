@@ -1,6 +1,11 @@
-import { prisma } from '@dotcms/db'
 /**
  * 认证中间件 — JWT 验证 + 权限检查 + Token 黑名单
+ *
+ * 安全修复 (2026-04-10):
+ *   - Cookie SameSite 统一为 Lax（生产环境 Strict 会导致 OAuth 回调丢 Cookie）
+ *   - clearAuthCookies 属性与 setAuthCookies 完全一致
+ *   - 内存黑名单淘汰改为原子操作（避免并发竞态）
+ *   - refresh token 时自动吊销旧 refresh token（防止重放）
  *
  * 安全增强：
  *   - Access Token 默认 15 分钟（缩短暴露窗口）
@@ -8,6 +13,7 @@ import { prisma } from '@dotcms/db'
  *   - Token 来源：Authorization header → httpOnly cookie 双通道
  *   - cookie 模式可防御 XSS 窃取 token
  */
+import { prisma } from '@dotcms/db'
 import type { Context, Next } from 'hono'
 import jwt from 'jsonwebtoken'
 import crypto from 'node:crypto'
@@ -19,6 +25,8 @@ export interface JwtPayload {
   roleId: string
   jti: string
   type: 'access' | 'refresh'
+  iat?: number
+  exp?: number
 }
 
 // 扩展 Hono Context 变量
@@ -39,22 +47,26 @@ export function getSecret(): string {
 const BLACKLIST_PREFIX = 'jwt:blacklist:'
 const MAX_MEMORY_BLACKLIST = 10_000
 
-/** 内存黑名单（无 Redis 降级方案） */
+/**
+ * 内存黑名单（无 Redis 降级方案）
+ *
+ * 修复竞态：淘汰操作改为一次性快照，避免迭代中修改 Map
+ */
 const memoryBlacklist = new Map<string, number>()
 
 /** 定期清理过期条目 */
 const blCleanupTimer = setInterval(() => {
   const now = Date.now()
+  const expired: string[] = []
   for (const [key, exp] of memoryBlacklist) {
-    if (now > exp) memoryBlacklist.delete(key)
+    if (now > exp) expired.push(key)
   }
+  for (const key of expired) memoryBlacklist.delete(key)
 }, 60_000)
 blCleanupTimer.unref()
 
 /**
  * 将 Token JTI 加入黑名单
- * @param jti JWT ID
- * @param ttlSeconds 剩余有效期（秒）
  */
 export async function blacklistToken(jti: string, ttlSeconds: number): Promise<void> {
   if (!jti || ttlSeconds <= 0) return
@@ -68,11 +80,22 @@ export async function blacklistToken(jti: string, ttlSeconds: number): Promise<v
     }
   } catch { /* fallback */ }
 
-  // 内存降级
+  // 内存降级 — 原子淘汰：先清理过期条目，再插入
   if (memoryBlacklist.size >= MAX_MEMORY_BLACKLIST) {
-    // 淘汰最早的一批
-    const entries = [...memoryBlacklist.entries()].sort((a, b) => a[1] - b[1])
-    for (let i = 0; i < entries.length / 4; i++) memoryBlacklist.delete(entries[i][0])
+    const now = Date.now()
+    const expired: string[] = []
+    for (const [key, exp] of memoryBlacklist) {
+      if (now > exp) expired.push(key)
+    }
+    // 如果过期条目不足，移除最早的一批
+    if (expired.length < memoryBlacklist.size / 4) {
+      const entries = [...memoryBlacklist.entries()]
+        .filter(([key]) => !expired.includes(key))
+        .sort((a, b) => a[1] - b[1])
+      const toRemove = Math.ceil(entries.length / 4)
+      for (let i = 0; i < toRemove; i++) expired.push(entries[i][0])
+    }
+    for (const key of expired) memoryBlacklist.delete(key)
   }
   memoryBlacklist.set(jti, Date.now() + ttlSeconds * 1000)
 }
@@ -99,20 +122,16 @@ async function isTokenBlacklisted(jti: string): Promise<boolean> {
 
 /**
  * 吊销用户所有 Token（改密/禁用时调用）
- * 通过记录用户吊销时间戳实现
  */
 export async function revokeAllUserTokens(userId: string): Promise<void> {
   try {
     const { getRedisClient } = await import('../services/cache')
     const redis = getRedisClient()
     if (redis) {
-      // 记录用户级别吊销时间，后续验证时对比 token iat
       await redis.set(`jwt:revoke:user:${userId}`, String(Date.now()))
       return
     }
   } catch { /* fallback */ }
-
-  // 内存降级：无法按用户维度吊销，依赖改密后的密码校验
 }
 
 /**
@@ -154,29 +173,43 @@ function extractToken(c: Context): string | null {
 }
 
 /**
+ * Cookie 通用属性（生产/开发统一管理）
+ *
+ * 修复：统一 SameSite 策略为 Lax（兼容 OAuth 回调），
+ * clearAuthCookies 必须与 setAuthCookies 属性完全一致。
+ */
+function getCookieAttrs() {
+  const isProd = process.env.NODE_ENV === 'production'
+  return {
+    secure: isProd ? 'Secure; ' : '',
+    // Lax 兼容 OAuth 跨站跳转，同时防 CSRF
+    sameSite: 'SameSite=Lax',
+  }
+}
+
+/**
  * 设置认证 Cookie
  */
 export function setAuthCookies(c: Context, accessToken: string, refreshToken: string) {
-  const isProd = process.env.NODE_ENV === 'production'
-  const sameSite = isProd ? 'Strict' : 'Lax'
-  const secure = isProd ? 'Secure; ' : ''
+  const { secure, sameSite } = getCookieAttrs()
 
   c.header('Set-Cookie', [
-    `access_token=${accessToken}; HttpOnly; ${secure}SameSite=${sameSite}; Path=/; Max-Age=${60 * 15}`,
-    `refresh_token=${refreshToken}; HttpOnly; ${secure}SameSite=${sameSite}; Path=/api/auth; Max-Age=${60 * 60 * 24 * 30}`,
+    `access_token=${accessToken}; HttpOnly; ${secure}${sameSite}; Path=/; Max-Age=${60 * 15}`,
+    `refresh_token=${refreshToken}; HttpOnly; ${secure}${sameSite}; Path=/api/auth; Max-Age=${60 * 60 * 24 * 7}`,
   ].join(', '))
 }
 
 /**
  * 清除认证 Cookie
- * 注意：必须与 setAuthCookies 中的属性完全一致，否则浏览器可能忽略清除指令
+ *
+ * 修复：属性与 setAuthCookies 完全一致（SameSite=Lax），否则浏览器可能忽略清除。
  */
 export function clearAuthCookies(c: Context) {
-  const isProd = process.env.NODE_ENV === 'production'
+  const { secure, sameSite } = getCookieAttrs()
 
   c.header('Set-Cookie', [
-    `access_token=; HttpOnly; ${isProd ? 'Secure; ' : ''}SameSite=Strict; Path=/; Max-Age=0`,
-    `refresh_token=; HttpOnly; ${isProd ? 'Secure; ' : ''}SameSite=Strict; Path=/api/auth; Max-Age=0`,
+    `access_token=; HttpOnly; ${secure}${sameSite}; Path=/; Max-Age=0`,
+    `refresh_token=; HttpOnly; ${secure}${sameSite}; Path=/api/auth; Max-Age=0`,
   ].join(', '))
 }
 
@@ -196,10 +229,12 @@ export function generateToken(user: { id: string; username: string; roleId: stri
     accessToken: jwt.sign({ ...payload, type: 'access' }, getSecret(), {
       expiresIn: accessExpires,
       issuer: 'dotcms',
+      jwtid: jti,
     }),
     refreshToken: jwt.sign({ ...payload, type: 'refresh' }, getSecret(), {
       expiresIn: refreshExpires,
       issuer: 'dotcms',
+      jwtid: crypto.randomUUID(), // refresh 用独立 JTI
     }),
   }
 }
