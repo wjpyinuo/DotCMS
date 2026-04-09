@@ -1,7 +1,15 @@
 /**
  * 统一错误类
+ *
+ * 每个错误携带 code（稳定标识），前端可根据 code 自行翻译。
+ * 服务端通过 Accept-Language 返回对应语言的消息。
  */
+import { t, type Locale } from '../i18n/messages'
+
 export class AppError extends Error {
+  /** 错误码（稳定，用于 i18n） */
+  public readonly errorCode: string
+
   constructor(
     public statusCode: number,
     message: string,
@@ -9,6 +17,15 @@ export class AppError extends Error {
   ) {
     super(message)
     this.name = 'AppError'
+    this.errorCode = code ?? 'UNKNOWN'
+  }
+
+  /**
+   * 获取本地化消息
+   */
+  toLocalizedMessage(locale: Locale = 'zh-CN'): string {
+    const translated = t(this.errorCode, locale)
+    return translated !== this.errorCode ? translated : this.message
   }
 
   static badRequest(message = '请求参数错误') {

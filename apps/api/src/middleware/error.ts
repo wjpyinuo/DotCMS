@@ -6,23 +6,30 @@
  *   - 生产环境隐藏内部错误详情
  *   - Zod 校验错误格式化为用户友好信息
  *   - 记录请求路径和方法
+ *   - 错误消息根据 Accept-Language 返回对应语言
  */
 import type { ErrorHandler } from 'hono'
 import { AppError } from '../utils/errors'
 import { logger } from '../utils/logger'
+import { resolveLocale } from '../i18n/messages'
 import { captureException } from '../services/monitoring'
 
 export const errorHandler: ErrorHandler = (err, c) => {
   const requestId = c.get('requestId') || c.req.header('x-request-id') || undefined
+  const locale = resolveLocale(
+    c.req.header('accept-language'),
+    c.req.query('lang'),
+  )
 
   // 业务错误
   if (err instanceof AppError) {
+    const localizedMessage = err.toLocalizedMessage(locale)
     logger.warn(`[${err.statusCode}] ${c.req.method} ${c.req.path} — ${err.message}`)
     return c.json(
       {
         code: err.statusCode,
-        message: err.message,
-        error: err.code,
+        message: localizedMessage,
+        error: err.errorCode,
         ...(requestId ? { requestId } : {}),
       },
       err.statusCode as any,
