@@ -34,6 +34,10 @@ model Article {
   @@index([slug])
   @@index([isTop, isRecommend])
   @@index([publishedAt])
+  // 复合索引：覆盖「已发布文章列表」查询 (WHERE deletedAt IS NULL AND status = 1 ORDER BY isTop DESC, publishedAt DESC)
+  @@index([deletedAt, status, isTop, publishedAt])
+  // 复合索引：覆盖「按分类查询已发布文章」
+  @@index([deletedAt, status, categoryId, createdAt])
   @@map("articles")
 }
 
