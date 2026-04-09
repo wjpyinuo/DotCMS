@@ -218,14 +218,16 @@ export const articleRoutes = new Hono()
 
     switch (action) {
       case 'publish':
-        await prisma.$transaction(
-          prisma.article.updateMany({ where: { id: { in: ids } }, data: { status: 1, publishedAt: new Date() } })
-        )
+        await prisma.article.updateMany({
+          where: { id: { in: ids } },
+          data: { status: 1, publishedAt: new Date() },
+        })
         break
       case 'draft':
-        await prisma.$transaction(
-          prisma.article.updateMany({ where: { id: { in: ids } }, data: { status: 0 } })
-        )
+        await prisma.article.updateMany({
+          where: { id: { in: ids } },
+          data: { status: 0 },
+        })
         break
       case 'delete':
         await prisma.article.updateMany({
@@ -235,9 +237,10 @@ export const articleRoutes = new Hono()
         break
       case 'setCategory':
         if (!value || !uuidRegex.test(value)) throw AppError.badRequest('分类 ID 不正确')
-        await prisma.$transaction(
-          prisma.article.updateMany({ where: { id: { in: ids } }, data: { categoryId: value } })
-        )
+        await prisma.article.updateMany({
+          where: { id: { in: ids } },
+          data: { categoryId: value },
+        })
         break
       default:
         throw AppError.badRequest('不支持的批量操作')
