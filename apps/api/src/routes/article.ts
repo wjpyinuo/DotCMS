@@ -8,6 +8,7 @@ import { authGuard, optionalAuth, requirePermission } from '../middleware/auth'
 import { AppError } from '../utils/errors'
 import type { ApiResponse, PaginatedResponse, Article } from '@dotcms/shared'
 import { prisma } from '@dotcms/db'
+import { sanitizeHtml, sanitizeText } from '../utils/sanitize'
 
 export const articleRoutes = new Hono()
   // ========== 公开读取 ==========
@@ -79,20 +80,25 @@ export const articleRoutes = new Hono()
     const user = c.get('user')
     const body = c.req.valid('json')
 
+    // 内容清洗：防御存储型 XSS
+    const safeTitle = sanitizeText(body.title)
+    const safeExcerpt = sanitizeText(body.excerpt ?? '')
+    const safeContent = sanitizeHtml(body.content)
+
     const article = await prisma.article.create({
       data: {
-        title: body.title,
-        slug: body.slug ?? body.title.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, '-'),
-        excerpt: body.excerpt ?? '',
-        content: body.content,
+        title: safeTitle,
+        slug: body.slug ?? safeTitle.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, '-'),
+        excerpt: safeExcerpt,
+        content: safeContent,
         cover: body.cover ?? '',
         categoryId: body.categoryId,
         status: body.status ?? 0,
         isTop: body.isTop ?? false,
         isRecommend: body.isRecommend ?? false,
-        seoTitle: body.seoTitle ?? '',
-        seoKeywords: body.seoKeywords ?? '',
-        seoDesc: body.seoDesc ?? '',
+        seoTitle: sanitizeText(body.seoTitle ?? ''),
+        seoKeywords: sanitizeText(body.seoKeywords ?? ''),
+        seoDesc: sanitizeText(body.seoDesc ?? ''),
         authorId: user.id,
         publishedAt: body.status === 1 ? new Date() : null,
       },
@@ -121,15 +127,24 @@ export const articleRoutes = new Hono()
       const existing = await prisma.article.findUnique({ where: { id } })
       if (!existing) throw AppError.notFound('文章不存在')
 
-      const { tagIds, ...data } = body as any
+      // 内容清洗
+      const { tagIds, title, excerpt, content, seoTitle, seoKeywords, seoDesc, ...rest } = body as any
+      const sanitized: Record<string, unknown> = { ...rest }
+      if (title !== undefined) sanitized.title = sanitizeText(title)
+      if (excerpt !== undefined) sanitized.excerpt = sanitizeText(excerpt)
+      if (content !== undefined) sanitized.content = sanitizeHtml(content)
+      if (seoTitle !== undefined) sanitized.seoTitle = sanitizeText(seoTitle)
+      if (seoKeywords !== undefined) sanitized.seoKeywords = sanitizeText(seoKeywords)
+      if (seoDesc !== undefined) sanitized.seoDesc = sanitizeText(seoDesc)
+
       if (body.status === 1 && existing.status !== 1) {
-        (data as any).publishedAt = new Date()
+        sanitized.publishedAt = new Date()
       }
 
       const article = await prisma.article.update({
         where: { id },
         data: {
-          ...data,
+          ...sanitized,
           ...(tagIds ? { tags: { set: tagIds.map((tid: string) => ({ id: tid })) } } : {}),
         },
         include: { category: true, author: { select: { id: true, nickname: true } }, tags: true },

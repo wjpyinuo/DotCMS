@@ -4,6 +4,7 @@ import { zValidator } from '@hono/zod-validator'
 import { createPageSchema, uuidParamSchema, paginationSchema } from '@dotcms/shared/schemas'
 import { authGuard, optionalAuth, requirePermission } from '../middleware/auth'
 import { AppError } from '../utils/errors'
+import { sanitizeHtml, sanitizeText } from '../utils/sanitize'
 
 export const pageRoutes = new Hono()
   .get('/', optionalAuth, zValidator('query', paginationSchema), async (c) => {
@@ -26,7 +27,14 @@ export const pageRoutes = new Hono()
   .post('/', authGuard, requirePermission('page:create'), zValidator('json', createPageSchema), async (c) => {
     const body = c.req.valid('json')
     const page = await prisma.page.create({
-      data: { ...body, slug: body.slug ?? body.title.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, '-') },
+      data: {
+        title: sanitizeText(body.title),
+        slug: body.slug ?? sanitizeText(body.title).toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, '-'),
+        content: sanitizeHtml(body.content),
+        cover: body.cover ?? '',
+        status: body.status ?? 0,
+        isHome: body.isHome ?? false,
+      },
     })
     return c.json({ code: 201, message: '创建成功', data: page }, 201)
   })
@@ -34,7 +42,17 @@ export const pageRoutes = new Hono()
   .put('/:id', authGuard, requirePermission('page:update'),
     zValidator('param', uuidParamSchema), async (c) => {
       const body = await c.req.json()
-      const page = await prisma.page.update({ where: { id: c.req.valid('param').id }, data: body })
+      const sanitized: Record<string, unknown> = {}
+      if (body.title !== undefined) sanitized.title = sanitizeText(body.title)
+      if (body.content !== undefined) sanitized.content = sanitizeHtml(body.content)
+      if (body.seoTitle !== undefined) sanitized.seoTitle = sanitizeText(body.seoTitle)
+      if (body.seoKeywords !== undefined) sanitized.seoKeywords = sanitizeText(body.seoKeywords)
+      if (body.seoDesc !== undefined) sanitized.seoDesc = sanitizeText(body.seoDesc)
+      if (body.status !== undefined) sanitized.status = body.status
+      if (body.isHome !== undefined) sanitized.isHome = body.isHome
+      if (body.cover !== undefined) sanitized.cover = body.cover
+
+      const page = await prisma.page.update({ where: { id: c.req.valid('param').id }, data: sanitized })
       return c.json({ code: 200, message: '更新成功', data: page })
     }
   )
