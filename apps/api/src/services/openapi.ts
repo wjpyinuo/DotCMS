@@ -12,7 +12,10 @@ const spec = {
     contact: { name: "DotCMS" },
     license: { name: "MIT" },
   },
-  servers: [{ url: "/api", description: "API 服务" }],
+  servers: [
+    { url: "/api/v1", description: "API v1 (推荐)" },
+    { url: "/api", description: "API (向后兼容)" },
+  ],
   tags: [
     { name: "认证", description: "登录、注册、Token 刷新" },
     { name: "文章", description: "文章 CRUD + 搜索 + 批量操作" },
