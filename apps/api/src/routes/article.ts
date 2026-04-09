@@ -163,7 +163,14 @@ export const articleRoutes = new Hono()
       const existing = await prisma.article.findUnique({ where: { id } })
       if (!existing) throw AppError.notFound('文章不存在')
 
-      await prisma.article.delete({ where: { id } })
+      // 事务删除：清理关联数据
+      await prisma.$transaction([
+        prisma.favorite.deleteMany({ where: { articleId: id } }),
+        prisma.comment.deleteMany({ where: { articleId: id } }),
+        prisma.articleRevision.deleteMany({ where: { articleId: id } }),
+        prisma.article.delete({ where: { id } }),
+      ])
+
       return c.json({ code: 200, message: '删除成功' })
     }
   )
@@ -174,18 +181,36 @@ export const articleRoutes = new Hono()
 
     if (!Array.isArray(ids) || ids.length === 0) throw AppError.badRequest('请选择文章')
 
+    // 验证所有 ID 格式
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    if (!ids.every((id: unknown) => typeof id === 'string' && uuidRegex.test(id))) {
+      throw AppError.badRequest('ID 格式不正确')
+    }
+
     switch (action) {
       case 'publish':
-        await prisma.article.updateMany({ where: { id: { in: ids } }, data: { status: 1, publishedAt: new Date() } })
+        await prisma.$transaction(
+          prisma.article.updateMany({ where: { id: { in: ids } }, data: { status: 1, publishedAt: new Date() } })
+        )
         break
       case 'draft':
-        await prisma.article.updateMany({ where: { id: { in: ids } }, data: { status: 0 } })
+        await prisma.$transaction(
+          prisma.article.updateMany({ where: { id: { in: ids } }, data: { status: 0 } })
+        )
         break
       case 'delete':
-        await prisma.article.deleteMany({ where: { id: { in: ids } } })
+        await prisma.$transaction([
+          prisma.favorite.deleteMany({ where: { articleId: { in: ids } } }),
+          prisma.comment.deleteMany({ where: { articleId: { in: ids } } }),
+          prisma.articleRevision.deleteMany({ where: { articleId: { in: ids } } }),
+          prisma.article.deleteMany({ where: { id: { in: ids } } }),
+        ])
         break
       case 'setCategory':
-        await prisma.article.updateMany({ where: { id: { in: ids } }, data: { categoryId: value } })
+        if (!value || !uuidRegex.test(value)) throw AppError.badRequest('分类 ID 不正确')
+        await prisma.$transaction(
+          prisma.article.updateMany({ where: { id: { in: ids } }, data: { categoryId: value } })
+        )
         break
       default:
         throw AppError.badRequest('不支持的批量操作')
