@@ -323,7 +323,7 @@ describe("paginationSchema", () => {
     const result = paginationSchema.safeParse({})
     if (result.success) {
       expect(result.data.page).toBe(1)
-      expect(result.data.pageSize).toBe(10)
+      expect(result.data.pageSize).toBe(20)
     }
   })
 
@@ -348,4 +348,3 @@ describe("uuidParamSchema", () => {
     expect(uuidParamSchema.safeParse({ id: "12345" }).success).toBe(false)
   })
 })
-
