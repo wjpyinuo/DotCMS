@@ -170,3 +170,13 @@ export interface TrendData {
   articles: number
   members: number
 }
+
+// 插件系统类型
+export type {
+  PluginLogger,
+  HookHandler,
+  PluginContext,
+  PluginHealthStatus,
+  PluginManifest,
+  DotPlugin,
+} from './plugin-types'
