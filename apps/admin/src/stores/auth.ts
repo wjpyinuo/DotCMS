@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import api, { saveTokens, clearTokens } from '@/api'
+import api, { saveTokens, clearTokens, logout as apiLogout } from '@/api'
 
 // ---- Pinia 3: 类型定义 ----
 interface AuthUser {
@@ -38,7 +38,8 @@ export const useAuthStore = defineStore('auth', {
       const res = await api.post('/auth/login', { username, password })
       this.token = res.accessToken
       this.user = res.user
-      saveTokens(res.accessToken, res.refreshToken)
+      // Token 已通过 httpOnly cookie 设置，localStorage 仅作 UI 状态标记
+      saveTokens(res.accessToken, '')
 
       // 获取角色权限
       await this.fetchPermissions()
@@ -56,14 +57,20 @@ export const useAuthStore = defineStore('auth', {
     },
 
     async fetchUser() {
-      if (!this.token) return
-      const res = await api.get('/auth/me')
-      this.user = res
-      await this.fetchPermissions()
+      // cookie 模式下不需要 token 检查，直接请求
+      try {
+        const res = await api.get('/auth/me')
+        this.user = res
+        this.token = 'cookie'  // 标记已登录（cookie 模式）
+        await this.fetchPermissions()
+      } catch {
+        this.token = ''
+        this.user = null
+      }
     },
 
     // Pinia 3: 使用 $patch 函数语法重置状态
-    logout() {
+    async logout() {
       this.$patch({
         token: '',
         user: null,
@@ -71,6 +78,8 @@ export const useAuthStore = defineStore('auth', {
       })
       clearTokens()
       localStorage.removeItem('permissions')
+      // 清除 httpOnly cookie
+      await apiLogout()
     },
   },
 })
