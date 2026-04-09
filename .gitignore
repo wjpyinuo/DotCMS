@@ -8,8 +8,25 @@ dist/
 .env
 .env.local
 .env.production
+.env.*.local
 uploads/
 *.tsbuildinfo
 .DS_Store
 coverage/
 .vite/
+
+# Install lock (generated at runtime)
+.install.lock
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+Thumbs.db
+
+# Database backups
+backup/
+
