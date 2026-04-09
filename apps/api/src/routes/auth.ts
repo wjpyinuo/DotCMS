@@ -42,7 +42,8 @@ export const authRoutes = new Hono()
 
   .post("/logout", async (c) => {
     const accessToken = getCookie(c, "access_token")
-    await authService.logout(accessToken)
+    const refreshToken = getCookie(c, "refresh_token")
+    await authService.logout(accessToken, refreshToken)
 
     clearAuthCookies(c)
     return c.json({ code: 200, message: "已退出登录" })

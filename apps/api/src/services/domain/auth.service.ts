@@ -3,14 +3,28 @@
  *
  * 职责：封装登录/注册/登出/刷新的业务逻辑。
  * 与 HTTP 层（Cookie 设置、Token 签发）解耦。
+ *
+ * 安全架构 (2026-04-10 S1 重构):
+ *   - Refresh Token JTI 存入 Redis 追踪，支持即时吊销
+ *   - 刷新时吊销旧 Refresh Token（Rotation），防止重放
+ *   - 登出同时吊销 Access + Refresh Token
+ *   - 改密/禁用时批量吊销所有 Refresh Token
  */
 import bcrypt from 'bcrypt'
 import jwt from 'jsonwebtoken'
-import crypto from 'node:crypto'
 import { AppError } from '../../utils/errors'
 import { logger } from '../../utils/logger'
 import { userRepository } from '../../repositories/user.repository'
-import { blacklistToken } from '../../middleware/auth'
+import {
+  getSecret,
+  generateToken,
+  blacklistToken,
+  trackRefreshToken,
+  isRefreshTokenValid,
+  revokeRefreshToken,
+  revokeAllRefreshTokens,
+  revokeAllUserTokens,
+} from '../../middleware/auth'
 
 // ===== Types =====
 
@@ -60,16 +74,10 @@ const LOCK_WINDOW_SEC = 600
 const LOCK_DURATION_SEC = 900
 const BCRYPT_ROUNDS = 12
 
-// 内存降级：登录失败计数
+// 内存降级：登录失败计数（登录限流可容忍内存降级，影响范围有限）
 const memoryAttempts = new Map<string, { count: number; expires: number }>()
 
 // ===== Helpers =====
-
-function getSecret(): string {
-  const s = process.env.JWT_SECRET
-  if (!s) throw new Error('JWT_SECRET 未设置')
-  return s
-}
 
 async function getRedis() {
   try {
@@ -133,26 +141,11 @@ async function clearLoginAttempts(username: string): Promise<void> {
   memoryAttempts.delete(`${LOGIN_ATTEMPT_PREFIX}${username}`)
 }
 
-// ===== Token Blacklist =====
-
-const BLACKLIST_PREFIX = 'jwt:blacklist:'
-
-export async function blacklistToken(jti: string, ttlSeconds: number): Promise<void> {
-  if (!jti || ttlSeconds <= 0) return
-  const redis = await getRedis()
-  if (redis) {
-    await redis.setex(`${BLACKLIST_PREFIX}${jti}`, ttlSeconds, '1')
-    return
-  }
-  // 内存降级复用 middleware/auth 中的实现
-}
-
 // ===== Service =====
 
 export class AuthService {
   /**
    * 用户登录
-   * @returns 用户信息 + token 对
    */
   async login(input: LoginInput): Promise<{ user: AuthUser; tokens: TokenPair }> {
     const { username, password } = input
@@ -179,7 +172,11 @@ export class AuthService {
 
     await clearLoginAttempts(username)
 
-    const tokens = this.generateTokens(user)
+    const { accessToken, refreshToken, refreshJti, refreshTtl } = generateToken(user)
+
+    // 登记 Refresh Token 到 Redis（用于吊销追踪）
+    await trackRefreshToken(refreshJti, user.id, refreshTtl)
+
     const authUser: AuthUser = {
       id: user.id,
       username: user.username,
@@ -190,7 +187,7 @@ export class AuthService {
     }
 
     logger.info(`[Auth] 登录成功: ${username}`)
-    return { user: authUser, tokens }
+    return { user: authUser, tokens: { accessToken, refreshToken } }
   }
 
   /**
@@ -200,7 +197,6 @@ export class AuthService {
     const exists = await userRepository.findByUsernameOrEmail(input.username, input.email)
     if (exists) throw AppError.conflict('用户名或邮箱已存在')
 
-    // 获取或创建默认会员角色
     let defaultRole = await userRepository.findRoleBySlug('member')
     if (!defaultRole) {
       defaultRole = await userRepository.createRole({ name: '普通会员', slug: 'member', permissions: '[]' })
@@ -216,7 +212,9 @@ export class AuthService {
       roleId: defaultRole.id,
     })
 
-    const tokens = this.generateTokens(user)
+    const { accessToken, refreshToken, refreshJti, refreshTtl } = generateToken(user)
+    await trackRefreshToken(refreshJti, user.id, refreshTtl)
+
     const authUser: AuthUser = {
       id: user.id,
       username: user.username,
@@ -227,23 +225,32 @@ export class AuthService {
     }
 
     logger.info(`[Auth] 注册成功: ${input.username}`)
-    return { user: authUser, tokens }
+    return { user: authUser, tokens: { accessToken, refreshToken } }
   }
 
   /**
-   * 登出 — 吊销当前 token
+   * 登出 — 吊销当前 Access Token + Refresh Token
    */
-  async logout(accessToken: string | null): Promise<void> {
-    if (!accessToken) return
+  async logout(accessToken: string | null, refreshToken: string | null): Promise<void> {
+    // 吊销 Access Token（加入黑名单）
+    if (accessToken) {
+      try {
+        const decoded = jwt.verify(accessToken, getSecret(), { issuer: 'dotcms' }) as JwtPayload
+        if (decoded.jti && decoded.exp) {
+          const ttl = decoded.exp - Math.floor(Date.now() / 1000)
+          if (ttl > 0) await blacklistToken(decoded.jti, ttl)
+        }
+      } catch { /* token 无效或已过期，无需处理 */ }
+    }
 
-    try {
-      const decoded = jwt.verify(accessToken, getSecret(), { issuer: 'dotcms' }) as JwtPayload
-      if (decoded.jti && decoded.exp) {
-        const ttl = decoded.exp - Math.floor(Date.now() / 1000)
-        if (ttl > 0) await blacklistToken(decoded.jti, ttl)
-      }
-    } catch {
-      // token 无效或已过期，无需处理
+    // 吊销 Refresh Token（从 Redis 追踪中移除）
+    if (refreshToken) {
+      try {
+        const decoded = jwt.verify(refreshToken, getSecret(), { issuer: 'dotcms' }) as JwtPayload
+        if (decoded.jti && decoded.id) {
+          await revokeRefreshToken(decoded.jti, decoded.id)
+        }
+      } catch { /* token 无效，无需处理 */ }
     }
   }
 
@@ -257,25 +264,31 @@ export class AuthService {
   }
 
   /**
-   * 刷新 Token — 吊销旧 refresh token 防重放
+   * 刷新 Token — Rotation: 吊销旧 Refresh Token，签发新对
    */
   async refresh(refreshToken: string): Promise<TokenPair> {
     try {
-      const decoded = jwt.verify(refreshToken, getSecret(), { issuer: 'dotcms' }) as {
-        id: string; type: string; jti?: string; exp?: number
-      }
+      const decoded = jwt.verify(refreshToken, getSecret(), { issuer: 'dotcms' }) as JwtPayload
       if (decoded.type !== 'refresh') throw AppError.badRequest('请使用 Refresh Token')
+
+      // 校验 Refresh Token 是否在 Redis 中（未被吊销）
+      if (decoded.jti && !(await isRefreshTokenValid(decoded.jti))) {
+        throw AppError.unauthorized('Refresh Token 已被吊销')
+      }
 
       const user = await userRepository.findByIdForAuth(decoded.id)
       if (!user || user.status !== 1) throw AppError.unauthorized('用户不存在或已禁用')
 
-      // 吊销旧 refresh token（防止重放攻击）
-      if (decoded.jti && decoded.exp) {
-        const ttl = decoded.exp - Math.floor(Date.now() / 1000)
-        if (ttl > 0) await blacklistToken(decoded.jti, ttl)
+      // Rotation: 吊销旧 Refresh Token
+      if (decoded.jti) {
+        await revokeRefreshToken(decoded.jti, decoded.id)
       }
 
-      return this.generateTokens(user)
+      // 签发新 Token 对
+      const { accessToken, refreshToken: newRefreshToken, refreshJti, refreshTtl } = generateToken(user)
+      await trackRefreshToken(refreshJti, user.id, refreshTtl)
+
+      return { accessToken, refreshToken: newRefreshToken }
     } catch (err) {
       if (err instanceof AppError) throw err
       throw AppError.unauthorized('无效的 Refresh Token')
@@ -283,19 +296,12 @@ export class AuthService {
   }
 
   /**
-   * 签发 Token 对
+   * 改密/禁用时吊销用户所有 Token
    */
-  private generateTokens(user: { id: string; username: string; roleId: string }): TokenPair {
-    const jti = crypto.randomUUID()
-    const payload = { id: user.id, username: user.username, roleId: user.roleId, jti }
-    const secret = getSecret()
-    const accessExpires = process.env.JWT_EXPIRES || '15m'
-    const refreshExpires = process.env.JWT_REFRESH_EXPIRES || '7d'
-
-    return {
-      accessToken: jwt.sign({ ...payload, type: 'access' }, secret, { expiresIn: accessExpires, issuer: 'dotcms' }),
-      refreshToken: jwt.sign({ ...payload, type: 'refresh' }, secret, { expiresIn: refreshExpires, issuer: 'dotcms' }),
-    }
+  async revokeAll(userId: string): Promise<void> {
+    await revokeAllUserTokens(userId)       // 吊销 Access Token（Redis 时间戳）
+    await revokeAllRefreshTokens(userId)    // 吊销所有 Refresh Token
+    logger.info(`[Auth] 已吊销用户 ${userId} 的所有 Token`)
   }
 }
 
