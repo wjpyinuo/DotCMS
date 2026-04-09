@@ -7,7 +7,7 @@
 import { Hono } from "hono"
 import { zValidator } from "@hono/zod-validator"
 import { loginSchema, registerSchema } from "@dotcms/shared/schemas"
-import { authGuard, setAuthCookies, clearAuthCookies, getCookie } from "../middleware/auth"
+import { authGuard, setAuthCookies, clearAuthCookies, getCookie, generateDeviceFingerprint } from "../middleware/auth"
 import { strictRateLimiter } from "../middleware/rate-limit"
 import { authService } from "../services/domain/auth.service"
 import { AppError } from "../utils/errors"
@@ -16,7 +16,8 @@ import type { ApiResponse, LoginResponse } from "@dotcms/shared"
 export const authRoutes = new Hono()
   .post("/login", strictRateLimiter(), zValidator("json", loginSchema), async (c) => {
     const input = c.req.valid("json")
-    const { user, tokens } = await authService.login(input)
+    const fp = generateDeviceFingerprint(c)
+    const { user, tokens } = await authService.login(input, fp)
 
     setAuthCookies(c, tokens.accessToken, tokens.refreshToken)
 
@@ -29,7 +30,8 @@ export const authRoutes = new Hono()
 
   .post("/register", strictRateLimiter(), zValidator("json", registerSchema), async (c) => {
     const input = c.req.valid("json")
-    const { user, tokens } = await authService.register(input)
+    const fp = generateDeviceFingerprint(c)
+    const { user, tokens } = await authService.register(input, fp)
 
     setAuthCookies(c, tokens.accessToken, tokens.refreshToken)
 
@@ -67,7 +69,8 @@ export const authRoutes = new Hono()
     }
     if (!refreshToken) throw AppError.badRequest("缺少 refreshToken")
 
-    const tokens = await authService.refresh(refreshToken)
+    const fp = generateDeviceFingerprint(c)
+    const tokens = await authService.refresh(refreshToken, fp)
     setAuthCookies(c, tokens.accessToken, tokens.refreshToken)
 
     return c.json({ code: 200, message: "刷新成功" })

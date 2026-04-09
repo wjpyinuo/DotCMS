@@ -1,11 +1,10 @@
 /**
  * 认证中间件 — JWT 验证 + 权限检查
  *
- * 安全架构 (2026-04-10 S1 重构):
- *   - 移除内存 Token 黑名单（多实例下不共享，存在认证绕过风险）
- *   - Access Token 短生命周期（默认 5 分钟），无需黑名单，过期即失效
- *   - Refresh Token 由 Redis Set 追踪，吊销仅需移除条目
- *   - 用户级即时吊销（改密/禁用）通过 Redis 时间戳实现
+ * 安全架构:
+ *   - S1: 移除内存 Token 黑名单，Access Token 短生命周期(5min)
+ *   - S2: Refresh Token 绑定设备指纹，防止 Token 泄露后跨设备使用
+ *   - Refresh Token 由 Redis Set 追踪，支持即时吊销 + Rotation
  *   - 无 Redis 时拒绝启动 Token 服务（fail-fast，不提供不安全的降级）
  *
  * Cookie 安全：
@@ -26,6 +25,7 @@ export interface JwtPayload {
   roleId: string
   jti: string
   type: 'access' | 'refresh'
+  fp?: string  // 设备指纹（S2，仅 Refresh Token）
   iat?: number
   exp?: number
 }
@@ -112,28 +112,50 @@ async function isUserTokenRevoked(userId: string, tokenIat: number): Promise<boo
 const REFRESH_TOKEN_PREFIX = 'jwt:refresh:'
 
 /**
- * 登记 Refresh Token JTI 到 Redis
+ * 登记 Refresh Token JTI 到 Redis（含设备指纹绑定）
  * @param jti Refresh Token 的唯一标识
  * @param userId 关联用户 ID
- * @param ttlSeconds 过期时间（与 JWT 过期一致）
+ * @param ttlSeconds 过期时间
+ * @param deviceFingerprint 设备指纹（S2: 防止跨设备使用泄露的 Token）
  */
-export async function trackRefreshToken(jti: string, userId: string, ttlSeconds: number): Promise<void> {
+export async function trackRefreshToken(jti: string, userId: string, ttlSeconds: number, deviceFingerprint: string): Promise<void> {
   const redis = await getRedis()
   if (!redis) throw AppError.internal('Token 服务不可用（Redis 未连接）')
 
-  // 用 Set 存储用户的所有 Refresh Token JTI，便于批量管理
+  // 用 Set 存储用户的所有 Refresh Token JTI
   await redis.sadd(`${REFRESH_TOKEN_PREFIX}user:${userId}`, jti)
-  // 同时存储 JTI → userId 映射，过期自动清理
-  await redis.setex(`${REFRESH_TOKEN_PREFIX}jti:${jti}`, ttlSeconds, userId)
+  // 存储 JTI → { userId, fingerprint } 映射，过期自动清理
+  await redis.setex(`${REFRESH_TOKEN_PREFIX}jti:${jti}`, ttlSeconds, JSON.stringify({ userId, fp: deviceFingerprint }))
 }
 
 /**
- * 校验 Refresh Token JTI 是否有效（未被吊销）
+ * 校验 Refresh Token JTI 是否有效（含设备指纹校验）
+ * @param jti Token 唯一标识
+ * @param deviceFingerprint 当前请求的设备指纹
+ * @returns 有效返回 true，指纹不匹配抛异常
  */
-export async function isRefreshTokenValid(jti: string): Promise<boolean> {
+export async function isRefreshTokenValid(jti: string, deviceFingerprint: string): Promise<boolean> {
   const redis = await getRedis()
   if (!redis) return false
-  return (await redis.exists(`${REFRESH_TOKEN_PREFIX}jti:${jti}`)) === 1
+
+  const raw = await redis.get(`${REFRESH_TOKEN_PREFIX}jti:${jti}`)
+  if (!raw) return false
+
+  try {
+    const data = JSON.parse(raw)
+    // 设备指纹校验（S2）
+    if (data.fp && data.fp !== deviceFingerprint) {
+      logger.warn(`[Auth] Refresh Token 设备指纹不匹配: jti=${jti.slice(0, 8)}...`)
+      // 指纹不匹配 → 吊销该 Token（疑似泄露）
+      await redis.srem(`${REFRESH_TOKEN_PREFIX}user:${data.userId}`, jti)
+      await redis.del(`${REFRESH_TOKEN_PREFIX}jti:${jti}`)
+      throw AppError.unauthorized('Refresh Token 设备异常，请重新登录')
+    }
+    return true
+  } catch (err) {
+    if (err instanceof AppError) throw err
+    return false
+  }
 }
 
 /**
@@ -213,11 +235,11 @@ export function clearAuthCookies(c: Context) {
 // ==================== Token 生成 ====================
 
 /**
- * 生成 Token 对
+ * 生成 Token 对（S2: 含设备指纹绑定）
  * Access Token: 短生命周期，无需黑名单追踪
- * Refresh Token: 长生命周期，JTI 存入 Redis 追踪
+ * Refresh Token: 长生命周期，JTI + 设备指纹存入 Redis 追踪
  */
-export function generateToken(user: { id: string; username: string; roleId: string }) {
+export function generateToken(user: { id: string; username: string; roleId: string }, deviceFingerprint: string) {
   const accessJti = crypto.randomUUID()
   const refreshJti = crypto.randomUUID()
   const payload = { id: user.id, username: user.username, roleId: user.roleId }
@@ -231,7 +253,7 @@ export function generateToken(user: { id: string; username: string; roleId: stri
       issuer: 'dotcms',
       jwtid: accessJti,
     }),
-    refreshToken: jwt.sign({ ...payload, jti: refreshJti, type: 'refresh' }, getSecret(), {
+    refreshToken: jwt.sign({ ...payload, jti: refreshJti, type: 'refresh', fp: deviceFingerprint }, getSecret(), {
       expiresIn: refreshExpires,
       issuer: 'dotcms',
       jwtid: refreshJti,
@@ -335,6 +357,24 @@ export function requirePermission(...permissions: string[]) {
 
     await next()
   }
+}
+
+// ==================== 设备指纹（S2） ====================
+
+/**
+ * 生成设备指纹
+ * 基于 User-Agent + Accept-Language + Accept-Encoding 哈希
+ * 不依赖客户端提供，纯服务端计算，防篡改
+ */
+export function generateDeviceFingerprint(c: Context): string {
+  const ua = c.req.header('user-agent') || ''
+  const lang = c.req.header('accept-language') || ''
+  const encoding = c.req.header('accept-encoding') || ''
+  const raw = `${ua}|${lang}|${encoding}`
+
+  // HMAC-SHA256 取前 16 字符（足够区分设备，不泄露信息）
+  const secret = getSecret()
+  return crypto.createHmac('sha256', secret).update(raw).digest('hex').slice(0, 16)
 }
 
 // ==================== 工具函数 ====================

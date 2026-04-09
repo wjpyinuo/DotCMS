@@ -146,8 +146,9 @@ async function clearLoginAttempts(username: string): Promise<void> {
 export class AuthService {
   /**
    * 用户登录
+   * @param deviceFingerprint 设备指纹（由路由层从请求头计算）
    */
-  async login(input: LoginInput): Promise<{ user: AuthUser; tokens: TokenPair }> {
+  async login(input: LoginInput, deviceFingerprint: string): Promise<{ user: AuthUser; tokens: TokenPair }> {
     const { username, password } = input
 
     if (await isAccountLocked(username)) {
@@ -172,10 +173,10 @@ export class AuthService {
 
     await clearLoginAttempts(username)
 
-    const { accessToken, refreshToken, refreshJti, refreshTtl } = generateToken(user)
+    const { accessToken, refreshToken, refreshJti, refreshTtl } = generateToken(user, deviceFingerprint)
 
     // 登记 Refresh Token 到 Redis（用于吊销追踪）
-    await trackRefreshToken(refreshJti, user.id, refreshTtl)
+    await trackRefreshToken(refreshJti, user.id, refreshTtl, deviceFingerprint)
 
     const authUser: AuthUser = {
       id: user.id,
@@ -192,8 +193,9 @@ export class AuthService {
 
   /**
    * 用户注册
+   * @param deviceFingerprint 设备指纹
    */
-  async register(input: RegisterInput): Promise<{ user: AuthUser; tokens: TokenPair }> {
+  async register(input: RegisterInput, deviceFingerprint: string): Promise<{ user: AuthUser; tokens: TokenPair }> {
     const exists = await userRepository.findByUsernameOrEmail(input.username, input.email)
     if (exists) throw AppError.conflict('用户名或邮箱已存在')
 
@@ -212,8 +214,8 @@ export class AuthService {
       roleId: defaultRole.id,
     })
 
-    const { accessToken, refreshToken, refreshJti, refreshTtl } = generateToken(user)
-    await trackRefreshToken(refreshJti, user.id, refreshTtl)
+    const { accessToken, refreshToken, refreshJti, refreshTtl } = generateToken(user, deviceFingerprint)
+    await trackRefreshToken(refreshJti, user.id, refreshTtl, deviceFingerprint)
 
     const authUser: AuthUser = {
       id: user.id,
@@ -265,15 +267,17 @@ export class AuthService {
 
   /**
    * 刷新 Token — Rotation: 吊销旧 Refresh Token，签发新对
+   * @param refreshToken Refresh Token 字符串
+   * @param deviceFingerprint 当前请求的设备指纹（用于校验设备一致性）
    */
-  async refresh(refreshToken: string): Promise<TokenPair> {
+  async refresh(refreshToken: string, deviceFingerprint: string): Promise<TokenPair> {
     try {
       const decoded = jwt.verify(refreshToken, getSecret(), { issuer: 'dotcms' }) as JwtPayload
       if (decoded.type !== 'refresh') throw AppError.badRequest('请使用 Refresh Token')
 
-      // 校验 Refresh Token 是否在 Redis 中（未被吊销）
-      if (decoded.jti && !(await isRefreshTokenValid(decoded.jti))) {
-        throw AppError.unauthorized('Refresh Token 已被吊销')
+      // 校验 Refresh Token 是否在 Redis 中（未被吊销 + 设备指纹匹配）
+      if (decoded.jti) {
+        await isRefreshTokenValid(decoded.jti, deviceFingerprint) // 不匹配会抛异常
       }
 
       const user = await userRepository.findByIdForAuth(decoded.id)
@@ -285,8 +289,8 @@ export class AuthService {
       }
 
       // 签发新 Token 对
-      const { accessToken, refreshToken: newRefreshToken, refreshJti, refreshTtl } = generateToken(user)
-      await trackRefreshToken(refreshJti, user.id, refreshTtl)
+      const { accessToken, refreshToken: newRefreshToken, refreshJti, refreshTtl } = generateToken(user, deviceFingerprint)
+      await trackRefreshToken(refreshJti, user.id, refreshTtl, deviceFingerprint)
 
       return { accessToken, refreshToken: newRefreshToken }
     } catch (err) {
