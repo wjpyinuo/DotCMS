@@ -69,7 +69,27 @@ app.use('*', async (c, next) => {
   const ip = c.req.header('x-forwarded-for') || c.req.header('x-real-ip') || ''
   logContext.run({ requestId: reqId, ip }, () => next())
 })
-app.use('*', secureHeaders())
+app.use('*', secureHeaders({
+  contentSecurityPolicy: {
+    defaultSrc: ["'self'"],
+    scriptSrc: ["'self'"],
+    styleSrc: ["'self'", "'unsafe-inline'"],  // Ant Design 需要
+    imgSrc: ["'self'", 'data:', 'https:'],
+    connectSrc: ["'self'"],
+    fontSrc: ["'self'", 'data:'],
+    objectSrc: ["'none'"],
+    frameAncestors: ["'none'"],
+  },
+  crossOriginEmbedderPolicy: false,  // 兼容图片/媒体嵌入
+  xFrameOptions: 'DENY',
+  xContentTypeOptions: 'nosniff',
+  referrerPolicy: 'strict-origin-when-cross-origin',
+  permissionsPolicy: {
+    camera: [],
+    microphone: [],
+    geolocation: [],
+  },
+}))
 app.use('*', cors({
   origin: (origin) => origin,
   credentials: true,
