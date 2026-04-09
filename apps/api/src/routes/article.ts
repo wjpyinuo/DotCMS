@@ -40,7 +40,7 @@ export const articleRoutes = new Hono()
       prisma.article.count({ where }),
     ])
 
-    return c.json<ApiResponse<PaginatedResponse<any>>>({
+    return c.json<ApiResponse<PaginatedResponse<Article>>>({
       code: 200,
       data: {
         items,
@@ -85,7 +85,7 @@ export const articleRoutes = new Hono()
       prisma.article.update({ where: { id }, data: { viewCount: { increment: 1 } } }).catch(() => {})
     }
 
-    return c.json<ApiResponse<any>>({ code: 200, data: article })
+    return c.json<ApiResponse<Article>>({ code: 200, data: article })
   })
 
   // ========== 创建文章 ==========
@@ -126,7 +126,7 @@ export const articleRoutes = new Hono()
       })
     }
 
-    return c.json<ApiResponse<any>>({ code: 201, message: '创建成功', data: article }, 201)
+    return c.json<ApiResponse<Article>>({ code: 201, message: '创建成功', data: article }, 201)
   })
 
   // ========== 更新文章 ==========
@@ -141,7 +141,7 @@ export const articleRoutes = new Hono()
       if (!existing) throw AppError.notFound('文章不存在')
 
       // 内容清洗
-      const { tagIds, title, excerpt, content, seoTitle, seoKeywords, seoDesc, ...rest } = body as any
+      const { tagIds, title, excerpt, content, seoTitle, seoKeywords, seoDesc, ...rest } = body
       const sanitized: Record<string, unknown> = { ...rest }
       if (title !== undefined) sanitized.title = sanitizeText(title)
       if (excerpt !== undefined) sanitized.excerpt = sanitizeText(excerpt)
@@ -163,7 +163,7 @@ export const articleRoutes = new Hono()
         include: { category: true, author: { select: { id: true, nickname: true } }, tags: true },
       })
 
-      return c.json<ApiResponse<any>>({ code: 200, message: '更新成功', data: article })
+      return c.json<ApiResponse<Article>>({ code: 200, message: '更新成功', data: article })
     }
   )
 
