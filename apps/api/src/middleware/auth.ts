@@ -231,20 +231,11 @@ async function getCachedPermissions(roleId: string): Promise<CachedPerms> {
   const role = await prisma.role.findUnique({ where: { id: roleId } })
   if (!role) throw AppError.forbidden('角色不存在')
 
-  let permissions: string[] = []
-  try {
-    const rolePerms = await prisma.rolePermission.findMany({
-      where: { roleId },
-      include: { permission: { select: { resource: true, action: true } } },
-    })
-    if (rolePerms.length > 0) {
-      permissions = rolePerms.map(rp => `${rp.permission.resource}:${rp.permission.action}`)
-    } else {
-      permissions = JSON.parse((role.permissions as string) || '[]')
-    }
-  } catch {
-    permissions = JSON.parse((role.permissions as string) || '[]')
-  }
+  const rolePerms = await prisma.rolePermission.findMany({
+    where: { roleId },
+    include: { permission: { select: { resource: true, action: true } } },
+  })
+  const permissions = rolePerms.map(rp => `${rp.permission.resource}:${rp.permission.action}`)
 
   const entry: CachedPerms = { permissions, isSystem: role.isSystem, expires: Date.now() + PERM_TTL }
   permCache.set(roleId, entry)

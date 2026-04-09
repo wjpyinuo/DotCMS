@@ -45,6 +45,7 @@ model Inquiry {
 
   @@index([status])
   @@index([userId])
+  @@index([status, createdAt])
   @@map("inquiries")
 }
 

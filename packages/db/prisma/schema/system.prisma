@@ -66,6 +66,7 @@ model OperationLog {
   @@index([userId])
   @@index([module])
   @@index([createdAt])
+  @@index([module, createdAt])
   @@map("operation_logs")
 }
 

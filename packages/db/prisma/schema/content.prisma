@@ -142,6 +142,7 @@ model Comment {
   @@index([articleId])
   @@index([userId])
   @@index([status])
+  @@index([articleId, status, createdAt])
   @@map("comments")
 }
 
@@ -154,6 +155,8 @@ model Favorite {
   createdAt DateTime @default(now())
 
   @@unique([userId, articleId])
+  @@index([userId])
+  @@index([articleId])
   @@map("favorites")
 }
 

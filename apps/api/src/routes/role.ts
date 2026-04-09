@@ -77,7 +77,7 @@ export const roleRoutes = new Hono()
     const updateData: Record<string, unknown> = {}
     if (body.name) updateData.name = body.name
 
-    // S4: 同步权限到 RolePermission 表
+    // S4: 通过 RolePermission 关系表管理权限
     if (Array.isArray(body.permissionIds)) {
       await prisma.rolePermission.deleteMany({ where: { roleId: id } })
       if (body.permissionIds.length > 0) {
@@ -85,11 +85,6 @@ export const roleRoutes = new Hono()
           data: body.permissionIds.map((pid: string) => ({ roleId: id, permissionId: pid })),
         })
       }
-      // 同步到 JSON 字段（兼容）
-      const perms = await prisma.permission.findMany({
-        where: { id: { in: body.permissionIds } },
-      })
-      updateData.permissions = JSON.stringify(perms.map(p => `${p.resource}:${p.action}`))
     }
 
     if (Object.keys(updateData).length > 0) {
