@@ -49,6 +49,7 @@ import { rateLimiter } from './middleware/rate-limit'
 import { csrfGuard, csrfTokenEndpoint } from './middleware/csrf'
 import { httpCache } from './middleware/cache'
 import { sanitizeInput } from './middleware/sanitize'
+import { apiVersionMiddleware } from './middleware/api-version'
 
 // ====== 服务 ======
 import { validateEnv } from './config/env'
@@ -121,6 +122,7 @@ app.use('/api/*', rateLimiter())
 app.use('/api/*', sanitizeInput)
 app.use('/api/*', csrfGuard())
 app.use('/api/*', httpCache(300))
+app.use('/api/*', apiVersionMiddleware())
 
 // ========== CSRF 令牌端点 ==========
 app.get('/api/csrf-token', csrfTokenEndpoint())
