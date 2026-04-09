@@ -2,8 +2,8 @@
  * 认证路由
  *
  * 安全增强：
- *   - 登录/注册同时设置 httpOnly cookie + 返回 token body
- *   - 新增 /logout 端点清除 cookie
+ *   - Token 仅通过 httpOnly cookie 传输，响应体不再暴露 JWT
+ *   - 登出端点清除 cookie 并吊销当前 token
  *   - 支持 cookie 模式的 refresh（无需 body 中传递 refreshToken）
  */
 import { Hono } from "hono"
@@ -29,15 +29,14 @@ export const authRoutes = new Hono()
 
     if (user.status !== 1) throw AppError.forbidden("账号已被禁用")
 
+    // Token 仅通过 httpOnly cookie 传输，响应体不暴露 JWT（防 XSS 窃取）
     const tokens = generateToken(user)
-
-    // 设置 httpOnly cookie（浏览器端自动携带）
     setAuthCookies(c, tokens.accessToken, tokens.refreshToken)
 
     return c.json<ApiResponse<LoginResponse>>({
       code: 200,
       message: "登录成功",
-      data: { ...tokens, user: { id: user.id, username: user.username, nickname: user.nickname, email: user.email, roleId: user.roleId, status: user.status } },
+      data: { user: { id: user.id, username: user.username, nickname: user.nickname, email: user.email, roleId: user.roleId, status: user.status } },
     })
   })
 
@@ -69,15 +68,14 @@ export const authRoutes = new Hono()
       },
     })
 
+    // Token 仅通过 httpOnly cookie 传输，响应体不暴露 JWT
     const tokens = generateToken(user)
-
-    // 设置 httpOnly cookie
     setAuthCookies(c, tokens.accessToken, tokens.refreshToken)
 
     return c.json<ApiResponse<LoginResponse>>({
       code: 201,
       message: "注册成功",
-      data: { ...tokens, user: { id: user.id, username: user.username, nickname: user.nickname, email: user.email, roleId: user.roleId, status: user.status } },
+      data: { user: { id: user.id, username: user.username, nickname: user.nickname, email: user.email, roleId: user.roleId, status: user.status } },
     }, 201)
   })
 
@@ -122,10 +120,10 @@ export const authRoutes = new Hono()
 
       const tokens = generateToken(user)
 
-      // 更新 cookie
+      // Token 仅通过 httpOnly cookie 传输
       setAuthCookies(c, tokens.accessToken, tokens.refreshToken)
 
-      return c.json({ code: 200, message: "刷新成功", data: tokens })
+      return c.json({ code: 200, message: "刷新成功" })
     } catch (err) {
       if (err instanceof AppError) throw err
       throw AppError.unauthorized("无效的 Refresh Token")

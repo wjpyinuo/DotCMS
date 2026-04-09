@@ -18,17 +18,8 @@ const api = axios.create({
 
 // ==================== Token 管理 ====================
 
-function getAccessToken(): string | null {
-  return localStorage.getItem('token')
-}
-
-export function saveTokens(accessToken: string, _refreshToken: string) {
-  localStorage.setItem('token', accessToken)
-}
-
-export function clearTokens() {
-  localStorage.removeItem('token')
-}
+// 纯 cookie 模式：不再使用 localStorage 存储 JWT
+// Authorization header 由 httpOnly cookie + withCredentials 自动处理
 
 // ==================== CSRF Token 管理 ====================
 
@@ -62,11 +53,10 @@ function resetCsrfToken() {
 // ==================== 请求拦截器 ====================
 
 api.interceptors.request.use(async (config) => {
-  // 1. Authorization header（localStorage 向后兼容）
-  const token = getAccessToken()
-  if (token) config.headers.Authorization = `Bearer ${token}`
+  // 纯 cookie 模式：httpOnly cookie 自动携带（withCredentials: true）
+  // 无需手动设置 Authorization header
 
-  // 2. CSRF Token — 非安全方法自动附带
+  // CSRF Token — 非安全方法自动附带
   const method = (config.method || '').toUpperCase()
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
     const csrf = await getCsrfToken()
@@ -137,7 +127,6 @@ api.interceptors.response.use(
           return api(config)
         } catch {
           isRefreshing = false
-          clearTokens()
           window.location.href = '/admin/login'
           return Promise.reject(err)
         }
@@ -160,7 +149,7 @@ export async function logout() {
   } catch {
     /* 忽略错误 */
   }
-  clearTokens()
+  // 纯 cookie 模式：服务端 Set-Cookie Max-Age=0 负责清除
   window.location.href = '/admin/login'
 }
 

@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import api, { saveTokens, clearTokens, logout as apiLogout } from '@/api'
+import api, { logout as apiLogout } from '@/api'
 
 // ---- Pinia 3: 类型定义 ----
 interface AuthUser {
@@ -13,14 +13,12 @@ interface AuthUser {
 }
 
 interface AuthState {
-  token: string
   user: AuthUser | null
   permissions: string[]
 }
 
 export const useAuthStore = defineStore('auth', {
   state: (): AuthState => ({
-    token: localStorage.getItem('token') || '',
     user: null,
     permissions: JSON.parse(localStorage.getItem('permissions') || '[]'),
   }),
@@ -29,17 +27,15 @@ export const useAuthStore = defineStore('auth', {
     isSuperAdmin: (state): boolean => state.permissions.includes('*'),
     hasPermission: (state) => (perm: string): boolean =>
       state.permissions.includes('*') || state.permissions.includes(perm),
-    isLoggedIn: (state): boolean => !!state.token,
+    isLoggedIn: (state): boolean => !!state.user,
   },
 
   actions: {
     async login(username: string, password: string) {
-      // 拦截器已解包 → res = { accessToken, refreshToken, user }
+      // 拦截器已解包 → res = { user }
+      // Token 仅通过 httpOnly cookie 传输，前端不再接触 JWT
       const res = await api.post('/auth/login', { username, password })
-      this.token = res.accessToken
       this.user = res.user
-      // Token 已通过 httpOnly cookie 设置，localStorage 仅作 UI 状态标记
-      saveTokens(res.accessToken, '')
 
       // 获取角色权限
       await this.fetchPermissions()
@@ -57,28 +53,25 @@ export const useAuthStore = defineStore('auth', {
     },
 
     async fetchUser() {
-      // cookie 模式下不需要 token 检查，直接请求
+      // 纯 cookie 模式：httpOnly cookie 自动携带，无需 localStorage token
       try {
         const res = await api.get('/auth/me')
         this.user = res
-        this.token = 'cookie'  // 标记已登录（cookie 模式）
         await this.fetchPermissions()
       } catch {
-        this.token = ''
         this.user = null
+        this.permissions = []
       }
     },
 
     // Pinia 3: 使用 $patch 函数语法重置状态
     async logout() {
       this.$patch({
-        token: '',
         user: null,
         permissions: [],
       })
-      clearTokens()
       localStorage.removeItem('permissions')
-      // 清除 httpOnly cookie
+      // 清除 httpOnly cookie（服务端）
       await apiLogout()
     },
   },
