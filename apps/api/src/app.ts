@@ -23,7 +23,7 @@ import { installRoutes } from './routes/install'
 
 // ====== 中间件 ======
 import { errorHandler } from './middleware/error'
-import { rateLimiter } from './middleware/rate-limit'
+import { rateLimiter, strictRateLimiter } from './middleware/rate-limit'
 import { csrfGuard, csrfTokenEndpoint } from './middleware/csrf'
 import { httpCache } from './middleware/cache'
 import { sanitizeInput } from './middleware/sanitize'
