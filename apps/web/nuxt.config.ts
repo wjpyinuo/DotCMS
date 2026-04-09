@@ -19,6 +19,32 @@ export default defineNuxtConfig({
   site: {
     url: process.env.NUXT_PUBLIC_SITE_URL || 'http://localhost:3001',
     name: 'DotCMS',
+    description: 'DotCMS 企业级智能建站系统',
+    defaultLocale: 'zh-CN',
+  },
+
+  // ---- SEO 配置 ----
+  robots: {
+    allow: ['/'],
+    disallow: ['/admin/', '/member/', '/api/'],
+    sitemap: '/sitemap.xml',
+  },
+
+  sitemap: {
+    sources: ['/api/sitemap'],
+    cacheMaxAgeSeconds: 3600,
+  },
+
+  ogImage: {
+    enabled: true,
+  },
+
+  schemaOrg: {
+    identity: {
+      type: 'Organization',
+      name: 'DotCMS',
+      url: process.env.NUXT_PUBLIC_SITE_URL || 'http://localhost:3001',
+    },
   },
 
   app: {
@@ -26,6 +52,10 @@ export default defineNuxtConfig({
       charset: 'utf-8',
       viewport: 'width=device-width, initial-scale=1',
       htmlAttrs: { lang: 'zh-CN' },
+      meta: [
+        { name: 'theme-color', content: '#3b82f6' },
+        { name: 'format-detection', content: 'telephone=no' },
+      ],
     },
     // Nuxt 4: 页面过渡动画
     pageTransition: { name: 'page', mode: 'out-in' },
