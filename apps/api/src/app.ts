@@ -90,8 +90,18 @@ app.use('*', secureHeaders({
     geolocation: [],
   },
 }))
+// CORS 白名单 — 生产环境必须显式配置 CORS_ORIGIN
+const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3001,http://localhost:5173')
+  .split(',')
+  .map(s => s.trim())
+  .filter(Boolean)
+
 app.use('*', cors({
-  origin: (origin) => origin,
+  origin: (origin) => {
+    // 无 Origin 头（同源请求 / curl / 服务器间调用）放行
+    if (!origin) return undefined
+    return allowedOrigins.includes(origin) ? origin : undefined
+  },
   credentials: true,
   allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
   allowHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'X-CSRF-Token', 'Idempotency-Key'],
