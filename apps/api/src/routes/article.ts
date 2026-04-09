@@ -74,7 +74,10 @@ export const articleRoutes = new Hono()
       const { getRedisClient } = await import('../services/cache')
       const redis = getRedisClient()
       if (redis) {
-        await redis.incr(`views:article:${id}`)
+        await redis.incr(`views:buffer:article:${id}`)
+      // 首次写入时设置 24h 过期，防止 key 无限膨胀
+      const vTtl = await redis.ttl(`views:buffer:article:${id}`)
+      if (vTtl === -1) await redis.expire(`views:buffer:article:${id}`, 86400)
       } else {
         prisma.article.update({ where: { id }, data: { viewCount: { increment: 1 } } }).catch(() => {})
       }
