@@ -1,0 +1,94 @@
+/* Default Theme — 现代商务风格 */
+
+:root {
+  --theme-primary: #3b82f6;
+  --theme-primary-hover: #2563eb;
+  --theme-secondary: #6366f1;
+  --theme-accent: #f59e0b;
+  --theme-bg: #ffffff;
+  --theme-bg-alt: #f9fafb;
+  --theme-text: #111827;
+  --theme-text-muted: #6b7280;
+  --theme-border: #e5e7eb;
+  --theme-radius: 0.75rem;
+  --theme-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  --theme-font: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+body {
+  font-family: var(--theme-font);
+  color: var(--theme-text);
+  background: var(--theme-bg);
+}
+
+/* 链接 */
+a {
+  color: var(--theme-primary);
+  transition: color 0.15s ease;
+}
+a:hover {
+  color: var(--theme-primary-hover);
+}
+
+/* 卡片 */
+.theme-card {
+  background: var(--theme-bg);
+  border: 1px solid var(--theme-border);
+  border-radius: var(--theme-radius);
+  box-shadow: var(--theme-shadow);
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+.theme-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  transform: translateY(-1px);
+}
+
+/* 按钮 */
+.theme-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.625rem 1.5rem;
+  background: var(--theme-primary);
+  color: #fff;
+  border-radius: var(--theme-radius);
+  font-weight: 600;
+  font-size: 0.875rem;
+  transition: background 0.15s ease;
+}
+.theme-btn:hover {
+  background: var(--theme-primary-hover);
+  color: #fff;
+}
+.theme-btn-outline {
+  background: transparent;
+  color: var(--theme-primary);
+  border: 1.5px solid var(--theme-primary);
+}
+.theme-btn-outline:hover {
+  background: var(--theme-primary);
+  color: #fff;
+}
+
+/* 渐变 Hero */
+.theme-hero {
+  background: linear-gradient(135deg, var(--theme-primary), var(--theme-secondary));
+  color: #fff;
+}
+
+/* 标签 */
+.theme-badge {
+  display: inline-block;
+  padding: 0.125rem 0.625rem;
+  background: var(--theme-bg-alt);
+  color: var(--theme-text-muted);
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+/* 分隔线 */
+.theme-divider {
+  border: none;
+  border-top: 1px solid var(--theme-border);
+  margin: 2rem 0;
+}
