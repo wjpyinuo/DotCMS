@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
-// ---- Vue Router 5: 类型安全的路由元信息 ----
+// ---- Vue Router: 类型安全的路由元信息 ----
 declare module 'vue-router' {
   interface RouteMeta {
     public?: boolean
@@ -43,7 +43,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/Forbidden.vue'),
     meta: { public: true },
   },
-  // Vue Router 5: 捕获所有未知路由
+  // 捕获所有未知路由
   {
     path: '/:pathMatch(.*)*',
     redirect: '/403',
@@ -55,24 +55,37 @@ const router = createRouter({
   routes,
 })
 
-// ---- Vue Router 5: 导航守卫（类型安全） ----
-router.beforeEach((to) => {
+// ---- 导航守卫：使用 Pinia Store 做服务端校验 ----
+// 不依赖 localStorage 判断权限（可被客户端篡改）
+
+let authInitialized = false
+
+router.beforeEach(async (to) => {
   // 公开页面 → 直接放行
   if (to.meta.public) return
 
-  // 检查登录
-  const token = localStorage.getItem('token')
-  if (!token) return '/login'
+  // 动态导入 store（避免循环依赖）
+  const { useAuthStore } = await import('@/stores/auth')
+  const auth = useAuthStore()
 
-  // 检查权限
-  const permissions = to.meta.permissions
-  if (!permissions || permissions.length === 0) return // 无权限要求 → 放行
+  // 首次访问：尝试从 cookie 恢复会话（调用 /api/auth/me）
+  if (!authInitialized) {
+    authInitialized = true
+    await auth.fetchUser()
+  }
 
-  // 从 localStorage 获取用户权限（登录时保存）
-  const userPerms = JSON.parse(localStorage.getItem('permissions') || '[]')
-  if (userPerms.includes('*')) return // 超级管理员
+  // 未登录 → 跳转登录
+  if (!auth.isLoggedIn) return '/login'
 
-  const hasAccess = permissions.some((p: string) => userPerms.includes(p))
+  // 无权限要求 → 放行
+  const requiredPerms = to.meta.permissions
+  if (!requiredPerms || requiredPerms.length === 0) return
+
+  // 超级管理员 → 全部放行
+  if (auth.isSuperAdmin) return
+
+  // 检查是否有任一匹配权限（来自服务端，非 localStorage）
+  const hasAccess = requiredPerms.some((p: string) => auth.hasPermission(p))
   if (!hasAccess) return '/403'
 })
 
