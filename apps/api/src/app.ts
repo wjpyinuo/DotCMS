@@ -59,6 +59,7 @@ import { templateRoutes } from './services/template'
 import { startCleanupScheduler, stopCleanupScheduler } from './services/jobs'
 import { eventBus, HookEvents } from './services/events'
 import { loadPlugins } from './services/plugin-loader'
+import { metricsRoutes } from './services/metrics'
 
 const app = new Hono()
 
@@ -127,6 +128,9 @@ app.get('/api/csrf-token', csrfTokenEndpoint())
 // ========== OpenAPI 文档 ==========
 app.get('/api/openapi.json', (c) => c.json(getOpenApiSpec()))
 app.route('/api', openapiRoutes())
+
+// ========== Prometheus Metrics ==========
+app.route('/', metricsRoutes)
 
 // ========== 健康检查 (无版本前缀) ==========
 app.route('/health', healthRoutes)
