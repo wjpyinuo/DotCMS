@@ -1,4 +1,4 @@
-// DotCMS v3 — Prisma Schema
+// DotCMS v4 — Prisma Schema
 // 数据库：MySQL 8.4 / SQLite (开发)
 
 generator client {
@@ -615,7 +615,7 @@ model Plugin {
   id        String   @id @default(uuid()) @db.VarChar(36)
   name      String   @db.VarChar(100)
   slug      String   @unique @db.VarChar(100)
-  version   String   @default("3.0.0") @db.VarChar(20)
+  version   String   @default("4.0.0") @db.VarChar(20)
   config    Json     @default("{}")
   isActive  Boolean  @default(false)
   createdAt DateTime @default(now())

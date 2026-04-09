@@ -65,7 +65,7 @@ function isInstalled(): boolean {
 function writeLockFile(meta: Record<string, unknown>) {
   fs.writeFileSync(LOCK_FILE, JSON.stringify({
     installedAt: new Date().toISOString(),
-    version: '3.0.0',
+    version: '4.0.0',
     ...meta,
   }, null, 2))
 }
