@@ -125,4 +125,55 @@ export async function logout() {
 }
 
 export { getAccessToken, saveTokens, clearTokens }
+
+// ---- CSRF Token 拦截器 ----
+let csrfToken: string | null = null
+let csrfFetching: Promise<string> | null = null
+
+async function getCsrfToken(): Promise<string> {
+  if (csrfToken) return csrfToken
+  if (csrfFetching) return csrfFetching
+
+  csrfFetching = api.get('/csrf-token').then(res => {
+    csrfToken = res.data?.token || res.token || ''
+    csrfFetching = null
+    return csrfToken
+  }).catch(() => {
+    csrfFetching = null
+    return ''
+  })
+
+  return csrfFetching
+}
+
+// 请求拦截器：非 GET 请求自动携带 CSRF Token
+instance.interceptors.request.use(async (config) => {
+  const method = (config.method || '').toUpperCase()
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    const token = await getCsrfToken()
+    if (token) {
+      config.headers['X-CSRF-Token'] = token
+    }
+  }
+  return config
+})
+
+// 响应拦截器：403 CSRF 错误时刷新 token 重试
+instance.interceptors.response.use(
+  (res) => res,
+  async (error) => {
+    const config = error.config
+    if (error.response?.status === 403 && !config._csrfRetried) {
+      config._csrfRetried = true
+      csrfToken = null
+      const token = await getCsrfToken()
+      if (token) {
+        config.headers['X-CSRF-Token'] = token
+        return instance(config)
+      }
+    }
+    return Promise.reject(error)
+  },
+)
+
 export default api
