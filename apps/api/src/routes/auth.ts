@@ -8,11 +8,11 @@ import { loginSchema, registerSchema } from '@dotcms/shared/schemas'
 import { authGuard, generateToken } from '../middleware/auth'
 import { strictRateLimiter } from '../middleware/rate-limit'
 import { AppError } from '../utils/errors'
+import { prisma } from '@dotcms/db'
 import type { ApiResponse, LoginResponse } from '@dotcms/shared'
 
 export const authRoutes = new Hono()
   .post('/login', strictRateLimiter(), zValidator('json', loginSchema), async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const { username, password } = c.req.valid('json')
 
     const user = await prisma.user.findUnique({ where: { username } })
@@ -32,7 +32,6 @@ export const authRoutes = new Hono()
   })
 
   .post('/register', strictRateLimiter(), zValidator('json', registerSchema), async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const body = c.req.valid('json')
 
     const exists = await prisma.user.findFirst({
@@ -69,7 +68,6 @@ export const authRoutes = new Hono()
   })
 
   .get('/me', authGuard, async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const payload = c.get('user')
 
     const user = await prisma.user.findUnique({
@@ -90,7 +88,6 @@ export const authRoutes = new Hono()
       const decoded = jwt.verify(refreshToken, process.env.JWT_SECRET!, { issuer: 'dotcms' }) as any
       if (decoded.type !== 'refresh') throw AppError.badRequest('请使用 Refresh Token')
 
-      const { prisma } = await import('@dotcms/db')
       const user = await prisma.user.findUnique({
         where: { id: decoded.id },
         select: { id: true, username: true, roleId: true, status: true },

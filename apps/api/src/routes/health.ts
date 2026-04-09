@@ -1,3 +1,4 @@
+import { prisma } from '@dotcms/db'
 /**
  * 健康检查路由
  */
@@ -16,7 +17,6 @@ export const healthRoutes = new Hono()
   })
   .get('/ready', async (c) => {
     try {
-      const { prisma } = await import('@dotcms/db')
       await prisma.$queryRaw`SELECT 1`
       return c.json({ code: 200, status: 'ready' })
     } catch {

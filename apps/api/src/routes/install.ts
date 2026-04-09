@@ -1,3 +1,4 @@
+import { prisma } from '@dotcms/db'
 /**
  * DotCMS v4 安装向导 v2
  *
@@ -214,7 +215,6 @@ async function testDatabase(): Promise<{
 }> {
   try {
     const start = Date.now()
-    const { prisma } = await import('@dotcms/db')
     await prisma.$queryRaw`SELECT 1`
     const latency = Date.now() - start
 
@@ -301,7 +301,6 @@ export const installRoutes = new Hono()
     let hasUsers = false
     if (db.connected) {
       try {
-        const { prisma } = await import('@dotcms/db')
         hasUsers = (await prisma.user.count()) > 0
       } catch { /* 忽略 */ }
     }
@@ -374,7 +373,6 @@ export const installRoutes = new Hono()
     }
 
     // 5. 检查是否已有用户
-    const { prisma } = await import('@dotcms/db')
     const existingUsers = await prisma.user.count()
     if (existingUsers > 0) {
       throw AppError.conflict('数据库中已存在用户，系统可能已安装')

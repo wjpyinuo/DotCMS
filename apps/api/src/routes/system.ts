@@ -1,3 +1,4 @@
+import { prisma } from '@dotcms/db'
 import { Hono } from 'hono'
 import { authGuard, requirePermission } from '../middleware/auth'
 import { logger } from '../utils/logger'
@@ -29,7 +30,6 @@ export const systemRoutes = new Hono()
   })
   // 执行单个清理
   .post('/cleanup/:job', authGuard, requirePermission('config:manage'), async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const job = c.req.param('job')
     let cleaned = 0
 

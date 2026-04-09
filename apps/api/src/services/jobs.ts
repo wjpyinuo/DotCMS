@@ -1,3 +1,4 @@
+import { prisma } from '@dotcms/db'
 /**
  * 定时清理调度器
  */
@@ -10,7 +11,6 @@ const CLEANUP_INTERVAL = 6 * 60 * 60 * 1000 // 6 小时
 export function startCleanupScheduler() {
   cleanupTimer = setInterval(async () => {
     try {
-      const { prisma } = await import('@dotcms/db')
 
       // 清理 90 天前的操作日志
       const logDate = new Date()

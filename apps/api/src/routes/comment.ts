@@ -1,3 +1,4 @@
+import { prisma } from '@dotcms/db'
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
@@ -6,7 +7,6 @@ import { AppError } from '../utils/errors'
 
 export const commentRoutes = new Hono()
   .get('/article/:articleId', optionalAuth, async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const { articleId } = c.req.param()
     const page = Number(c.req.query('page') ?? 1)
     const pageSize = 20
@@ -23,7 +23,6 @@ export const commentRoutes = new Hono()
   })
   .post('/', authGuard, zValidator('json', z.object({ articleId: z.string().uuid(), content: z.string().min(1).max(2000), parentId: z.string().uuid().optional() })),
     async (c) => {
-      const { prisma } = await import('@dotcms/db')
       const user = c.get('user')
       const body = c.req.valid('json')
       const comment = await prisma.comment.create({
@@ -34,7 +33,6 @@ export const commentRoutes = new Hono()
     }
   )
   .get('/', authGuard, requirePermission('comment:manage'), async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const page = Number(c.req.query('page') ?? 1)
     const status = c.req.query('status') ? Number(c.req.query('status')) : undefined
     const where: any = {}
@@ -50,13 +48,11 @@ export const commentRoutes = new Hono()
     return c.json({ code: 200, data: { items, pagination: { page, pageSize: 20, total, totalPages: Math.ceil(total / 20) } } })
   })
   .put('/:id/review', authGuard, requirePermission('comment:manage'), async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const { status } = await c.req.json()
     await prisma.comment.update({ where: { id: c.req.param('id') }, data: { status } })
     return c.json({ code: 200, message: '审核完成' })
   })
   .delete('/:id', authGuard, requirePermission('comment:manage'), async (c) => {
-    const { prisma } = await import('@dotcms/db')
     await prisma.comment.delete({ where: { id: c.req.param('id') } })
     return c.json({ code: 200, message: '删除成功' })
   })

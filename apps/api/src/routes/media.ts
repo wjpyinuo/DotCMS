@@ -1,10 +1,10 @@
+import { prisma } from '@dotcms/db'
 import { Hono } from 'hono'
 import { authGuard } from '../middleware/auth'
 import { AppError } from '../utils/errors'
 
 export const mediaRoutes = new Hono()
   .get('/', authGuard, async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const page = Number(c.req.query('page') ?? 1)
     const pageSize = Number(c.req.query('pageSize') ?? 20)
     const type = c.req.query('type') // image, video, doc
@@ -20,7 +20,6 @@ export const mediaRoutes = new Hono()
   })
 
   .post('/upload', authGuard, async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const user = c.get('user')
     const body = await c.req.parseBody()
     const file = body['file'] as File
@@ -69,7 +68,6 @@ export const mediaRoutes = new Hono()
   })
 
   .delete('/:id', authGuard, async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const id = c.req.param('id')
     const media = await prisma.media.findUnique({ where: { id } })
     if (!media) throw AppError.notFound('文件不存在')

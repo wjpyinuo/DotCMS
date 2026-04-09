@@ -1,3 +1,4 @@
+import { prisma } from '@dotcms/db'
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { createCategorySchema, uuidParamSchema } from '@dotcms/shared/schemas'
@@ -6,7 +7,6 @@ import { AppError } from '../utils/errors'
 
 export const categoryRoutes = new Hono()
   .get('/', async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const type = c.req.query('type')
     const where = type ? { type } : {}
 
@@ -21,7 +21,6 @@ export const categoryRoutes = new Hono()
   })
 
   .post('/', authGuard, requirePermission('category:create'), zValidator('json', createCategorySchema), async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const body = c.req.valid('json')
     const cat = await prisma.category.create({
       data: {
@@ -34,7 +33,6 @@ export const categoryRoutes = new Hono()
 
   .put('/:id', authGuard, requirePermission('category:update'),
     zValidator('param', uuidParamSchema), async (c) => {
-      const { prisma } = await import('@dotcms/db')
       const { id } = c.req.valid('param')
       const body = await c.req.json()
       const cat = await prisma.category.update({ where: { id }, data: body })
@@ -44,7 +42,6 @@ export const categoryRoutes = new Hono()
 
   .delete('/:id', authGuard, requirePermission('category:delete'),
     zValidator('param', uuidParamSchema), async (c) => {
-      const { prisma } = await import('@dotcms/db')
       const { id } = c.req.valid('param')
       const count = await prisma.article.count({ where: { categoryId: id } })
       if (count > 0) throw AppError.conflict('该分类下有文章，无法删除')

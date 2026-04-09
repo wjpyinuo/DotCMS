@@ -1,3 +1,4 @@
+import { prisma } from '@dotcms/db'
 /**
  * SEO 辅助路由 — Sitemap + Robots.txt
  */
@@ -6,7 +7,6 @@ import { Hono } from 'hono'
 export function templateRoutes() {
   return new Hono()
     .get('/sitemap.xml', async (c) => {
-      const { prisma } = await import('@dotcms/db')
       const siteUrl = process.env.SITE_URL || `http://${c.req.header('host')}`
 
       const [articles, pages] = await Promise.all([

@@ -1,3 +1,4 @@
+import { prisma } from '@dotcms/db'
 import { Hono } from 'hono'
 import { authGuard } from '../middleware/auth'
 
@@ -27,13 +28,11 @@ export const oauthRoutes = new Hono()
     return c.json({ code: 200, message: 'OAuth 回调处理中' })
   })
   .get('/accounts', authGuard, async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const user = c.get('user')
     const accounts = await prisma.oauthAccount.findMany({ where: { userId: user.id } })
     return c.json({ code: 200, data: accounts })
   })
   .delete('/:provider/unbind', authGuard, async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const user = c.get('user')
     await prisma.oauthAccount.deleteMany({ where: { userId: user.id, provider: c.req.param('provider') } })
     return c.json({ code: 200, message: '已解绑' })

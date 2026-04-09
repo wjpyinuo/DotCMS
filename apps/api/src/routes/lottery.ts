@@ -1,3 +1,4 @@
+import { prisma } from '@dotcms/db'
 import { Hono } from 'hono'
 import { authGuard, requirePermission } from '../middleware/auth'
 import { AppError } from '../utils/errors'
@@ -5,7 +6,6 @@ import { AppError } from '../utils/errors'
 export const lotteryRoutes = new Hono()
   // 公开 — 活跃活动
   .get('/active', async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const activities = await prisma.lotteryActivity.findMany({
       where: { status: 1, startTime: { lte: new Date() }, endTime: { gte: new Date() } },
       include: { prizes: { where: { isActive: true }, orderBy: { sortOrder: 'asc' } } },
@@ -13,7 +13,6 @@ export const lotteryRoutes = new Hono()
     return c.json({ code: 200, data: activities })
   })
   .get('/activities/:id', async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const activity = await prisma.lotteryActivity.findUnique({
       where: { id: c.req.param('id') },
       include: { prizes: { where: { isActive: true }, orderBy: { sortOrder: 'asc' } } },
@@ -23,7 +22,6 @@ export const lotteryRoutes = new Hono()
   })
   // 抽奖
   .post('/activities/:activityId/draw', authGuard, async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const user = c.get('user')
     const activityId = c.req.param('activityId')
 
@@ -60,47 +58,39 @@ export const lotteryRoutes = new Hono()
     return c.json({ code: 200, message: wonPrize ? `恭喜获得 ${wonPrize.name}！` : '很遗憾，未中奖', data: { draw, prize: wonPrize } })
   })
   .get('/my-draws', authGuard, async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const user = c.get('user')
     const draws = await prisma.lotteryDraw.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, take: 50 })
     return c.json({ code: 200, data: draws })
   })
   // 管理
   .get('/admin/activities', authGuard, requirePermission('lottery:manage'), async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const activities = await prisma.lotteryActivity.findMany({ orderBy: { createdAt: 'desc' }, include: { _count: { select: { draws: true, prizes: true } } } })
     return c.json({ code: 200, data: activities })
   })
   .post('/admin/activities', authGuard, requirePermission('lottery:manage'), async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const body = await c.req.json()
     const activity = await prisma.lotteryActivity.create({ data: body })
     return c.json({ code: 201, message: '创建成功', data: activity }, 201)
   })
   .put('/admin/activities/:id', authGuard, requirePermission('lottery:manage'), async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const body = await c.req.json()
     const activity = await prisma.lotteryActivity.update({ where: { id: c.req.param('id') }, data: body })
     return c.json({ code: 200, message: '更新成功', data: activity })
   })
   .delete('/admin/activities/:id', authGuard, requirePermission('lottery:manage'), async (c) => {
-    const { prisma } = await import('@dotcms/db')
     await prisma.lotteryActivity.delete({ where: { id: c.req.param('id') } })
     return c.json({ code: 200, message: '删除成功' })
   })
   .post('/admin/activities/:activityId/prizes', authGuard, requirePermission('lottery:manage'), async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const body = await c.req.json()
     const prize = await prisma.lotteryPrize.create({ data: { ...body, activityId: c.req.param('activityId') } })
     return c.json({ code: 201, message: '创建成功', data: prize }, 201)
   })
   .put('/admin/prizes/:id', authGuard, requirePermission('lottery:manage'), async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const prize = await prisma.lotteryPrize.update({ where: { id: c.req.param('id') }, data: await c.req.json() })
     return c.json({ code: 200, message: '更新成功', data: prize })
   })
   .delete('/admin/prizes/:id', authGuard, requirePermission('lottery:manage'), async (c) => {
-    const { prisma } = await import('@dotcms/db')
     await prisma.lotteryPrize.delete({ where: { id: c.req.param('id') } })
     return c.json({ code: 200, message: '删除成功' })
   })

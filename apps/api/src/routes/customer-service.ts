@@ -1,11 +1,11 @@
 import { Hono } from 'hono'
 import { authGuard, optionalAuth, requirePermission } from '../middleware/auth'
 import { AppError } from '../utils/errors'
+import { prisma } from '@dotcms/db'
 
 export const customerServiceRoutes = new Hono()
   // 创建会话
   .post('/session', optionalAuth, async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const user = c.get('user')
     const body = await c.req.json()
     const session = await prisma.customerServiceSession.create({
@@ -15,7 +15,6 @@ export const customerServiceRoutes = new Hono()
   })
   // 发送消息
   .post('/session/:sessionId/message', optionalAuth, async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const { content, msgType } = await c.req.json()
     const user = c.get('user')
     const message = await prisma.customerServiceMessage.create({
@@ -25,7 +24,6 @@ export const customerServiceRoutes = new Hono()
   })
   // 获取消息
   .get('/session/:sessionId/messages', optionalAuth, async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const messages = await prisma.customerServiceMessage.findMany({
       where: { sessionId: c.req.param('sessionId') },
       orderBy: { createdAt: 'asc' },
@@ -35,13 +33,11 @@ export const customerServiceRoutes = new Hono()
   })
   // 关闭会话
   .post('/session/:sessionId/close', optionalAuth, async (c) => {
-    const { prisma } = await import('@dotcms/db')
     await prisma.customerServiceSession.update({ where: { id: c.req.param('sessionId') }, data: { status: 2, closedAt: new Date() } })
     return c.json({ code: 200, message: '会话已关闭' })
   })
   // 管理 — 列表
   .get('/sessions', authGuard, requirePermission('cs:manage'), async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const page = Number(c.req.query('page') ?? 1)
     const status = c.req.query('status') ? Number(c.req.query('status')) : undefined
     const where: any = {}

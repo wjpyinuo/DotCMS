@@ -1,9 +1,9 @@
+import { prisma } from '@dotcms/db'
 import { Hono } from 'hono'
 import { authGuard } from '../middleware/auth'
 
 export const dashboardRoutes = new Hono()
   .get('/overview', authGuard, async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const today = new Date()
     today.setHours(0, 0, 0, 0)
 
@@ -21,7 +21,6 @@ export const dashboardRoutes = new Hono()
 
   .get('/trends', authGuard, async (c) => {
     // 返回最近 7 天趋势数据
-    const { prisma } = await import('@dotcms/db')
     const days = 7
     const trends = []
 

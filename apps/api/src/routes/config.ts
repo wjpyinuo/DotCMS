@@ -1,15 +1,14 @@
+import { prisma } from '@dotcms/db'
 import { Hono } from 'hono'
 import { authGuard, requirePermission } from '../middleware/auth'
 
 export const configRoutes = new Hono()
   .get('/', authGuard, async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const configs = await prisma.systemConfig.findMany({ orderBy: { group: 'asc' } })
     return c.json({ code: 200, data: configs })
   })
 
   .put('/', authGuard, requirePermission('config:manage'), async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const body = await c.req.json()
 
     const entries = Object.entries(body as Record<string, string>)

@@ -1,3 +1,4 @@
+import { prisma } from '@dotcms/db'
 /**
  * 认证中间件 — JWT 验证 + 权限检查
  */
@@ -72,7 +73,7 @@ export function requirePermission(...permissions: string[]) {
     const user = c.get('user')
     if (!user) throw AppError.unauthorized()
 
-    const { prisma } = await import('@dotcms/db')
+    
     const role = await prisma.role.findUnique({ where: { id: user.roleId } })
     if (!role) throw AppError.forbidden('角色不存在')
     if (role.isSystem) return next()

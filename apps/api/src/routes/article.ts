@@ -7,11 +7,11 @@ import { createArticleSchema, updateArticleSchema, articleQuerySchema, uuidParam
 import { authGuard, optionalAuth, requirePermission } from '../middleware/auth'
 import { AppError } from '../utils/errors'
 import type { ApiResponse, PaginatedResponse, Article } from '@dotcms/shared'
+import { prisma } from '@dotcms/db'
 
 export const articleRoutes = new Hono()
   // ========== 公开读取 ==========
   .get('/', optionalAuth, zValidator('query', articleQuerySchema), async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const { page, pageSize, categoryId, status, keyword, sortBy, sortOrder } = c.req.valid('query')
 
     const where: any = {}
@@ -50,7 +50,6 @@ export const articleRoutes = new Hono()
 
   // ========== 文章详情 ==========
   .get('/:id', optionalAuth, zValidator('param', uuidParamSchema), async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const { id } = c.req.valid('param')
 
     const article = await prisma.article.findUnique({
@@ -77,7 +76,6 @@ export const articleRoutes = new Hono()
 
   // ========== 创建文章 ==========
   .post('/', authGuard, requirePermission('article:create'), zValidator('json', createArticleSchema), async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const user = c.get('user')
     const body = c.req.valid('json')
 
@@ -117,7 +115,6 @@ export const articleRoutes = new Hono()
     zValidator('param', uuidParamSchema),
     zValidator('json', updateArticleSchema),
     async (c) => {
-      const { prisma } = await import('@dotcms/db')
       const { id } = c.req.valid('param')
       const body = c.req.valid('json')
 
@@ -146,7 +143,6 @@ export const articleRoutes = new Hono()
   .delete('/:id', authGuard, requirePermission('article:delete'),
     zValidator('param', uuidParamSchema),
     async (c) => {
-      const { prisma } = await import('@dotcms/db')
       const { id } = c.req.valid('param')
 
       const existing = await prisma.article.findUnique({ where: { id } })
@@ -159,7 +155,6 @@ export const articleRoutes = new Hono()
 
   // ========== 批量操作 ==========
   .post('/batch', authGuard, requirePermission('article:update'), async (c) => {
-    const { prisma } = await import('@dotcms/db')
     const { ids, action, value } = await c.req.json()
 
     if (!Array.isArray(ids) || ids.length === 0) throw AppError.badRequest('请选择文章')
