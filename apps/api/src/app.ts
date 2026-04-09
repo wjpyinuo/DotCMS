@@ -119,6 +119,7 @@ app.get('/api/csrf-token', csrfTokenEndpoint())
 
 // ========== OpenAPI 文档 ==========
 app.get('/api/openapi.json', (c) => c.json(getOpenApiSpec()))
+app.route('/api', openapiRoutes())
 
 // ========== 健康检查 ==========
 app.route('/health', healthRoutes)
