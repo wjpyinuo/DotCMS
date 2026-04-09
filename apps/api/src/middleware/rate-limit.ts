@@ -81,15 +81,28 @@ function getClientIp(c: Context): string {
 // ---- 通用 Key 生成 ----
 
 /**
- * 默认 key 生成器：IP + User-Agent 哈希
- * 减少同一 NAT 下不同用户被误限流，同时防止简单伪造
+ * 默认 key 生成器：认证用户用 userId:IP，匿名用户用 IP:UA
+ *
+ * 安全策略：
+ * - 认证用户：`userId:ip` — 同一用户的所有请求独立计数
+ * - 匿名用户：`ip:uaHash` — 防止同一 NAT 下误伤
+ * - UA 取哈希前 16 位，避免过长 key
  */
 function defaultKeyGenerator(c: Context): string {
   const ip = getClientIp(c)
+
+  // 尝试从 Context 获取已认证的用户 ID
+  try {
+    const user = c.get('user')
+    if (user?.id) {
+      return `uid:${user.id}:${ip}`
+    }
+  } catch { /* 未认证，降级 */ }
+
   const ua = c.req.header('user-agent') || ''
-  // 用 UA 的前 32 字符做区分（避免过长 key）
-  const uaShort = ua.slice(0, 32)
-  return `${ip}:${uaShort}`
+  // UA 哈希取前 16 字符做区分
+  const uaHash = Buffer.from(ua).toString('base64').slice(0, 16)
+  return `anon:${ip}:${uaHash}`
 }
 
 // ---- Redis 获取 ----
@@ -164,12 +177,28 @@ export function rateLimiter(opts: RateLimitOptions = { windowMs: 15 * 60 * 1000,
 
 /**
  * 严格限流 — 登录/注册/安装等敏感接口
- * 15 分钟内最多 15 次请求
+ * 15 分钟内最多 15 次请求（仅按 IP，因为这些接口没有 userId）
  */
 export function strictRateLimiter() {
   return rateLimiter({
     windowMs: 15 * 60 * 1000,
     max: 15,
     prefix: 'strict',
+    keyGenerator: (c: Context) => {
+      const ip = getClientIp(c)
+      return `ip:${ip}`
+    },
+  })
+}
+
+/**
+ * 用户级限流 — 已认证接口
+ * 每用户每分钟最多 N 次请求
+ */
+export function userRateLimiter(maxPerMinute = 60) {
+  return rateLimiter({
+    windowMs: 60 * 1000,
+    max: maxPerMinute,
+    prefix: 'user',
   })
 }
