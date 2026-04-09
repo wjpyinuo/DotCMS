@@ -1,10 +1,26 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import UnoCSS from 'unocss/vite'
+import AutoImport from 'unplugin-auto-import/vite'
+import Components from 'unplugin-vue-components/vite'
+import { AntDesignVueComponentResolver } from 'unplugin-vue-components/resolvers'
 import { resolve } from 'path'
 
 export default defineConfig({
-  plugins: [vue(), UnoCSS()],
+  plugins: [
+    vue(),
+    UnoCSS(),
+    // 自动导入 Vue/Router/Pinia API
+    AutoImport({
+      imports: ['vue', 'vue-router', 'pinia'],
+      dts: 'src/auto-imports.d.ts',
+    }),
+    // 自动导入 Ant Design Vue 组件
+    Components({
+      resolvers: [AntDesignVueComponentResolver()],
+      dts: 'src/components.d.ts',
+    }),
+  ],
   resolve: {
     alias: { '@': resolve(__dirname, 'src') },
   },
