@@ -190,6 +190,10 @@ async function bootstrap() {
   queue.start()
   startCleanupScheduler()
 
+  // 启动浏览量定时同步
+  const { startViewSync } = await import('./services/views-sync')
+  startViewSync()
+
   // 注册核心事件监听
   eventBus.on(HookEvents.ARTICLE_DELETE, 'cache-clear', async (data: any) => {
     const { getCache } = await import('./services/cache')
@@ -206,8 +210,8 @@ async function bootstrap() {
 bootstrap().catch(console.error)
 
 // 优雅关闭（调度器清理 — 具体关闭逻辑在 index.ts）
-process.on('SIGTERM', () => stopCleanupScheduler())
-process.on('SIGINT', () => stopCleanupScheduler())
+process.on('SIGTERM', () => { stopCleanupScheduler(); import('./services/views-sync').then(m => m.stopViewSync()) })
+process.on('SIGINT', () => { stopCleanupScheduler(); import('./services/views-sync').then(m => m.stopViewSync()) })
 
 export type AppType = typeof app
 export default app
