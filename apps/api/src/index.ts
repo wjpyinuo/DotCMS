@@ -1,6 +1,9 @@
 /**
  * 服务启动入口 — 带优雅关闭
+ *
+ * tracing.ts 必须最先加载（OTel 要求 monkey-patch 在其他 import 之前）
  */
+import './tracing'
 import { serve } from '@hono/node-server'
 import app from './app'
 import { logger } from './utils/logger'
