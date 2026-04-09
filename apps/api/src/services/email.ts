@@ -17,10 +17,10 @@ function getTransport(): Transporter {
   return transporter
 }
 
-export async function sendMail(to: string, subject: string, html: string) {
+export async function sendMail(to: string, subject: string, html: string): Promise<boolean> {
   if (!process.env.SMTP_HOST) {
     logger.warn('[Email] SMTP 未配置，跳过发送')
-    return
+    return false
   }
   try {
     await getTransport().sendMail({
@@ -30,11 +30,13 @@ export async function sendMail(to: string, subject: string, html: string) {
       html,
     })
     logger.info(`[Email] 已发送: ${to}`)
+    return true
   } catch (err) {
     logger.error('[Email] 发送失败:', err)
+    return false
   }
 }
 
-export async function sendWelcomeEmail(to: string, nickname: string) {
-  await sendMail(to, '欢迎注册！', `<h2>欢迎 ${nickname}！</h2><p>您的账号已创建成功。</p>`)
+export async function sendWelcomeEmail(to: string, nickname: string): Promise<boolean> {
+  return sendMail(to, '欢迎注册！', `<h2>欢迎 ${nickname}！</h2><p>您的账号已创建成功。</p>`)
 }
