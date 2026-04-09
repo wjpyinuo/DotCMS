@@ -54,6 +54,7 @@ export const MENU_CONFIG: MenuItem[] = [
       { key: 'navigations', label: 'menu.navigations', path: '/navigations', permissions: ['config:*'] },
       { key: 'roles', label: 'menu.roles', path: '/roles', permissions: ['config:*'] },
       { key: 'logs', label: 'menu.logs', path: '/logs', permissions: ['config:*'] },
+      { key: 'plugins', label: 'menu.plugins', path: '/plugins', permissions: ['config:*'] },
       { key: 'settings', label: 'menu.settings', path: '/settings', permissions: ['config:*'] },
     ],
   },
