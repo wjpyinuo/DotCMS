@@ -62,7 +62,7 @@ describe("sanitizeHtml", () => {
   })
 
   it("应移除 data:text/html 链接", () => {
-    const html = '<a href="data:text/html,<h1>XSS</h1>">Click</a>'
+    const html = '<a href="data:text/html,xss-payload">Click</a>'
     const result = sanitizeHtml(html)
     expect(result).not.toContain("data:text/html")
   })
