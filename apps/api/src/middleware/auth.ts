@@ -159,20 +159,24 @@ function extractToken(c: Context): string | null {
 export function setAuthCookies(c: Context, accessToken: string, refreshToken: string) {
   const isProd = process.env.NODE_ENV === 'production'
   const sameSite = isProd ? 'Strict' : 'Lax'
+  const secure = isProd ? 'Secure; ' : ''
 
   c.header('Set-Cookie', [
-    `access_token=${accessToken}; HttpOnly; ${isProd ? 'Secure; ' : ''}SameSite=${sameSite}; Path=/; Max-Age=${60 * 15}`,
-    `refresh_token=${refreshToken}; HttpOnly; ${isProd ? 'Secure; ' : ''}SameSite=${sameSite}; Path=/api/auth; Max-Age=${60 * 60 * 24 * 30}`,
+    `access_token=${accessToken}; HttpOnly; ${secure}SameSite=${sameSite}; Path=/; Max-Age=${60 * 15}`,
+    `refresh_token=${refreshToken}; HttpOnly; ${secure}SameSite=${sameSite}; Path=/api/auth; Max-Age=${60 * 60 * 24 * 30}`,
   ].join(', '))
 }
 
 /**
  * 清除认证 Cookie
+ * 注意：必须与 setAuthCookies 中的属性完全一致，否则浏览器可能忽略清除指令
  */
 export function clearAuthCookies(c: Context) {
+  const isProd = process.env.NODE_ENV === 'production'
+
   c.header('Set-Cookie', [
-    'access_token=; HttpOnly; Path=/; Max-Age=0',
-    'refresh_token=; HttpOnly; Path=/api/auth; Max-Age=0',
+    `access_token=; HttpOnly; ${isProd ? 'Secure; ' : ''}SameSite=Strict; Path=/; Max-Age=0`,
+    `refresh_token=; HttpOnly; ${isProd ? 'Secure; ' : ''}SameSite=Strict; Path=/api/auth; Max-Age=0`,
   ].join(', '))
 }
 
