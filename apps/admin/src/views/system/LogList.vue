@@ -1,17 +1,29 @@
 <template>
   <div>
-    <h2 class="text-2xl font-bold mb-6">操作日志</h2>
+    <h2 class="text-2xl font-bold mb-6">{{ t('log.title') }}</h2>
 
     <!-- 筛选 -->
     <div class="flex gap-4 mb-6">
-      <a-select v-model:value="filter.module" placeholder="模块" allowClear style="width: 150px" @change="loadData">
+      <a-select
+        v-model:value="filter.module"
+        :placeholder="t('log.module')"
+        allowClear
+        style="width: 150px"
+        @change="loadData"
+      >
         <a-select-option v-for="m in modules" :key="m" :value="m">{{ m }}</a-select-option>
       </a-select>
       <a-range-picker v-model:value="filter.dateRange" @change="loadData" />
     </div>
 
-    <a-table :columns="columns" :data-source="logs" :loading="loading" :pagination="pagination" row-key="id"
-      @change="handleTableChange">
+    <a-table
+      :columns="columns"
+      :data-source="logs"
+      :loading="loading"
+      :pagination="pagination"
+      row-key="id"
+      @change="handleTableChange"
+    >
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'detail'">
           <a-typography-text :ellipsis="{ tooltip: record.detail }" :content="record.detail" style="max-width: 300px" />
@@ -22,11 +34,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import { message } from 'ant-design-vue'
+import { useI18n } from 'vue-i18n'
 import api from '@/api'
-import dayjs from 'dayjs'
 
+const { t } = useI18n()
 const loading = ref(false)
 const logs = ref<any[]>([])
 const filter = reactive({ module: undefined as string | undefined, dateRange: null as any })
@@ -34,13 +47,13 @@ const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 
 const modules = ['install', 'auth', 'article', 'user', 'config', 'media', 'member', 'system']
 
-const columns = [
-  { title: '时间', dataIndex: 'createdAt', key: 'createdAt', width: 180 },
-  { title: '模块', dataIndex: 'module', key: 'module', width: 100 },
-  { title: '操作', dataIndex: 'action', key: 'action', width: 120 },
-  { title: '详情', dataIndex: 'detail', key: 'detail' },
-  { title: 'IP', dataIndex: 'ip', key: 'ip', width: 140 },
-]
+const columns = computed(() => [
+  { title: t('log.time'), dataIndex: 'createdAt', key: 'createdAt', width: 180 },
+  { title: t('log.module'), dataIndex: 'module', key: 'module', width: 100 },
+  { title: t('common.action'), dataIndex: 'action', key: 'action', width: 120 },
+  { title: t('log.detail'), dataIndex: 'detail', key: 'detail' },
+  { title: t('common.ip'), dataIndex: 'ip', key: 'ip', width: 140 },
+])
 
 onMounted(loadData)
 
@@ -56,8 +69,11 @@ async function loadData() {
     const res = await api.get('/logs', { params })
     logs.value = res.items || res.data?.items || []
     pagination.total = res.pagination?.total || res.data?.pagination?.total || 0
-  } catch { message.error('加载失败') }
-  finally { loading.value = false }
+  } catch {
+    message.error(t('log.loadFailed'))
+  } finally {
+    loading.value = false
+  }
 }
 
 function handleTableChange(p: any) {
