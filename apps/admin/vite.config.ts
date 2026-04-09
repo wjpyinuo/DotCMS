@@ -17,12 +17,14 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
+    minify: 'esbuild',
+    target: 'es2022',
+    chunkSizeWarningLimit: 1000,
     rollupOptions: {
       output: {
         manualChunks: {
           'vue-vendor': ['vue', 'vue-router', 'pinia'],
           'antd-vendor': ['ant-design-vue'],
-          'echarts-vendor': ['echarts', 'vue-echarts'],
         },
       },
     },
