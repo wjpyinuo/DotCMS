@@ -1,0 +1,1 @@
+*.{ts,vue,json,md,yml}: ['prettier --write']
