@@ -1,9 +1,9 @@
 <template>
   <div>
     <div class="flex items-center justify-between mb-6">
-      <h2 class="text-2xl font-bold">媒体库</h2>
+      <h2 class="text-2xl font-bold">{{ t('media.title') }}</h2>
       <a-upload :custom-upload="handleUpload" :show-upload-list="false">
-        <a-button type="primary">上传文件</a-button>
+        <a-button type="primary">{{ t('media.upload') }}</a-button>
       </a-upload>
     </div>
     <a-row :gutter="[16, 16]">
@@ -23,8 +23,10 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { message } from 'ant-design-vue'
+import { useI18n } from 'vue-i18n'
 import api from '@/api'
 
+const { t } = useI18n()
 const files = ref([])
 
 function formatSize(bytes: number) {
@@ -37,7 +39,7 @@ async function handleUpload(options: any) {
   const formData = new FormData()
   formData.append('file', options.file)
   await api.post('/media/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' } })
-  message.success('上传成功')
+  message.success(t('media.uploadSuccess'))
   fetchFiles()
 }
 
