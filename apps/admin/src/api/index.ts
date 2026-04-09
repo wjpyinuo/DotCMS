@@ -6,52 +6,88 @@
  *   - Token 刷新走 cookie 通道（无需 localStorage 存 refreshToken）
  *   - localStorage 仅作向后兼容降级
  *   - 统一错误处理 + 业务错误解包
+ *   - CSRF Token 自动获取与附带
  */
-import axios, { type AxiosRequestConfig } from 'axios'
+import axios from 'axios'
 
 const api = axios.create({
   baseURL: '/api',
   timeout: 15000,
-  withCredentials: true,  // 自动携带 httpOnly cookie
+  withCredentials: true, // 自动携带 httpOnly cookie
 })
 
-// ---- Token 管理（localStorage 降级） ----
+// ==================== Token 管理 ====================
 
 function getAccessToken(): string | null {
   return localStorage.getItem('token')
 }
 
-function saveTokens(accessToken: string, refreshToken: string) {
+export function saveTokens(accessToken: string, _refreshToken: string) {
   localStorage.setItem('token', accessToken)
-  // refreshToken 不再存 localStorage（走 cookie）
 }
 
-function clearTokens() {
+export function clearTokens() {
   localStorage.removeItem('token')
 }
 
-// ---- 请求拦截器 ----
+// ==================== CSRF Token 管理 ====================
 
-api.interceptors.request.use((config) => {
-  // 如果有 localStorage token 则附加（向后兼容）
-  // cookie 模式下由浏览器自动携带，不需要 header
+let csrfToken: string | null = null
+let csrfFetching: Promise<string> | null = null
+
+async function getCsrfToken(): Promise<string> {
+  if (csrfToken) return csrfToken
+  if (csrfFetching) return csrfFetching
+
+  csrfFetching = api
+    .get('/csrf-token')
+    .then((res) => {
+      // 拦截器已解包 → res 就是 { token }
+      csrfToken = (res as any).token || ''
+      csrfFetching = null
+      return csrfToken
+    })
+    .catch(() => {
+      csrfFetching = null
+      return ''
+    })
+
+  return csrfFetching
+}
+
+function resetCsrfToken() {
+  csrfToken = null
+}
+
+// ==================== 请求拦截器 ====================
+
+api.interceptors.request.use(async (config) => {
+  // 1. Authorization header（localStorage 向后兼容）
   const token = getAccessToken()
   if (token) config.headers.Authorization = `Bearer ${token}`
+
+  // 2. CSRF Token — 非安全方法自动附带
+  const method = (config.method || '').toUpperCase()
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    const csrf = await getCsrfToken()
+    if (csrf) config.headers['X-CSRF-Token'] = csrf
+  }
+
   return config
 })
 
-// ---- 响应拦截器 ----
+// ==================== 响应拦截器 ====================
 
 let isRefreshing = false
 let refreshSubscribers: Array<() => void> = []
 
 function onTokenRefreshed() {
-  refreshSubscribers.forEach(cb => cb())
+  refreshSubscribers.forEach((cb) => cb())
   refreshSubscribers = []
 }
 
 function addRefreshSubscriber(): Promise<void> {
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     refreshSubscribers.push(resolve)
   })
 }
@@ -73,23 +109,32 @@ api.interceptors.response.use(
     return body
   },
   async (err) => {
-    const originalRequest = err.config
+    const config = err.config
+    if (!config) return Promise.reject(err)
 
-    // 401 → 尝试刷新 Token（cookie 模式自动携带 refreshToken）
-    if (err.response?.status === 401 && !originalRequest._retry) {
+    // ---- 403 CSRF 失败 → 刷新 token 重试一次 ----
+    if (err.response?.status === 403 && !config._csrfRetried) {
+      config._csrfRetried = true
+      resetCsrfToken()
+      const csrf = await getCsrfToken()
+      if (csrf) {
+        config.headers['X-CSRF-Token'] = csrf
+        return api(config)
+      }
+    }
+
+    // ---- 401 Token 过期 → 尝试刷新 ----
+    if (err.response?.status === 401 && !config._retry) {
+      config._retry = true
+
       if (!isRefreshing) {
         isRefreshing = true
-        originalRequest._retry = true
-
         try {
-          // cookie 模式：POST /api/auth/refresh 不需要 body
-          // 服务端自动从 cookie 读取 refresh_token
+          // cookie 模式：refresh token 自动携带
           await axios.post('/api/auth/refresh', {}, { withCredentials: true })
           isRefreshing = false
           onTokenRefreshed()
-
-          // 重试原请求（新 token 已通过 cookie 设置）
-          return api(originalRequest)
+          return api(config)
         } catch {
           isRefreshing = false
           clearTokens()
@@ -98,82 +143,25 @@ api.interceptors.response.use(
         }
       }
 
-      if (isRefreshing) {
-        // 等待刷新完成
-        await addRefreshSubscriber()
-        return api(originalRequest)
-      }
-
-      // 跳转登录
-      clearTokens()
-      window.location.href = '/admin/login'
+      // 正在刷新 → 等待完成后重试
+      await addRefreshSubscriber()
+      return api(config)
     }
 
     return Promise.reject(err)
   },
 )
 
-/**
- * 退出登录
- */
+// ==================== 登出 ====================
+
 export async function logout() {
   try {
     await api.post('/auth/logout')
-  } catch { /* 忽略错误 */ }
+  } catch {
+    /* 忽略错误 */
+  }
   clearTokens()
   window.location.href = '/admin/login'
 }
-
-export { getAccessToken, saveTokens, clearTokens }
-
-// ---- CSRF Token 拦截器 ----
-let csrfToken: string | null = null
-let csrfFetching: Promise<string> | null = null
-
-async function getCsrfToken(): Promise<string> {
-  if (csrfToken) return csrfToken
-  if (csrfFetching) return csrfFetching
-
-  csrfFetching = api.get('/csrf-token').then(res => {
-    csrfToken = res.data?.token || res.token || ''
-    csrfFetching = null
-    return csrfToken
-  }).catch(() => {
-    csrfFetching = null
-    return ''
-  })
-
-  return csrfFetching
-}
-
-// 请求拦截器：非 GET 请求自动携带 CSRF Token
-instance.interceptors.request.use(async (config) => {
-  const method = (config.method || '').toUpperCase()
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
-    const token = await getCsrfToken()
-    if (token) {
-      config.headers['X-CSRF-Token'] = token
-    }
-  }
-  return config
-})
-
-// 响应拦截器：403 CSRF 错误时刷新 token 重试
-instance.interceptors.response.use(
-  (res) => res,
-  async (error) => {
-    const config = error.config
-    if (error.response?.status === 403 && !config._csrfRetried) {
-      config._csrfRetried = true
-      csrfToken = null
-      const token = await getCsrfToken()
-      if (token) {
-        config.headers['X-CSRF-Token'] = token
-        return instance(config)
-      }
-    }
-    return Promise.reject(error)
-  },
-)
 
 export default api
