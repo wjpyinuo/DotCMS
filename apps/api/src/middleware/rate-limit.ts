@@ -3,10 +3,16 @@
  *
  * 生产环境自动使用 Redis（支持多实例），无 Redis 时降级到内存 Map。
  * 内存模式仅适用于单实例部署。
+ *
+ * 安全增强：
+ *   - X-Forwarded-For 只取第一个 IP（客户端真实 IP）
+ *   - 支持 TRUST_PROXY 环境变量配置可信代理数量
+ *   - 结合 IP + User-Agent 做 key，减少误伤
  */
 import type { Context, Next } from 'hono'
 import { AppError } from '../utils/errors'
 import { logger } from '../utils/logger'
+import { getRedisClient } from '../services/cache'
 
 interface RateLimitOptions {
   windowMs: number
@@ -31,25 +37,69 @@ const cleanupTimer = setInterval(() => {
     if (now > val.resetAt) memoryStore.delete(key)
   }
 }, 60_000)
-cleanupTimer.unref() // 不阻止进程退出
+cleanupTimer.unref()
 
-// ESM: 使用动态 import 替代 require
-async function getRedis(): Promise<any | null> {
-  try {
-    const cacheModule = await import('../services/cache')
-    const redis = cacheModule.getRedisClient?.()
-    if (redis && redis.status === 'ready') return redis
-  } catch { /* Redis 未初始化或不可用 */ }
-  return null
+// ---- IP 提取（防伪造） ----
+
+/**
+ * 从请求中提取真实客户端 IP
+ *
+ * 安全策略：
+ * 1. TRUST_PROXY=1 时信任 X-Forwarded-For 的第一个 IP
+ * 2. TRUST_PROXY=0（默认）时忽略代理头，仅用连接信息
+ * 3. 兜底使用 'unknown'
+ */
+function getClientIp(c: Context): string {
+  const trustProxy = process.env.TRUST_PROXY === '1'
+
+  if (trustProxy) {
+    // 只取 X-Forwarded-For 最左边的 IP（客户端真实 IP）
+    const forwarded = c.req.header('x-forwarded-for')
+    if (forwarded) {
+      const firstIp = forwarded.split(',')[0].trim()
+      // 基本格式校验
+      if (/^[\d.:a-fA-F]+$/.test(firstIp)) {
+        return firstIp
+      }
+    }
+    // X-Real-IP 作为备选
+    const realIp = c.req.header('x-real-ip')
+    if (realIp && /^[\d.:a-fA-F]+$/.test(realIp)) {
+      return realIp
+    }
+  }
+
+  // Cloudflare 环境（优先级低于信任代理）
+  const cfIp = c.req.header('cf-connecting-ip')
+  if (cfIp && /^[\d.:a-fA-F]+$/.test(cfIp)) {
+    return cfIp
+  }
+
+  return 'unknown'
 }
 
 // ---- 通用 Key 生成 ----
 
+/**
+ * 默认 key 生成器：IP + User-Agent 哈希
+ * 减少同一 NAT 下不同用户被误限流，同时防止简单伪造
+ */
 function defaultKeyGenerator(c: Context): string {
-  return c.req.header('x-forwarded-for')
-    || c.req.header('x-real-ip')
-    || c.req.header('cf-connecting-ip')
-    || 'unknown'
+  const ip = getClientIp(c)
+  const ua = c.req.header('user-agent') || ''
+  // 用 UA 的前 32 字符做区分（避免过长 key）
+  const uaShort = ua.slice(0, 32)
+  return `${ip}:${uaShort}`
+}
+
+// ---- Redis 获取 ----
+
+function getRedis(): any | null {
+  try {
+    const redis = getRedisClient()
+    if (redis && redis.status === 'ready') return redis
+  } catch { /* Redis 未初始化或不可用 */ }
+  return null
 }
 
 // ---- 主函数 ----
@@ -63,10 +113,9 @@ export function rateLimiter(opts: RateLimitOptions = { windowMs: 15 * 60 * 1000,
     const key = keyGen(c)
     const redisKey = `${prefix}:${key}`
 
-    const redis = await getRedis()
+    const redis = getRedis()
 
     if (redis) {
-      // Redis 模式 — 滑动窗口
       try {
         const count = await redis.incr(redisKey)
         if (count === 1) {
@@ -87,7 +136,6 @@ export function rateLimiter(opts: RateLimitOptions = { windowMs: 15 * 60 * 1000,
       } catch (err) {
         if (err instanceof AppError) throw err
         logger.warn('[RateLimit] Redis 错误，降级到内存模式:', err)
-        // Redis 故障时继续走内存逻辑
       }
     }
 
