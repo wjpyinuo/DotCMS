@@ -4,10 +4,11 @@
  */
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
-import { logger } from 'hono/logger'
+import { logger as httpLogger } from 'hono/logger'
 import { requestId } from 'hono/request-id'
 import { secureHeaders } from 'hono/secure-headers'
 import { timing } from 'hono/timing'
+import { logContext } from './utils/logger'
 
 // ====== 路由 ======
 import { healthRoutes } from './routes/health'
@@ -63,6 +64,11 @@ const app = new Hono()
 // ========== 全局中间件 ==========
 app.use('*', timing())
 app.use('*', requestId())
+app.use('*', async (c, next) => {
+  const reqId = c.get('requestId') || c.req.header('x-request-id') || ''
+  const ip = c.req.header('x-forwarded-for') || c.req.header('x-real-ip') || ''
+  logContext.run({ requestId: reqId, ip }, () => next())
+})
 app.use('*', secureHeaders())
 app.use('*', cors({
   origin: (origin) => origin,
@@ -72,7 +78,7 @@ app.use('*', cors({
   exposeHeaders: ['X-Request-Id', 'X-Response-Time'],
   maxAge: 86400,
 }))
-app.use('*', logger())
+app.use('*', httpLogger())
 app.use('/api/*', rateLimiter())
 app.use('/api/*', sanitizeInput)
 app.use('/api/*', csrfGuard())
