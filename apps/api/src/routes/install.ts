@@ -77,6 +77,10 @@ function writeLockFile(meta: Record<string, unknown>) {
 function validateInstallToken(providedToken?: string): { ok: boolean; message?: string } {
   const requiredToken = process.env.INSTALL_TOKEN
   if (!requiredToken) {
+    // 生产环境强制要求 INSTALL_TOKEN，防止抢装攻击
+    if (process.env.NODE_ENV === "production") {
+      return { ok: false, message: "生产环境必须设置 INSTALL_TOKEN 环境变量，请配置后重试" }
+    }
     // 未设置 INSTALL_TOKEN → 允许无 Token 安装（开发环境友好）
     return { ok: true }
   }
