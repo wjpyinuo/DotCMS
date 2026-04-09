@@ -4,6 +4,7 @@ import UnoCSS from 'unocss/vite'
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { AntDesignVueComponentResolver } from 'unplugin-vue-components/resolvers'
+import { visualizer } from 'rollup-plugin-visualizer'
 import { resolve } from 'path'
 
 export default defineConfig({
@@ -15,10 +16,17 @@ export default defineConfig({
       imports: ['vue', 'vue-router', 'pinia'],
       dts: 'src/auto-imports.d.ts',
     }),
-    // 自动导入 Ant Design Vue 组件
+    // 自动导入 Ant Design Vue 组件（按需）
     Components({
       resolvers: [AntDesignVueComponentResolver()],
       dts: 'src/components.d.ts',
+    }),
+    // Bundle 分析（ANALYZE=true 时启用）
+    process.env.ANALYZE && visualizer({
+      open: true,
+      gzipSize: true,
+      brotliSize: true,
+      filename: 'dist/stats.html',
     }),
   ],
   resolve: {
@@ -38,9 +46,23 @@ export default defineConfig({
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
       output: {
-        manualChunks: {
-          'vue-vendor': ['vue', 'vue-router', 'pinia'],
-          'antd-vendor': ['ant-design-vue'],
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            // Vue 核心
+            if (id.includes('vue/') || id.includes('vue-router') || id.includes('pinia')) {
+              return 'vue-vendor'
+            }
+            // Ant Design（按组件自动 tree-shake，此处只分包）
+            if (id.includes('ant-design-vue')) {
+              return 'antd-vendor'
+            }
+            // ECharts 懒加载
+            if (id.includes('echarts')) {
+              return 'echarts-vendor'
+            }
+            // 其他第三方
+            return 'vendor'
+          }
         },
       },
     },
