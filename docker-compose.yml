@@ -117,8 +117,8 @@ services:
       db: { condition: service_healthy }
     environment:
       MYSQL_HOST: db
-      MYSQL_USER: root
-      MYSQL_PASS: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_USER: dotcms
+      MYSQL_PASS: ${MYSQL_PASSWORD}
       MYSQL_DB: cms
       CRON_TIME: "0 3 * * *"
       MAX_BACKUPS: 15
