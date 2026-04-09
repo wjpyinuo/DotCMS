@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v5
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v5
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -51,7 +51,7 @@ jobs:
           --health-retries=5
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v5
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -65,24 +65,39 @@ jobs:
         run: pnpm db:migrate:prod
         env:
           DATABASE_URL: mysql://root:test@localhost:3306/test
-      - run: pnpm test
+      - name: Run tests with coverage
+        run: pnpm --filter @dotcms/api test -- --coverage --coverage-reporter=lcov
         env:
           DATABASE_URL: mysql://root:test@localhost:3306/test
           JWT_SECRET: test-jwt-secret-for-ci-only-32chars!
           ENCRYPTION_KEY: test-encryption-key-for-ci-only-32!
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
+        with:
+          files: ./apps/api/coverage/lcov.info
+          flags: api
+          fail_ci_if_error: false
+        env:
+          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   build:
     runs-on: ubuntu-latest
     needs: test
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v5
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
+      - name: Check bundle size
+        uses: preactjs/compressed-size-action@v2
+        with:
+          pattern: 'apps/admin/dist/**/*.{js,css}'
+          strip-hash: "\\.(\\w{8})\\."
+        continue-on-error: true
       - uses: actions/upload-artifact@v4
         with:
           name: dist
