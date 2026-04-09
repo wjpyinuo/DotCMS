@@ -73,14 +73,14 @@ app.use('*', secureHeaders({
   contentSecurityPolicy: {
     defaultSrc: ["'self'"],
     scriptSrc: ["'self'"],
-    styleSrc: ["'self'", "'unsafe-inline'"],  // Ant Design 需要
+    styleSrc: ["'self'"],
     imgSrc: ["'self'", 'data:', 'https:'],
     connectSrc: ["'self'"],
     fontSrc: ["'self'", 'data:'],
     objectSrc: ["'none'"],
     frameAncestors: ["'none'"],
   },
-  crossOriginEmbedderPolicy: false,  // 兼容图片/媒体嵌入
+  crossOriginEmbedderPolicy: false,
   xFrameOptions: 'DENY',
   xContentTypeOptions: 'nosniff',
   referrerPolicy: 'strict-origin-when-cross-origin',
