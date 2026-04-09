@@ -1,29 +1,66 @@
 /**
  * 全局错误处理中间件
+ *
+ * 改进：
+ *   - 错误响应携带 requestId 便于排查
+ *   - 生产环境隐藏内部错误详情
+ *   - Zod 校验错误格式化为用户友好信息
+ *   - 记录请求路径和方法
  */
 import type { ErrorHandler } from 'hono'
 import { AppError } from '../utils/errors'
 import { logger } from '../utils/logger'
 
 export const errorHandler: ErrorHandler = (err, c) => {
+  const requestId = c.get('requestId') || c.req.header('x-request-id') || undefined
+
+  // 业务错误
   if (err instanceof AppError) {
+    logger.warn(`[${err.statusCode}] ${c.req.method} ${c.req.path} — ${err.message}`)
     return c.json(
-      { code: err.statusCode, message: err.message, error: err.code },
+      {
+        code: err.statusCode,
+        message: err.message,
+        error: err.code,
+        ...(requestId ? { requestId } : {}),
+      },
       err.statusCode as any,
     )
   }
 
   // Zod 校验错误
   if (err.name === 'ZodError') {
+    const issues = (err as any).issues?.map((i: any) => ({
+      field: i.path?.join('.') || '(root)',
+      message: i.message,
+    })) || []
     return c.json(
-      { code: 400, message: '参数校验失败', errors: (err as any).issues },
+      { code: 400, message: '参数校验失败', errors: issues, ...(requestId ? { requestId } : {}) },
       400,
     )
   }
 
-  logger.error('Unhandled error:', err)
+  // Prisma 错误
+  if ((err as any).code?.startsWith('P')) {
+    const prismaErr = err as any
+    if (prismaErr.code === 'P2002') {
+      return c.json({ code: 409, message: '数据已存在（唯一约束冲突）', ...(requestId ? { requestId } : {}) }, 409)
+    }
+    if (prismaErr.code === 'P2025') {
+      return c.json({ code: 404, message: '资源不存在', ...(requestId ? { requestId } : {}) }, 404)
+    }
+    logger.error(`[Prisma:${prismaErr.code}] ${c.req.method} ${c.req.path}:`, prismaErr.message)
+    return c.json({ code: 500, message: '数据库操作失败', ...(requestId ? { requestId } : {}) }, 500)
+  }
+
+  // 未知错误
+  logger.error(`Unhandled error ${c.req.method} ${c.req.path}:`, err)
   return c.json(
-    { code: 500, message: process.env.NODE_ENV === 'production' ? '服务器内部错误' : err.message },
+    {
+      code: 500,
+      message: process.env.NODE_ENV === 'production' ? '服务器内部错误' : err.message,
+      ...(requestId ? { requestId } : {}),
+    },
     500,
   )
 }
