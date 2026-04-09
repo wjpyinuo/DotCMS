@@ -1,13 +1,14 @@
 /**
- * 认证路由 — HTTP 适配层
+ * 认证路由 — HTTP 适配层（A3: 已解耦）
  *
- * 只做参数校验 + 调用 AuthService + Cookie 操作。
+ * Cookie 操作通过 auth-cookies 服务，不再依赖 middleware/auth.ts。
  * 业务逻辑全部在 AuthService 中。
  */
 import { Hono } from "hono"
 import { zValidator } from "@hono/zod-validator"
 import { loginSchema, registerSchema } from "@dotcms/shared/schemas"
-import { authGuard, setAuthCookies, clearAuthCookies, getCookie, generateDeviceFingerprint } from "../middleware/auth"
+import { authGuard, getSecret } from "../middleware/auth"
+import { setAuthCookies, clearAuthCookies, getCookie, generateDeviceFingerprint } from "../services/auth-cookies"
 import { strictRateLimiter } from "../middleware/rate-limit"
 import { authService } from "../services/domain/auth.service"
 import { AppError } from "../utils/errors"
@@ -16,7 +17,7 @@ import type { ApiResponse, LoginResponse } from "@dotcms/shared"
 export const authRoutes = new Hono()
   .post("/login", strictRateLimiter(), zValidator("json", loginSchema), async (c) => {
     const input = c.req.valid("json")
-    const fp = generateDeviceFingerprint(c)
+    const fp = generateDeviceFingerprint(c, getSecret())
     const { user, tokens } = await authService.login(input, fp)
 
     setAuthCookies(c, tokens.accessToken, tokens.refreshToken)
@@ -30,7 +31,7 @@ export const authRoutes = new Hono()
 
   .post("/register", strictRateLimiter(), zValidator("json", registerSchema), async (c) => {
     const input = c.req.valid("json")
-    const fp = generateDeviceFingerprint(c)
+    const fp = generateDeviceFingerprint(c, getSecret())
     const { user, tokens } = await authService.register(input, fp)
 
     setAuthCookies(c, tokens.accessToken, tokens.refreshToken)
@@ -69,7 +70,7 @@ export const authRoutes = new Hono()
     }
     if (!refreshToken) throw AppError.badRequest("缺少 refreshToken")
 
-    const fp = generateDeviceFingerprint(c)
+    const fp = generateDeviceFingerprint(c, getSecret())
     const tokens = await authService.refresh(refreshToken, fp)
     setAuthCookies(c, tokens.accessToken, tokens.refreshToken)
 
