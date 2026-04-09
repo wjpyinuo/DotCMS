@@ -34,6 +34,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'roles', name: 'Roles', component: () => import('@/views/system/RoleList.vue'), meta: { permissions: ['config:*'] } },
       { path: 'logs', name: 'Logs', component: () => import('@/views/system/LogList.vue'), meta: { permissions: ['config:*'] } },
       { path: 'settings', name: 'Settings', component: () => import('@/views/system/Settings.vue'), meta: { permissions: ['config:*'] } },
+      { path: 'plugins', name: 'PluginMarket', component: () => import('@/views/system/PluginMarket.vue'), meta: { permissions: ['config:*'] } },
     ],
   },
   // 403
