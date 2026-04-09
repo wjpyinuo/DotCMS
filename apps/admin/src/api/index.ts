@@ -1,25 +1,23 @@
 /**
  * Admin API 客户端
  *
+ * A5 重构:
+ *   - 默认导出保留 axios 客户端（向后兼容现有代码）
+ *   - 新增 `typedApi` 导出：类型安全的 fetch 客户端
+ *   - 新代码建议使用 typedApi，旧代码渐进迁移
+ *
  * 安全增强：
- *   - 启用 withCredentials 自动携带 httpOnly cookie
- *   - Token 刷新走 cookie 通道（无需 localStorage 存 refreshToken）
- *   - localStorage 仅作向后兼容降级
- *   - 统一错误处理 + 业务错误解包
+ *   - withCredentials 自动携带 httpOnly cookie
  *   - CSRF Token 自动获取与附带
  */
 import axios from 'axios'
+export { typedApi } from './typed-client'
 
 const api = axios.create({
   baseURL: '/api',
   timeout: 15000,
-  withCredentials: true, // 自动携带 httpOnly cookie
+  withCredentials: true,
 })
-
-// ==================== Token 管理 ====================
-
-// 纯 cookie 模式：不再使用 localStorage 存储 JWT
-// Authorization header 由 httpOnly cookie + withCredentials 自动处理
 
 // ==================== CSRF Token 管理 ====================
 
@@ -33,7 +31,6 @@ async function getCsrfToken(): Promise<string> {
   csrfFetching = api
     .get('/csrf-token')
     .then((res) => {
-      // 拦截器已解包 → res 就是 { token }
       csrfToken = (res as any).token || ''
       csrfFetching = null
       return csrfToken
@@ -46,23 +43,16 @@ async function getCsrfToken(): Promise<string> {
   return csrfFetching
 }
 
-function resetCsrfToken() {
-  csrfToken = null
-}
+function resetCsrfToken() { csrfToken = null }
 
 // ==================== 请求拦截器 ====================
 
 api.interceptors.request.use(async (config) => {
-  // 纯 cookie 模式：httpOnly cookie 自动携带（withCredentials: true）
-  // 无需手动设置 Authorization header
-
-  // CSRF Token — 非安全方法自动附带
   const method = (config.method || '').toUpperCase()
   if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
     const csrf = await getCsrfToken()
     if (csrf) config.headers['X-CSRF-Token'] = csrf
   }
-
   return config
 })
 
@@ -77,20 +67,14 @@ function onTokenRefreshed() {
 }
 
 function addRefreshSubscriber(): Promise<void> {
-  return new Promise((resolve) => {
-    refreshSubscribers.push(resolve)
-  })
+  return new Promise((resolve) => { refreshSubscribers.push(resolve) })
 }
 
 api.interceptors.response.use(
   (res) => {
-    // 统一解包：返回 { code, message, data } 中的 data
     const body = res.data
     if (body && typeof body === 'object' && 'code' in body) {
-      if (body.code >= 200 && body.code < 300) {
-        return body.data ?? body
-      }
-      // 业务错误（如 code: 400）
+      if (body.code >= 200 && body.code < 300) return body.data ?? body
       const err = new Error(body.message || 'Request failed') as any
       err.code = body.code
       err.response = res
@@ -102,25 +86,18 @@ api.interceptors.response.use(
     const config = err.config
     if (!config) return Promise.reject(err)
 
-    // ---- 403 CSRF 失败 → 刷新 token 重试一次 ----
     if (err.response?.status === 403 && !config._csrfRetried) {
       config._csrfRetried = true
       resetCsrfToken()
       const csrf = await getCsrfToken()
-      if (csrf) {
-        config.headers['X-CSRF-Token'] = csrf
-        return api(config)
-      }
+      if (csrf) { config.headers['X-CSRF-Token'] = csrf; return api(config) }
     }
 
-    // ---- 401 Token 过期 → 尝试刷新 ----
     if (err.response?.status === 401 && !config._retry) {
       config._retry = true
-
       if (!isRefreshing) {
         isRefreshing = true
         try {
-          // cookie 模式：refresh token 自动携带
           await axios.post('/api/auth/refresh', {}, { withCredentials: true })
           isRefreshing = false
           onTokenRefreshed()
@@ -131,8 +108,6 @@ api.interceptors.response.use(
           return Promise.reject(err)
         }
       }
-
-      // 正在刷新 → 等待完成后重试
       await addRefreshSubscriber()
       return api(config)
     }
@@ -144,12 +119,7 @@ api.interceptors.response.use(
 // ==================== 登出 ====================
 
 export async function logout() {
-  try {
-    await api.post('/auth/logout')
-  } catch {
-    /* 忽略错误 */
-  }
-  // 纯 cookie 模式：服务端 Set-Cookie Max-Age=0 负责清除
+  try { await api.post('/auth/logout') } catch { /* ignore */ }
   window.location.href = '/admin/login'
 }
 
