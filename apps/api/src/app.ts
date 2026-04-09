@@ -205,9 +205,9 @@ async function bootstrap() {
 
 bootstrap().catch(console.error)
 
-// 优雅关闭
-process.on('SIGTERM', async () => { stopCleanupScheduler(); process.exit(0) })
-process.on('SIGINT', async () => { stopCleanupScheduler(); process.exit(0) })
+// 优雅关闭（调度器清理 — 具体关闭逻辑在 index.ts）
+process.on('SIGTERM', () => stopCleanupScheduler())
+process.on('SIGINT', () => stopCleanupScheduler())
 
 export type AppType = typeof app
 export default app
