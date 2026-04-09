@@ -36,11 +36,19 @@ import { eventBus, HookEvents } from './services/events'
 import { loadPlugins } from './services/plugin-loader'
 import { metricsRoutes } from './services/metrics'
 
+// ====== DI 容器 ======
+import { container } from './container'
+import { prisma } from '@dotcms/db'
+
 // ====== 模块注册器 ======
 import { registerModules } from './module-registry'
 import path from 'node:path'
 
 const app = new Hono()
+
+// ========== 注册核心依赖 ==========
+container.registerInstance('prisma', prisma)
+container.register('logger', () => logger)
 
 // ========== 全局中间件 ==========
 app.use('*', timing())
@@ -133,6 +141,12 @@ async function bootstrap() {
   const queue = await initQueue()
   await queue.init()
   queue.start()
+
+  // 注册运行时服务到 DI 容器
+  const { getCache, getRedisClient } = await import('./services/cache')
+  container.registerInstance('cache', getCache())
+  container.registerInstance('redis', getRedisClient())
+
   startCleanupScheduler()
 
   const { startViewSync } = await import('./services/views-sync')
