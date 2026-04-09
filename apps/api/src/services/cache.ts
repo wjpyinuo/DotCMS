@@ -108,13 +108,31 @@ class MemoryCache implements CacheDriver {
   }
 }
 
+// ==================== Redis 类型定义 ====================
+
+/** 最小 Redis 客户端接口（覆盖实际使用的方法） */
+export interface RedisClient {
+  get(key: string): Promise<string | null>
+  set(key: string, value: string): Promise<'OK'>
+  setex(key: string, seconds: number, value: string): Promise<'OK'>
+  del(...keys: string[]): Promise<number>
+  keys(pattern: string): Promise<string[]>
+  exists(key: string): Promise<number>
+  incr(key: string): Promise<number>
+  expire(key: string, seconds: number): Promise<number>
+  ttl(key: string): Promise<number>
+  ping(): Promise<string>
+  quit(): Promise<'OK'>
+  status: string
+}
+
 // ==================== Redis 缓存 ====================
 
 class RedisCache implements CacheDriver {
   driverType = 'redis'
-  private redis: any
+  private redis: RedisClient
 
-  constructor(redis: any) {
+  constructor(redis: RedisClient) {
     this.redis = redis
   }
 
@@ -156,7 +174,7 @@ class RedisCache implements CacheDriver {
 
 // ==================== 初始化 ====================
 
-let redisClient: any = null
+let redisClient: RedisClient | null = null
 let cacheInstance: CacheDriver | null = null
 
 export async function initCache(): Promise<CacheDriver> {
@@ -172,8 +190,8 @@ export async function initCache(): Promise<CacheDriver> {
         retryStrategy: (times: number) => Math.min(times * 200, 5000),
       })
       await redis.ping()
-      redisClient = redis
-      cacheInstance = new RedisCache(redis)
+      redisClient = redis as unknown as RedisClient
+      cacheInstance = new RedisCache(redis as unknown as RedisClient)
       logger.info('[Cache] Redis 驱动已连接')
     } catch (err) {
       logger.warn('[Cache] Redis 连接失败，降级到内存缓存')
@@ -191,6 +209,6 @@ export function getCache(): CacheDriver {
   return cacheInstance
 }
 
-export function getRedisClient(): any | null {
+export function getRedisClient(): RedisClient | null {
   return redisClient
 }

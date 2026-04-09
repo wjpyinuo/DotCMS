@@ -12,7 +12,7 @@
 import type { Context, Next } from 'hono'
 import { AppError } from '../utils/errors'
 import { logger } from '../utils/logger'
-import { getRedisClient } from '../services/cache'
+import { getRedisClient, type RedisClient } from '../services/cache'
 
 interface RateLimitOptions {
   windowMs: number
@@ -94,7 +94,7 @@ function defaultKeyGenerator(c: Context): string {
 
 // ---- Redis 获取 ----
 
-function getRedis(): any | null {
+function getRedis(): RedisClient | null {
   try {
     const redis = getRedisClient()
     if (redis && redis.status === 'ready') return redis
