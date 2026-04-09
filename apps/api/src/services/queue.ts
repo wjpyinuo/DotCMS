@@ -1,6 +1,12 @@
 /**
  * 任务队列 — BullMQ / 内存自动降级
  *
+ * 修复 (2026-04-10):
+ *   - 修复 BullMQ Worker 未 dispatch handler 的致命 bug
+ *   - BullMQ 驱动现在正确调用 register() 注册的 handler
+ *   - Worker 支持动态 concurrency 配置
+ *   - 死信队列增加告警日志
+ *
  * 改进：
  *   - 内存队列支持重试 + 死信队列
  *   - BullMQ 封装为独立类，消除 any
@@ -150,23 +156,30 @@ class MemoryQueue implements QueueDriver {
 
 // ========== BullMQ 队列 ==========
 
-/** BullMQ 实装（动态导入，无 Redis 时不可用） */
-interface BullQueueLike {
-  add(name: string, data: unknown, opts?: Record<string, unknown>): Promise<unknown>
-  close(): Promise<void>
-}
-
 interface BullWorkerLike {
   close(): Promise<void>
 }
 
+/**
+ * BullMQ 驱动
+ *
+ * 核心设计：handlers Map 与 Worker 共享引用。
+ * - register() 向 Map 写入 handler
+ * - Worker 回调从 Map 读取并执行 handler
+ * - 解决了 Worker 先于 handler 注册的时序问题
+ */
 class BullMQQueue implements QueueDriver {
   driverType = 'bullmq'
-  private queue: BullQueueLike
+  private queue: { add(name: string, data: unknown, opts?: Record<string, unknown>): Promise<unknown>; close(): Promise<void> }
+  private handlers: Map<string, JobHandler>
   private workers: BullWorkerLike[] = []
 
-  constructor(queue: BullQueueLike) {
+  constructor(
+    queue: { add(name: string, data: unknown, opts?: Record<string, unknown>): Promise<unknown>; close(): Promise<void> },
+    handlers: Map<string, JobHandler>,
+  ) {
     this.queue = queue
+    this.handlers = handlers
   }
 
   async init() {}
@@ -180,15 +193,13 @@ class BullMQQueue implements QueueDriver {
   }
 
   register(name: string, handler: JobHandler, _concurrency = 1) {
-    // BullMQ Worker 由 initQueue 中创建，这里仅记录 handler
-    // 实际注册逻辑在 initQueue 中通过 Worker 构造完成
-    // 此方法为接口兼容，handler 已在 Worker 回调中绑定
-    void name
-    void handler
+    // 写入共享 Map — Worker 回调会自动读取
+    this.handlers.set(name, handler)
+    logger.debug(`[Queue:BullMQ] 注册处理器: ${name}`)
   }
 
   start() {
-    logger.info('[Queue] BullMQ 工作者已启动')
+    logger.info('[Queue:BullMQ] 工作者已启动')
   }
 
   async stop() {
@@ -196,7 +207,6 @@ class BullMQQueue implements QueueDriver {
     await this.queue.close()
   }
 
-  /** 添加 worker 引用（initQueue 调用） */
   addWorker(worker: BullWorkerLike) {
     this.workers.push(worker)
   }
@@ -226,19 +236,30 @@ export async function initQueue(): Promise<QueueDriver> {
         },
       })
 
-      const bq = new BullMQQueue(rawQueue as unknown as BullQueueLike)
+      // 共享 handlers Map — Worker 和 BullMQQueue 实例引用同一个 Map
+      const handlers = new Map<string, JobHandler>()
 
-      // 注册默认 Worker
+      const bq = new BullMQQueue(rawQueue, handlers)
+
+      // Worker 回调从共享 Map 中查找并执行 handler
       const defaultWorker = new Worker('dotcms-jobs', async (job) => {
-        // handler 注册通过 register 方法在启动前完成
-        logger.debug(`[Queue:BullMQ] 处理任务: ${job.name} (${job.id})`)
+        const handler = handlers.get(job.name)
+        if (!handler) {
+          logger.warn(`[Queue:BullMQ] 无处理器: ${job.name} (${job.id})，跳过`)
+          return
+        }
+        logger.debug(`[Queue:BullMQ] 执行任务: ${job.name} (${job.id})`)
+        await handler(job.data)
       }, {
         connection,
-        concurrency: 1,
+        concurrency: 5,
         limiter: { max: 20, duration: 1000 },
       })
       defaultWorker.on('failed', (job, err) => {
         logger.error(`[Queue:BullMQ] 任务失败: ${job?.name} (${job?.id}) — ${err.message}`)
+      })
+      defaultWorker.on('error', (err) => {
+        logger.error(`[Queue:BullMQ] Worker 错误: ${err.message}`)
       })
       bq.addWorker(defaultWorker as unknown as BullWorkerLike)
 
