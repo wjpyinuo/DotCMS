@@ -1,15 +1,34 @@
 /**
  * 认证路由
+ *
+ * 安全增强：
+ *   - 登录/注册同时设置 httpOnly cookie + 返回 token body
+ *   - 新增 /logout 端点清除 cookie
+ *   - 支持 cookie 模式的 refresh（无需 body 中传递 refreshToken）
  */
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import bcrypt from 'bcrypt'
+import jwt from 'jsonwebtoken'
 import { loginSchema, registerSchema } from '@dotcms/shared/schemas'
-import { authGuard, generateToken } from '../middleware/auth'
+import { authGuard, generateToken, setAuthCookies, clearAuthCookies } from '../middleware/auth'
 import { strictRateLimiter } from '../middleware/rate-limit'
 import { AppError } from '../utils/errors'
 import { prisma } from '@dotcms/db'
 import type { ApiResponse, LoginResponse } from '@dotcms/shared'
+
+function getSecret(): string {
+  const s = process.env.JWT_SECRET
+  if (!s) throw new Error('JWT_SECRET 未设置')
+  return s
+}
+
+function getCookie(c: any, name: string): string | null {
+  const cookieHeader = c.req.header('Cookie')
+  if (!cookieHeader) return null
+  const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`))
+  return match ? decodeURIComponent(match[1]) : null
+}
 
 export const authRoutes = new Hono()
   .post('/login', strictRateLimiter(), zValidator('json', loginSchema), async (c) => {
@@ -24,6 +43,10 @@ export const authRoutes = new Hono()
     if (user.status !== 1) throw AppError.forbidden('账号已被禁用')
 
     const tokens = generateToken(user)
+
+    // 设置 httpOnly cookie（浏览器端自动携带）
+    setAuthCookies(c, tokens.accessToken, tokens.refreshToken)
+
     return c.json<ApiResponse<LoginResponse>>({
       code: 200,
       message: '登录成功',
@@ -60,11 +83,20 @@ export const authRoutes = new Hono()
     })
 
     const tokens = generateToken(user)
+
+    // 设置 httpOnly cookie
+    setAuthCookies(c, tokens.accessToken, tokens.refreshToken)
+
     return c.json<ApiResponse<LoginResponse>>({
       code: 201,
       message: '注册成功',
       data: { ...tokens, user: { ...user, password: undefined } as any },
     }, 201)
+  })
+
+  .post('/logout', async (c) => {
+    clearAuthCookies(c)
+    return c.json({ code: 200, message: '已退出登录' })
   })
 
   .get('/me', authGuard, async (c) => {
@@ -80,12 +112,19 @@ export const authRoutes = new Hono()
   })
 
   .post('/refresh', async (c) => {
-    const jwt = await import('jsonwebtoken')
-    const { refreshToken } = await c.req.json()
+    // 支持两种来源：body JSON 或 httpOnly cookie
+    let refreshToken: string | undefined
+    try {
+      const body = await c.req.json()
+      refreshToken = body.refreshToken
+    } catch { /* body 为空，尝试 cookie */ }
+    if (!refreshToken) {
+      refreshToken = getCookie(c, 'refresh_token') ?? undefined
+    }
     if (!refreshToken) throw AppError.badRequest('缺少 refreshToken')
 
     try {
-      const decoded = jwt.verify(refreshToken, process.env.JWT_SECRET!, { issuer: 'dotcms' }) as any
+      const decoded = jwt.verify(refreshToken, getSecret(), { issuer: 'dotcms' }) as any
       if (decoded.type !== 'refresh') throw AppError.badRequest('请使用 Refresh Token')
 
       const user = await prisma.user.findUnique({
@@ -95,8 +134,13 @@ export const authRoutes = new Hono()
       if (!user || user.status !== 1) throw AppError.unauthorized('用户不存在或已禁用')
 
       const tokens = generateToken(user)
+
+      // 更新 cookie
+      setAuthCookies(c, tokens.accessToken, tokens.refreshToken)
+
       return c.json({ code: 200, message: '刷新成功', data: tokens })
-    } catch {
+    } catch (err) {
+      if (err instanceof AppError) throw err
       throw AppError.unauthorized('无效的 Refresh Token')
     }
   })

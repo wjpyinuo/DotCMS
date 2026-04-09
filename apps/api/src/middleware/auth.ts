@@ -1,6 +1,10 @@
 import { prisma } from '@dotcms/db'
 /**
  * 认证中间件 — JWT 验证 + 权限检查
+ *
+ * 安全增强：
+ *   - Token 来源：Authorization header → httpOnly cookie 双通道
+ *   - cookie 模式可防御 XSS 窃取 token
  */
 import type { Context, Next } from 'hono'
 import jwt from 'jsonwebtoken'
@@ -26,10 +30,50 @@ function getSecret(): string {
   return s
 }
 
+/**
+ * 从 Cookie 中提取指定值
+ */
+function getCookie(c: Context, name: string): string | null {
+  const cookieHeader = c.req.header('Cookie')
+  if (!cookieHeader) return null
+  const match = cookieHeader.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`))
+  return match ? decodeURIComponent(match[1]) : null
+}
+
+/**
+ * 提取 Token：优先 Authorization header，其次 httpOnly cookie
+ */
 function extractToken(c: Context): string | null {
+  // 1. Authorization header（API 客户端）
   const auth = c.req.header('Authorization')
   if (auth?.startsWith('Bearer ')) return auth.slice(7)
+  // 2. httpOnly cookie（浏览器）
+  const cookieToken = getCookie(c, 'access_token')
+  if (cookieToken) return cookieToken
   return null
+}
+
+/**
+ * 设置认证 Cookie
+ */
+export function setAuthCookies(c: Context, accessToken: string, refreshToken: string) {
+  const isProd = process.env.NODE_ENV === 'production'
+  const sameSite = isProd ? 'Strict' : 'Lax'
+
+  c.header('Set-Cookie', [
+    `access_token=${accessToken}; HttpOnly; ${isProd ? 'Secure; ' : ''}SameSite=${sameSite}; Path=/; Max-Age=${60 * 15}`,
+    `refresh_token=${refreshToken}; HttpOnly; ${isProd ? 'Secure; ' : ''}SameSite=${sameSite}; Path=/api/auth; Max-Age=${60 * 60 * 24 * 30}`,
+  ].join(', '))
+}
+
+/**
+ * 清除认证 Cookie
+ */
+export function clearAuthCookies(c: Context) {
+  c.header('Set-Cookie', [
+    'access_token=; HttpOnly; Path=/; Max-Age=0',
+    'refresh_token=; HttpOnly; Path=/api/auth; Max-Age=0',
+  ].join(', '))
 }
 
 /**
@@ -73,7 +117,6 @@ export function requirePermission(...permissions: string[]) {
     const user = c.get('user')
     if (!user) throw AppError.unauthorized()
 
-    
     const role = await prisma.role.findUnique({ where: { id: user.roleId } })
     if (!role) throw AppError.forbidden('角色不存在')
     if (role.isSystem) return next()
