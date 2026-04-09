@@ -3,15 +3,34 @@
  */
 import { z } from 'zod'
 
+// ========== 密码强度 ==========
+
+/**
+ * 密码强度校验（S3 安全加固）
+ * - 8~128 字符
+ * - 至少 1 个大写字母
+ * - 至少 1 个小写字母
+ * - 至少 1 个数字
+ * - 至少 1 个特殊字符（!@#$%^&*()_+\-=\[\]{}|;:,.<>?）
+ */
+export const passwordSchema = z
+  .string()
+  .min(8, '密码至少 8 个字符')
+  .max(128, '密码最多 128 个字符')
+  .regex(/[A-Z]/, '密码需包含至少 1 个大写字母')
+  .regex(/[a-z]/, '密码需包含至少 1 个小写字母')
+  .regex(/[0-9]/, '密码需包含至少 1 个数字')
+  .regex(/[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/, '密码需包含至少 1 个特殊字符')
+
 // ========== 用户 ==========
 export const loginSchema = z.object({
   username: z.string().min(3).max(50),
-  password: z.string().min(6).max(128),
+  password: z.string().min(1).max(128), // 登录不强制复杂度
 })
 
 export const registerSchema = z.object({
   username: z.string().min(3).max(50).regex(/^[a-zA-Z0-9_]+$/),
-  password: z.string().min(8).max(128),
+  password: passwordSchema, // 注册强制密码强度
   nickname: z.string().min(1).max(50),
   email: z.string().email().optional(),
   phone: z.string().regex(/^1[3-9]\d{9}$/).optional(),

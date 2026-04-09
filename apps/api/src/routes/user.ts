@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { authGuard, requirePermission, revokeAllUserTokens } from '../middleware/auth'
 import { AppError } from '../utils/errors'
 import { sanitizeText } from '../utils/sanitize'
+import { passwordSchema } from '@dotcms/shared/schemas'
 import bcrypt from 'bcrypt'
 
 // 用户安全查询字段（永远不返回 password）
@@ -16,7 +17,7 @@ const USER_SELECT = {
 
 const createUserSchema = z.object({
   username: z.string().min(3).max(50).regex(/^[a-zA-Z0-9_]+$/),
-  password: z.string().min(8).max(128),
+  password: passwordSchema,
   nickname: z.string().min(1).max(50),
   email: z.string().email().optional().or(z.literal('')),
   phone: z.string().max(20).optional().or(z.literal('')),
@@ -28,7 +29,7 @@ const updateUserSchema = z.object({
   email: z.string().email().optional().or(z.literal('')),
   phone: z.string().max(20).optional().or(z.literal('')),
   avatar: z.string().max(500).optional().or(z.literal('')),
-  password: z.string().min(8).max(128).optional(),
+  password: passwordSchema.optional(),
   roleId: z.string().uuid().optional(),
   status: z.number().int().min(0).max(1).optional(),
 })
