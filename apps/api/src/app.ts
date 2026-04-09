@@ -12,6 +12,7 @@ import { secureHeaders } from 'hono/secure-headers'
 import { timing } from 'hono/timing'
 import { logContext } from './utils/logger'
 import { logger } from './utils/logger'
+import crypto from 'node:crypto'
 
 // ====== Sentry ======
 import { initSentry, sentryMiddleware } from './services/sentry'
@@ -99,6 +100,18 @@ app.use(
 )
 app.use('*', httpLogger())
 
+// ========== 请求体大小限制 ==========
+app.use('/api/*', async (c, next) => {
+  const contentLength = c.req.header('content-length')
+  if (contentLength && parseInt(contentLength) > 1_048_576) {
+    // 1MB 限制（上传接口除外）
+    if (!c.req.path.startsWith('/api/v1/media') && !c.req.path.startsWith('/api/v1/import')) {
+      return c.json({ code: 413, message: '请求体过大（最大 1MB）' }, 413)
+    }
+  }
+  await next()
+})
+
 // ========== API 中间件 ==========
 app.use('/api/*', rateLimiter())
 app.use('/api/*', sanitizeInput)
@@ -132,6 +145,7 @@ registerModules(app, {
 
 // OAuth 路由单独挂载（无 v1 前缀，供回调使用）
 import { oauthRoutes } from './routes/oauth'
+app.use('/api/v1/oauth/*', strictRateLimiter())
 app.route('/api/v1/oauth', oauthRoutes)
 
 // ========== 404 & 错误处理 ==========
