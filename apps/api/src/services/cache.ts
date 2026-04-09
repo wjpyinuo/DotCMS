@@ -1,5 +1,10 @@
 /**
  * 缓存抽象层 — Redis / 内存自动降级
+ *
+ * 内存缓存特性：
+ *   - LRU 淘汰：超过 MAX_ENTRIES 时淘汰最久未访问的条目
+ *   - TTL 过期：惰性删除 + 定期清理
+ *   - 定量清理：避免单次清理阻塞过久
  */
 import { logger } from '../utils/logger'
 
@@ -14,24 +19,61 @@ interface CacheDriver {
   readonly driverType: string
 }
 
+// ==================== 内存缓存（LRU + 容量限制） ====================
+
+const MEMORY_CACHE_MAX = 10_000
+const CLEANUP_BATCH = 500 // 每次清理最多处理的条目数
+
 class MemoryCache implements CacheDriver {
   driverType = 'memory'
+
+  // 使用 Map 的插入顺序特性实现 LRU（每次 get 时 delete + re-set 移到末尾）
   private store = new Map<string, { value: string; expires: number }>()
 
+  private cleanupTimer: ReturnType<typeof setInterval>
+
+  constructor() {
+    // 定期清理过期条目（每 30 秒）
+    this.cleanupTimer = setInterval(() => this.cleanupExpired(), 30_000)
+    this.cleanupTimer.unref()
+  }
+
+  /** 惰性获取：过期则删除并返回 null */
   async get(key: string) {
     const entry = this.store.get(key)
     if (!entry) return null
-    if (entry.expires > 0 && Date.now() > entry.expires) { this.store.delete(key); return null }
+    if (entry.expires > 0 && Date.now() > entry.expires) {
+      this.store.delete(key)
+      return null
+    }
+    // LRU: 移到末尾（最近使用）
+    this.store.delete(key)
+    this.store.set(key, entry)
     return entry.value
   }
+
   async set(key: string, value: string, ttl?: number) {
+    // 如果已存在，先删除（更新位置）
+    this.store.delete(key)
+
+    // 超出容量 → 淘汰最久未使用的（Map 头部）
+    if (this.store.size >= MEMORY_CACHE_MAX) {
+      const oldestKey = this.store.keys().next().value!
+      this.store.delete(oldestKey)
+    }
+
     this.store.set(key, { value, expires: ttl ? Date.now() + ttl * 1000 : 0 })
   }
-  async delete(key: string) { this.store.delete(key) }
+
+  async delete(key: string) {
+    this.store.delete(key)
+  }
+
   async keys(pattern: string) {
     const regex = new RegExp('^' + pattern.replace(/\*/g, '.*') + '$')
-    return [...this.store.keys()].filter(k => regex.test(k))
+    return [...this.store.keys()].filter((k) => regex.test(k))
   }
+
   async remember<T>(key: string, ttl: number, fetcher: () => Promise<T>): Promise<T> {
     const cached = await this.get(key)
     if (cached) return JSON.parse(cached) as T
@@ -39,26 +81,61 @@ class MemoryCache implements CacheDriver {
     await this.set(key, JSON.stringify(value), ttl)
     return value
   }
-  async flush() { this.store.clear() }
-  async close() { this.store.clear() }
+
+  async flush() {
+    this.store.clear()
+  }
+
+  async close() {
+    clearInterval(this.cleanupTimer)
+    this.store.clear()
+  }
+
+  /** 定期清理过期条目（分批，避免阻塞） */
+  private cleanupExpired() {
+    const now = Date.now()
+    let cleaned = 0
+    for (const [key, entry] of this.store) {
+      if (cleaned >= CLEANUP_BATCH) break
+      if (entry.expires > 0 && now > entry.expires) {
+        this.store.delete(key)
+        cleaned++
+      }
+    }
+    if (cleaned > 0) {
+      logger.debug(`[Cache:Memory] 清理 ${cleaned} 个过期条目，当前 ${this.store.size} 条`)
+    }
+  }
 }
+
+// ==================== Redis 缓存 ====================
 
 class RedisCache implements CacheDriver {
   driverType = 'redis'
   private redis: any
 
-  constructor(redis: any) { this.redis = redis }
+  constructor(redis: any) {
+    this.redis = redis
+  }
 
-  async get(key: string) { return this.redis.get(`dotcms:${key}`) }
+  async get(key: string) {
+    return this.redis.get(`dotcms:${key}`)
+  }
+
   async set(key: string, value: string, ttl?: number) {
     if (ttl) await this.redis.setex(`dotcms:${key}`, ttl, value)
     else await this.redis.set(`dotcms:${key}`, value)
   }
-  async delete(key: string) { await this.redis.del(`dotcms:${key}`) }
+
+  async delete(key: string) {
+    await this.redis.del(`dotcms:${key}`)
+  }
+
   async keys(pattern: string) {
     const keys = await this.redis.keys(`dotcms:${pattern}`)
     return keys.map((k: string) => k.replace('dotcms:', ''))
   }
+
   async remember<T>(key: string, ttl: number, fetcher: () => Promise<T>): Promise<T> {
     const cached = await this.get(key)
     if (cached) return JSON.parse(cached) as T
@@ -66,15 +143,20 @@ class RedisCache implements CacheDriver {
     await this.set(key, JSON.stringify(value), ttl)
     return value
   }
+
   async flush() {
     const keys = await this.redis.keys('dotcms:*')
     if (keys.length) await this.redis.del(...keys)
   }
-  async close() { await this.redis.quit() }
+
+  async close() {
+    await this.redis.quit()
+  }
 }
 
-let redisClient: any = null
+// ==================== 初始化 ====================
 
+let redisClient: any = null
 let cacheInstance: CacheDriver | null = null
 
 export async function initCache(): Promise<CacheDriver> {
@@ -84,7 +166,11 @@ export async function initCache(): Promise<CacheDriver> {
   if (redisUrl) {
     try {
       const { default: Redis } = await import('ioredis')
-      const redis = new Redis(redisUrl, { maxRetriesPerRequest: 3 })
+      const redis = new Redis(redisUrl, {
+        maxRetriesPerRequest: 3,
+        enableReadyCheck: true,
+        retryStrategy: (times: number) => Math.min(times * 200, 5000),
+      })
       await redis.ping()
       redisClient = redis
       cacheInstance = new RedisCache(redis)
@@ -105,9 +191,6 @@ export function getCache(): CacheDriver {
   return cacheInstance
 }
 
-/**
- * 获取原始 Redis 客户端实例（仅当 Redis 可用时返回，否则 null）
- */
 export function getRedisClient(): any | null {
   return redisClient
 }
