@@ -1,0 +1,36 @@
+{
+  "name": "@dotcms/admin",
+  "version": "4.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@dotcms/shared": "workspace:*",
+    "ant-design-vue": "^4.2.6",
+    "@ant-design/icons-vue": "^7.0.1",
+    "vue": "^3.5.32",
+    "vue-router": "^5.0.5",
+    "pinia": "^3.0.4",
+    "axios": "^1.15.0",
+    "dayjs": "^1.11.20",
+    "@tiptap/vue-3": "^3.22.3",
+    "@tiptap/starter-kit": "^3.22.3",
+    "echarts": "^6.0.0",
+    "vue-echarts": "^8.0.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.5",
+    "vite": "^8.0.7",
+    "typescript": "^6.0.2",
+    "vue-tsc": "^3.2.6",
+    "unocss": "^66.6.8",
+    "@unocss/preset-uno": "^66.6.8",
+    "@unocss/preset-attributify": "^66.6.8",
+    "@unocss/preset-icons": "^66.6.8"
+  }
+}

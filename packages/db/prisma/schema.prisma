@@ -1,0 +1,643 @@
+// DotCMS v3 — Prisma Schema
+// 数据库：MySQL 8.4 / SQLite (开发)
+
+generator client {
+  provider = "prisma-client"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ========== 用户与权限 ==========
+
+model User {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  username  String   @unique @db.VarChar(50)
+  password  String   @db.VarChar(255)
+  nickname  String   @db.VarChar(100)
+  email     String   @default("") @db.VarChar(255)
+  phone     String   @default("") @db.VarChar(20)
+  avatar    String   @default("") @db.VarChar(500)
+  roleId    String   @db.VarChar(36)
+  role      Role     @relation(fields: [roleId], references: [id])
+  status    Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  articles  Article[]
+  comments  Comment[]
+  favorites Favorite[]
+  messages  Message[]
+  inquiries Inquiry[]
+
+  @@index([username])
+  @@index([email])
+  @@index([status])
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  name        String   @unique @db.VarChar(50)
+  slug        String   @unique @db.VarChar(50)
+  permissions Json     @default("[]")
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users User[]
+
+  @@map("roles")
+}
+
+// ========== 内容管理 ==========
+
+model Article {
+  id           String    @id @default(uuid()) @db.VarChar(36)
+  title        String    @db.VarChar(200)
+  slug         String    @unique @db.VarChar(200)
+  excerpt      String    @default("") @db.Text
+  content      String    @db.LongText
+  cover        String    @default("") @db.VarChar(500)
+  categoryId   String?   @db.VarChar(36)
+  category     Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  authorId     String    @db.VarChar(36)
+  author       User      @relation(fields: [authorId], references: [id])
+  status       Int       @default(0)
+  isTop        Boolean   @default(false)
+  isRecommend  Boolean   @default(false)
+  viewCount    Int       @default(0)
+  seoTitle     String    @default("") @db.VarChar(100)
+  seoKeywords  String    @default("") @db.VarChar(200)
+  seoDesc      String    @default("") @db.VarChar(500)
+  publishedAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  tags       Tag[]
+  comments   Comment[]
+  favorites  Favorite[]
+  skus       ProductSku[]
+
+  @@index([status])
+  @@index([categoryId])
+  @@index([authorId])
+  @@index([slug])
+  @@index([isTop, isRecommend])
+  @@index([publishedAt])
+  @@map("articles")
+}
+
+model Category {
+  id          String     @id @default(uuid()) @db.VarChar(36)
+  name        String     @db.VarChar(100)
+  slug        String     @unique @db.VarChar(100)
+  parentId    String?    @db.VarChar(36)
+  type        String     @default("article") @db.VarChar(20)
+  cover       String     @default("") @db.VarChar(500)
+  description String     @default("") @db.Text
+  sortOrder   Int        @default(0)
+  seoTitle    String     @default("") @db.VarChar(100)
+  seoKeywords String     @default("") @db.VarChar(200)
+  seoDesc     String     @default("") @db.VarChar(500)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  articles Article[]
+
+  @@index([type])
+  @@index([parentId])
+  @@map("categories")
+}
+
+model Tag {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  name      String   @unique @db.VarChar(50)
+  slug      String   @unique @db.VarChar(50)
+  color     String   @default("") @db.VarChar(20)
+  createdAt DateTime @default(now())
+
+  articles Article[]
+
+  @@map("tags")
+}
+
+model Page {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  title       String   @db.VarChar(200)
+  slug        String   @unique @db.VarChar(200)
+  content     String   @db.LongText
+  cover       String   @default("") @db.VarChar(500)
+  status      Int      @default(0)
+  isHome      Boolean  @default(false)
+  seoTitle    String   @default("") @db.VarChar(100)
+  seoKeywords String   @default("") @db.VarChar(200)
+  seoDesc     String   @default("") @db.VarChar(500)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status])
+  @@index([slug])
+  @@map("pages")
+}
+
+// ========== 产品 ==========
+
+model ProductSku {
+  id        String @id @default(uuid()) @db.VarChar(36)
+  articleId String @db.VarChar(36)
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  name      String @default("") @db.VarChar(200)
+  price     Float  @default(0)
+  stock     Int    @default(0)
+  attrs     Json   @default("{}")
+  isActive  Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([articleId])
+  @@map("product_skus")
+}
+
+// ========== 社交 ==========
+
+model Comment {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  articleId String   @db.VarChar(36)
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  userId    String   @db.VarChar(36)
+  user      User     @relation(fields: [userId], references: [id])
+  parentId  String?  @db.VarChar(36)
+  content   String   @db.Text
+  status    Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([articleId])
+  @@index([userId])
+  @@index([status])
+  @@map("comments")
+}
+
+model Favorite {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  userId    String   @db.VarChar(36)
+  user      User     @relation(fields: [userId], references: [id])
+  articleId String   @db.VarChar(36)
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, articleId])
+  @@map("favorites")
+}
+
+model Inquiry {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  userId    String?  @db.VarChar(36)
+  user      User?    @relation(fields: [userId], references: [id])
+  name      String   @db.VarChar(100)
+  phone     String   @db.VarChar(20)
+  email     String   @default("") @db.VarChar(255)
+  company   String   @default("") @db.VarChar(200)
+  content   String   @db.Text
+  articleId String?  @db.VarChar(36)
+  status    Int      @default(0)
+  reply     String   @default("") @db.Text
+  repliedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status])
+  @@index([userId])
+  @@map("inquiries")
+}
+
+// ========== 会员系统 ==========
+
+model Message {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  userId    String   @db.VarChar(36)
+  user      User     @relation(fields: [userId], references: [id])
+  title     String   @db.VarChar(200)
+  content   String   @db.Text
+  type      String   @default("system") @db.VarChar(20)
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+  @@map("messages")
+}
+
+model PointLog {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  userId    String   @db.VarChar(36)
+  amount    Int
+  reason    String   @db.VarChar(200)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("point_logs")
+}
+
+// ========== 媒体 ==========
+
+model Media {
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  filename     String   @db.VarChar(255)
+  originalName String   @db.VarChar(255)
+  mimeType     String   @db.VarChar(100)
+  size         Int
+  url          String   @db.VarChar(500)
+  width        Int?
+  height       Int?
+  uploaderId   String   @db.VarChar(36)
+  createdAt    DateTime @default(now())
+
+  @@index([mimeType])
+  @@index([uploaderId])
+  @@map("media")
+}
+
+// ========== 导航 ==========
+
+model Navigation {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  name      String   @db.VarChar(50)
+  location  String   @default("header") @db.VarChar(20)
+  items     Json     @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("navigations")
+}
+
+// ========== SEO ==========
+
+model Redirect {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  source     String   @unique @db.VarChar(500)
+  target     String   @db.VarChar(500)
+  statusCode Int      @default(301)
+  isActive   Boolean  @default(true)
+  hitCount   Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([isActive])
+  @@map("redirects")
+}
+
+// ========== 系统 ==========
+
+model SystemConfig {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  key       String   @unique @db.VarChar(100)
+  value     String   @db.Text
+  group     String   @default("general") @db.VarChar(50)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([group])
+  @@map("system_configs")
+}
+
+model OperationLog {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  userId    String?  @db.VarChar(36)
+  module    String   @db.VarChar(50)
+  action    String   @db.VarChar(50)
+  detail    String   @default("") @db.Text
+  ip        String   @default("") @db.VarChar(50)
+  userAgent String   @default("") @db.VarChar(500)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([module])
+  @@index([createdAt])
+  @@map("operation_logs")
+}
+
+model Link {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  name      String   @db.VarChar(100)
+  url       String   @db.VarChar(500)
+  logo      String   @default("") @db.VarChar(500)
+  sortOrder Int      @default(0)
+  status    Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("links")
+}
+
+// ========== 表单系统 ==========
+
+model Form {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  name        String   @db.VarChar(200)
+  slug        String   @unique @db.VarChar(100)
+  description String   @default("") @db.Text
+  fields      Json     @default("[]")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  submissions FormSubmission[]
+
+  @@map("forms")
+}
+
+model FormSubmission {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  formId    String   @db.VarChar(36)
+  form      Form     @relation(fields: [formId], references: [id], onDelete: Cascade)
+  data      Json
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([formId])
+  @@map("form_submissions")
+}
+
+// ========== OAuth 社交登录 ==========
+
+model OAuthAccount {
+  id            String   @id @default(uuid()) @db.VarChar(36)
+  userId        String   @db.VarChar(36)
+  provider      String   @db.VarChar(20)
+  providerId    String   @db.VarChar(100)
+  providerData  Json     @default("{}")
+  createdAt     DateTime @default(now())
+
+  @@unique([provider, providerId])
+  @@index([userId])
+  @@map("oauth_accounts")
+}
+
+// ========== 在线客服 ==========
+
+model CustomerServiceSession {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  visitorName String   @default("") @db.VarChar(100)
+  visitorIp   String   @default("") @db.VarChar(50)
+  visitorInfo Json     @default("{}")
+  userId      String?  @db.VarChar(36)
+  status      Int      @default(0)
+  channel     String   @default("web") @db.VarChar(20)
+  aiEnabled   Boolean  @default(true)
+  aiProvider  String   @default("mimo") @db.VarChar(20)
+  agentId     String?  @db.VarChar(36)
+  rating      Int?
+  closedAt    DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  messages CustomerServiceMessage[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("customer_service_sessions")
+}
+
+model CustomerServiceMessage {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  sessionId String   @db.VarChar(36)
+  session   CustomerServiceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sender    String   @db.VarChar(20)
+  content   String   @db.Text
+  msgType   String   @default("text") @db.VarChar(20)
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([sessionId, createdAt])
+  @@map("customer_service_messages")
+}
+
+// ========== 抽奖系统 ==========
+
+model LotteryActivity {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  name        String   @db.VarChar(200)
+  description String   @default("") @db.Text
+  type        String   @default("wheel") @db.VarChar(20)
+  cover       String   @default("") @db.VarChar(500)
+  status      Int      @default(0)
+  startTime   DateTime?
+  endTime     DateTime?
+  dailyLimit  Int      @default(0)
+  totalLimit  Int      @default(0)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  prizes  LotteryPrize[]
+  draws   LotteryDraw[]
+  records LotteryRecord[]
+
+  @@index([status])
+  @@map("lottery_activities")
+}
+
+model LotteryPrize {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  activityId  String   @db.VarChar(36)
+  activity    LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  name        String   @db.VarChar(100)
+  image       String   @default("") @db.VarChar(500)
+  level       String   @default("") @db.VarChar(20)
+  type        String   @default("virtual") @db.VarChar(20)
+  value       String   @default("") @db.VarChar(200)
+  probability Float    @default(0)
+  stock       Int      @default(0)
+  drawn       Int      @default(0)
+  dailyLimit  Int      @default(0)
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  records LotteryRecord[]
+
+  @@index([activityId])
+  @@map("lottery_prizes")
+}
+
+model LotteryDraw {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  activityId String   @db.VarChar(36)
+  activity   LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  userId     String   @db.VarChar(36)
+  drawCount  Int      @default(1)
+  prizeId    String?  @db.VarChar(36)
+  prizeName  String   @default("") @db.VarChar(100)
+  isWin      Boolean  @default(false)
+  ip         String   @default("") @db.VarChar(50)
+  createdAt  DateTime @default(now())
+
+  @@index([activityId, userId])
+  @@index([userId])
+  @@map("lottery_draws")
+}
+
+model LotteryRecord {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  activityId String   @db.VarChar(36)
+  activity   LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  prizeId    String?  @db.VarChar(36)
+  prize      LotteryPrize? @relation(fields: [prizeId], references: [id], onDelete: SetNull)
+  userId     String   @db.VarChar(36)
+  prizeName  String   @default("") @db.VarChar(100)
+  prizeType  String   @default("") @db.VarChar(20)
+  prizeValue String   @default("") @db.VarChar(200)
+  status     Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@index([activityId, status])
+  @@index([userId])
+  @@map("lottery_records")
+}
+
+// ========== Webhook ==========
+
+model Webhook {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  name      String   @db.VarChar(100)
+  url       String   @db.VarChar(500)
+  secret    String   @default("") @db.VarChar(255)
+  events    Json     @default("[]")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("webhooks")
+}
+
+// ========== 文章版本控制 ==========
+
+model ArticleRevision {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  articleId String   @db.VarChar(36)
+  version   Int
+  title     String   @db.VarChar(200)
+  content   String   @db.LongText
+  excerpt   String   @default("") @db.Text
+  authorId  String   @db.VarChar(36)
+  createdAt DateTime @default(now())
+
+  @@unique([articleId, version])
+  @@index([articleId])
+  @@map("article_revisions")
+}
+
+// ========== 内容关联 ==========
+
+model ContentRelation {
+  id           String   @id @default(uuid()) @db.VarChar(36)
+  sourceType   String   @db.VarChar(50)
+  sourceId     String   @db.VarChar(36)
+  targetType   String   @db.VarChar(50)
+  targetId     String   @db.VarChar(36)
+  relationType String   @default("related") @db.VarChar(50)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  @@index([sourceType, sourceId])
+  @@index([targetType, targetId])
+  @@map("content_relations")
+}
+
+// ========== 自定义内容模型 ==========
+
+model ContentModel {
+  id          String            @id @default(uuid()) @db.VarChar(36)
+  name        String            @db.VarChar(100)
+  slug        String            @unique @db.VarChar(100)
+  description String            @default("") @db.Text
+  icon        String            @default("") @db.VarChar(50)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  fields  ContentModelField[]
+  entries ContentEntry[]
+
+  @@map("content_models")
+}
+
+model ContentModelField {
+  id        String        @id @default(uuid()) @db.VarChar(36)
+  modelId   String        @db.VarChar(36)
+  model     ContentModel  @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  name      String        @db.VarChar(50)
+  label     String        @db.VarChar(100)
+  type      String        @default("text") @db.VarChar(20)
+  required  Boolean       @default(false)
+  options   Json          @default("{}")
+  sortOrder Int           @default(0)
+  createdAt DateTime      @default(now())
+
+  @@index([modelId])
+  @@map("content_model_fields")
+}
+
+model ContentEntry {
+  id        String       @id @default(uuid()) @db.VarChar(36)
+  modelId   String       @db.VarChar(36)
+  model     ContentModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  data      Json
+  status    Int          @default(1)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([modelId])
+  @@index([status])
+  @@map("content_entries")
+}
+
+// ========== 产品属性 ==========
+
+model ProductAttribute {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  name      String   @db.VarChar(50)
+  type      String   @default("text") @db.VarChar(20)
+  options   Json     @default("[]")
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("product_attributes")
+}
+
+// ========== 插件 ==========
+
+model Plugin {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  name      String   @db.VarChar(100)
+  slug      String   @unique @db.VarChar(100)
+  version   String   @default("3.0.0") @db.VarChar(20)
+  config    Json     @default("{}")
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("plugins")
+}
+
+// ========== 多语言翻译 ==========
+
+model Translation {
+  id          String   @id @default(uuid()) @db.VarChar(36)
+  contentType String   @db.VarChar(50)
+  contentId   String   @db.VarChar(36)
+  locale      String   @db.VarChar(10)
+  title       String   @default("") @db.VarChar(500)
+  content     String   @default("") @db.LongText
+  excerpt     String   @default("") @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([contentType, contentId, locale])
+  @@index([contentType, contentId])
+  @@map("translations")
+}

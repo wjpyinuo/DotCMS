@@ -1,0 +1,41 @@
+{
+  "name": "dotcms",
+  "version": "4.0.0",
+  "private": true,
+  "description": "DotCMS — 企业级智能建站系统 v4 (Nuxt 4 + Vue Router 5 + Pinia 3)",
+  "type": "module",
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "start": "turbo start",
+    "test": "turbo test",
+    "lint": "eslint . --ext .ts,.tsx,.vue",
+    "lint:fix": "eslint . --ext .ts,.tsx,.vue --fix",
+    "format": "prettier --write \"apps/**/*.{ts,vue}\" \"packages/**/*.ts\" \"plugins/**/*.ts\"",
+    "format:check": "prettier --check \"apps/**/*.{ts,vue}\" \"packages/**/*.ts\" \"plugins/**/*.ts\"",
+    "typecheck": "turbo typecheck",
+    "db:generate": "pnpm --filter @dotcms/db generate",
+    "db:push": "pnpm --filter @dotcms/db push",
+    "db:migrate": "pnpm --filter @dotcms/db migrate",
+    "db:migrate:prod": "pnpm --filter @dotcms/db migrate:prod",
+    "db:seed": "pnpm --filter @dotcms/db seed",
+    "db:studio": "pnpm --filter @dotcms/db studio",
+    "admin:build": "pnpm --filter @dotcms/admin build",
+    "docker:build": "docker compose build",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@typescript-eslint/eslint-plugin": "^8.58.1",
+    "@typescript-eslint/parser": "^8.58.1",
+    "eslint": "^10.2.0",
+    "prettier": "^3.8.1",
+    "turbo": "^2.9.5",
+    "typescript": "^6.0.2"
+  },
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

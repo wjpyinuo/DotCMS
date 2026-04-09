@@ -1,0 +1,1 @@
+{ "name": "SEO Sitemap 自动生成", "slug": "seo-sitemap", "version": "3.0.0", "main": "index.ts", "hooks": ["article.create","article.update","article.delete"] }

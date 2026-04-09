@@ -1,0 +1,1 @@
+{ "name": "操作日志增强", "slug": "activity-logger", "version": "3.0.0", "main": "index.ts", "hooks": ["article.create","article.update","article.delete","user.register","user.login","comment.create","inquiry.create"] }
