@@ -198,6 +198,21 @@ async function bootstrap() {
 
   await loadPlugins()
 
+  // 全文搜索引擎初始化
+  try {
+    const { initSearchIndex, fullSyncArticles, isSearchHealthy } = await import('./services/search')
+    const healthy = await isSearchHealthy()
+    if (healthy) {
+      await initSearchIndex()
+      const count = await fullSyncArticles()
+      logger.info(`[Search] MeiliSearch 就绪，已同步 ${count} 篇文章`)
+    } else {
+      logger.warn('[Search] MeiliSearch 不可用，全文搜索将回退到 SQL LIKE')
+    }
+  } catch (err: any) {
+    logger.warn('[Search] 搜索引擎初始化跳过:', err.message)
+  }
+
   logger.info('🚀 DotCMS v4 全部子系统已就绪')
 }
 
