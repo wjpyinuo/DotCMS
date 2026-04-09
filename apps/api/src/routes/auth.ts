@@ -11,7 +11,7 @@ import { zValidator } from "@hono/zod-validator"
 import bcrypt from "bcrypt"
 import jwt from "jsonwebtoken"
 import { loginSchema, registerSchema } from "@dotcms/shared/schemas"
-import { authGuard, generateToken, setAuthCookies, clearAuthCookies, getCookie, getSecret } from "../middleware/auth"
+import { authGuard, generateToken, setAuthCookies, clearAuthCookies, getCookie, getSecret, blacklistToken } from "../middleware/auth"
 import { strictRateLimiter } from "../middleware/rate-limit"
 import { AppError } from "../utils/errors"
 import { prisma } from "@dotcms/db"
@@ -80,6 +80,18 @@ export const authRoutes = new Hono()
   })
 
   .post("/logout", async (c) => {
+    // 吊销当前 access token（从 cookie 中提取）
+    try {
+      const accessToken = getCookie(c, 'access_token')
+      if (accessToken) {
+        const decoded = jwt.verify(accessToken, getSecret(), { issuer: 'dotcms' }) as { jti?: string; exp?: number }
+        if (decoded.jti && decoded.exp) {
+          const ttl = decoded.exp - Math.floor(Date.now() / 1000)
+          if (ttl > 0) await blacklistToken(decoded.jti, ttl)
+        }
+      }
+    } catch { /* token 无效或已过期，无需处理 */ }
+
     clearAuthCookies(c)
     return c.json({ code: 200, message: "已退出登录" })
   })
