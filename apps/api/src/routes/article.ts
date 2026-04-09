@@ -15,7 +15,7 @@ export const articleRoutes = new Hono()
   .get('/', optionalAuth, zValidator('query', articleQuerySchema), async (c) => {
     const { page, pageSize, categoryId, status, keyword, sortBy, sortOrder } = c.req.valid('query')
 
-    const where: any = { deletedAt: null }
+    const where: Record<string, unknown> = { deletedAt: null }
     // 公开接口只返回已发布文章
     if (status !== undefined) where.status = status
     else where.status = 1
