@@ -20,6 +20,13 @@
     "member_center": "会员中心",
     "logout": "退出"
   },
+  "footer": {
+    "quick_links": "快速链接",
+    "contact": "联系我们",
+    "about": "关于我们",
+    "privacy": "隐私政策",
+    "terms": "服务条款"
+  },
   "common": {
     "loading": "加载中...",
     "no_data": "暂无数据",
@@ -31,14 +38,25 @@
     "delete": "删除",
     "submit": "提交",
     "page_not_found": "页面不存在",
-    "back_home": "返回首页"
+    "back_home": "返回首页",
+    "search_placeholder": "搜索...",
+    "view_all": "查看全部"
   },
   "article": {
     "list_title": "文章列表",
     "search_placeholder": "搜索文章...",
     "category": "分类",
     "published_at": "发布于",
-    "views": "次浏览"
+    "views": "次浏览",
+    "related": "相关文章"
+  },
+  "product": {
+    "list_title": "产品列表",
+    "detail": "产品详情",
+    "price": "价格",
+    "inquiry": "立即询盘",
+    "in_stock": "有货",
+    "out_of_stock": "缺货"
   },
   "auth": {
     "login_title": "登录",
@@ -50,6 +68,20 @@
     "phone": "手机号",
     "forgot_password": "忘记密码？",
     "no_account": "还没有账号？",
-    "has_account": "已有账号？"
+    "has_account": "已有账号？",
+    "oauth_login": "第三方登录"
+  },
+  "search": {
+    "title": "搜索",
+    "placeholder": "输入关键词搜索文章...",
+    "results": "搜索结果",
+    "no_results": "未找到相关结果",
+    "search_time": "搜索耗时"
+  },
+  "member": {
+    "profile": "个人资料",
+    "favorites": "我的收藏",
+    "messages": "我的消息",
+    "points": "我的积分"
   }
 }
