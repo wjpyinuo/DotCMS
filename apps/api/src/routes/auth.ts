@@ -40,6 +40,14 @@ export const authRoutes = new Hono()
     })
     if (exists) throw AppError.conflict('用户名或邮箱已存在')
 
+    // 获取默认会员角色，若不存在则自动创建
+    let defaultRole = await prisma.role.findUnique({ where: { slug: 'member' } })
+    if (!defaultRole) {
+      defaultRole = await prisma.role.create({
+        data: { name: '普通会员', slug: 'member', permissions: '[]' },
+      })
+    }
+
     const hashed = await bcrypt.hash(body.password, 12)
     const user = await prisma.user.create({
       data: {
@@ -48,6 +56,7 @@ export const authRoutes = new Hono()
         nickname: body.nickname,
         email: body.email ?? '',
         phone: body.phone ?? '',
+        roleId: defaultRole.id,
       },
     })
 
