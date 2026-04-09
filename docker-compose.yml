@@ -46,13 +46,21 @@ services:
     networks: [dotcms-net]
 
   admin:
-    image: nginx:1.27-alpine
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
     container_name: dotcms-admin
     restart: unless-stopped
     ports: ["3002:80"]
-    volumes:
-      - ./apps/admin/dist:/usr/share/nginx/html:ro
     depends_on: [api]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits: { memory: 128M }
     networks: [dotcms-net]
 
   db:
