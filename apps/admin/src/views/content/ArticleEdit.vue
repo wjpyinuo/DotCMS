@@ -10,10 +10,8 @@
           <a-form-item label="Slug" name="slug">
             <a-input v-model:value="form.slug" placeholder="自动生成，可自定义" />
           </a-form-item>
-          <a-form-item label="内容" name="content" :rules="[{ required: true }]">
-            <div class="border rounded-lg min-h-[400px] p-4">
-              <a-textarea v-model:value="form.content" :rows="15" placeholder="文章内容（支持 HTML）" />
-            </div>
+          <a-form-item label="内容" name="content" :rules="[{ required: true, message: '请输入文章内容' }]">
+            <TiptapEditor v-model="form.content" />
           </a-form-item>
           <a-form-item label="摘要" name="excerpt">
             <a-textarea v-model:value="form.excerpt" :rows="3" placeholder="文章摘要，用于列表展示" />
@@ -67,6 +65,7 @@ import { ref, reactive, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import api from '@/api'
+import TiptapEditor from '@/components/TiptapEditor.vue'
 
 const route = useRoute()
 const router = useRouter()
