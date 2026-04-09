@@ -1,0 +1,55 @@
+{
+  "site": {
+    "name": "DotCMS",
+    "tagline": "Enterprise Smart Site Builder"
+  },
+  "home": {
+    "hero_title": "Enterprise Smart Site Builder",
+    "hero_subtitle": "Modern · High-Performance · Type-Safe · One-Click Deploy",
+    "browse_content": "Browse Content",
+    "latest_news": "Latest News",
+    "read_more": "Read more →"
+  },
+  "nav": {
+    "home": "Home",
+    "articles": "Articles",
+    "products": "Products",
+    "search": "Search",
+    "login": "Login",
+    "register": "Register",
+    "member_center": "Member Center",
+    "logout": "Logout"
+  },
+  "common": {
+    "loading": "Loading...",
+    "no_data": "No data",
+    "error": "Something went wrong",
+    "retry": "Retry",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "save": "Save",
+    "delete": "Delete",
+    "submit": "Submit",
+    "page_not_found": "Page not found",
+    "back_home": "Back to Home"
+  },
+  "article": {
+    "list_title": "Articles",
+    "search_placeholder": "Search articles...",
+    "category": "Category",
+    "published_at": "Published",
+    "views": "views"
+  },
+  "auth": {
+    "login_title": "Login",
+    "register_title": "Register",
+    "username": "Username",
+    "password": "Password",
+    "email": "Email",
+    "nickname": "Nickname",
+    "phone": "Phone",
+    "forgot_password": "Forgot password?",
+    "no_account": "Don't have an account?",
+    "has_account": "Already have an account?"
+  }
+}

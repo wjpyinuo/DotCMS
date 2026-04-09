@@ -9,6 +9,7 @@ export default defineNuxtConfig({
     '@nuxtjs/seo',
     '@pinia/nuxt',
     '@nuxt/icon',
+    '@nuxtjs/i18n',
   ],
 
   // ---- Pinia 3 配置 ----
@@ -86,4 +87,21 @@ export default defineNuxtConfig({
   },
 
   devtools: { enabled: true },
+
+  // ---- i18n 配置 ----
+  i18n: {
+    locales: [
+      { code: 'zh-CN', name: '中文', file: 'zh-CN.json' },
+      { code: 'en-US', name: 'English', file: 'en-US.json' },
+    ],
+    defaultLocale: 'zh-CN',
+    lazy: true,
+    langDir: 'locales/',
+    strategy: 'prefix_except_default',
+    detectBrowserLanguage: {
+      useCookie: true,
+      cookieKey: 'i18n_locale',
+      fallbackLocale: 'zh-CN',
+    },
+  },
 })

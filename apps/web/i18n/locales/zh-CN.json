@@ -1,0 +1,55 @@
+{
+  "site": {
+    "name": "DotCMS",
+    "tagline": "企业智能建站系统"
+  },
+  "home": {
+    "hero_title": "企业智能建站系统",
+    "hero_subtitle": "现代化 · 高性能 · 类型安全 · 一键部署",
+    "browse_content": "浏览内容",
+    "latest_news": "最新资讯",
+    "read_more": "阅读更多 →"
+  },
+  "nav": {
+    "home": "首页",
+    "articles": "文章",
+    "products": "产品",
+    "search": "搜索",
+    "login": "登录",
+    "register": "注册",
+    "member_center": "会员中心",
+    "logout": "退出"
+  },
+  "common": {
+    "loading": "加载中...",
+    "no_data": "暂无数据",
+    "error": "出错了",
+    "retry": "重试",
+    "confirm": "确认",
+    "cancel": "取消",
+    "save": "保存",
+    "delete": "删除",
+    "submit": "提交",
+    "page_not_found": "页面不存在",
+    "back_home": "返回首页"
+  },
+  "article": {
+    "list_title": "文章列表",
+    "search_placeholder": "搜索文章...",
+    "category": "分类",
+    "published_at": "发布于",
+    "views": "次浏览"
+  },
+  "auth": {
+    "login_title": "登录",
+    "register_title": "注册",
+    "username": "用户名",
+    "password": "密码",
+    "email": "邮箱",
+    "nickname": "昵称",
+    "phone": "手机号",
+    "forgot_password": "忘记密码？",
+    "no_account": "还没有账号？",
+    "has_account": "已有账号？"
+  }
+}
