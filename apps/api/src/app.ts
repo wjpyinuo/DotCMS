@@ -1,6 +1,8 @@
 /**
- * DotCMS v4 — Hono API 主入口
- * 完整路由 + 全部中间件 — 100% 对齐原项目
+ * DotCMS v4 — Hono API 主入口（模块化注册）
+ *
+ * 路由模块通过 module-registry 自动发现注册，
+ * 不再需要手动 import 每个路由文件。
  */
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
@@ -9,38 +11,10 @@ import { requestId } from 'hono/request-id'
 import { secureHeaders } from 'hono/secure-headers'
 import { timing } from 'hono/timing'
 import { logContext } from './utils/logger'
+import { logger } from './utils/logger'
 
-// ====== 路由 ======
+// ====== 手动注册路由（非标准路径或需特殊处理的） ======
 import { healthRoutes } from './routes/health'
-import { authRoutes } from './routes/auth'
-import { userRoutes } from './routes/user'
-import { roleRoutes } from './routes/role'
-import { articleRoutes } from './routes/article'
-import { categoryRoutes } from './routes/category'
-import { tagRoutes } from './routes/tag'
-import { pageRoutes } from './routes/page'
-import { mediaRoutes } from './routes/media'
-import { navigationRoutes } from './routes/navigation'
-import { linkRoutes } from './routes/link'
-import { commentRoutes } from './routes/comment'
-import { inquiryRoutes } from './routes/inquiry'
-import { formRoutes } from './routes/form'
-import { skuRoutes } from './routes/sku'
-import { productAttrRoutes } from './routes/product-attr'
-import { memberRoutes } from './routes/member'
-import { dashboardRoutes } from './routes/dashboard'
-import { configRoutes } from './routes/config'
-import { seoRoutes } from './routes/seo'
-import { logRoutes } from './routes/log'
-import { importExportRoutes } from './routes/import-export'
-import { oauthRoutes } from './routes/oauth'
-import { customerServiceRoutes } from './routes/customer-service'
-import { lotteryRoutes } from './routes/lottery'
-import { revisionRoutes } from './routes/revision'
-import { translationRoutes } from './routes/translation'
-import { customModelRoutes } from './routes/custom-model'
-import { systemRoutes } from './routes/system'
-import { pluginRoutes } from './routes/plugin'
 import { installRoutes } from './routes/install'
 
 // ====== 中间件 ======
@@ -61,6 +35,10 @@ import { startCleanupScheduler, stopCleanupScheduler } from './services/jobs'
 import { eventBus, HookEvents } from './services/events'
 import { loadPlugins } from './services/plugin-loader'
 import { metricsRoutes } from './services/metrics'
+
+// ====== 模块注册器 ======
+import { registerModules } from './module-registry'
+import path from 'node:path'
 
 const app = new Hono()
 
@@ -89,27 +67,16 @@ app.use(
     xFrameOptions: 'DENY',
     xContentTypeOptions: 'nosniff',
     referrerPolicy: 'strict-origin-when-cross-origin',
-    permissionsPolicy: {
-      camera: [],
-      microphone: [],
-      geolocation: [],
-    },
+    permissionsPolicy: { camera: [], microphone: [], geolocation: [] },
   }),
 )
-// CORS 白名单 — 生产环境必须显式配置 CORS_ORIGIN
-const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3001,http://localhost:5173')
-  .split(',')
-  .map((s) => s.trim())
-  .filter(Boolean)
 
+const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3001,http://localhost:5173')
+  .split(',').map(s => s.trim()).filter(Boolean)
 app.use(
   '*',
   cors({
-    origin: (origin) => {
-      // 无 Origin 头（同源请求 / curl / 服务器间调用）放行
-      if (!origin) return undefined
-      return allowedOrigins.includes(origin) ? origin : undefined
-    },
+    origin: (origin) => (!origin ? undefined : allowedOrigins.includes(origin) ? origin : undefined),
     credentials: true,
     allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'X-CSRF-Token', 'Idempotency-Key'],
@@ -118,65 +85,43 @@ app.use(
   }),
 )
 app.use('*', httpLogger())
+
+// ========== API 中间件 ==========
 app.use('/api/*', rateLimiter())
 app.use('/api/*', sanitizeInput)
 app.use('/api/*', csrfGuard())
 app.use('/api/*', httpCache(300))
 app.use('/api/*', apiVersionMiddleware())
 
-// ========== CSRF 令牌端点 ==========
+// ========== 特殊端点（非标准路由） ==========
 app.get('/api/csrf-token', csrfTokenEndpoint())
-
-// ========== OpenAPI 文档 ==========
 app.get('/api/openapi.json', (c) => c.json(getOpenApiSpec()))
 app.route('/api', openapiRoutes())
-
-// ========== Prometheus Metrics ==========
 app.route('/', metricsRoutes)
-
-// ========== 健康检查 (无版本前缀) ==========
 app.route('/health', healthRoutes)
-
-// ========== 安装向导 (无版本前缀) ==========
 app.route('/install', installRoutes)
-
-// ========== 前台模板 (SSR 兼容层) ==========
 app.route('/', templateRoutes())
 
-// ========== API v1 路由 (30 模块) ==========
-// 保持 /api/* 向后兼容，同时注册 /api/v1/* 前缀
-const apiV1 = '/api/v1'
-app.route(`${apiV1}/auth`, authRoutes)
-app.route(`${apiV1}/users`, userRoutes)
-app.route(`${apiV1}/roles`, roleRoutes)
-app.route(`${apiV1}/articles`, articleRoutes)
-app.route(`${apiV1}/revisions`, revisionRoutes)
-app.route(`${apiV1}/categories`, categoryRoutes)
-app.route(`${apiV1}/tags`, tagRoutes)
-app.route(`${apiV1}/pages`, pageRoutes)
-app.route(`${apiV1}/translations`, translationRoutes)
-app.route(`${apiV1}/media`, mediaRoutes)
-app.route(`${apiV1}/navigations`, navigationRoutes)
-app.route(`${apiV1}/links`, linkRoutes)
-app.route(`${apiV1}/comments`, commentRoutes)
-app.route(`${apiV1}/inquiries`, inquiryRoutes)
-app.route(`${apiV1}/forms`, formRoutes)
-app.route(`${apiV1}/products`, skuRoutes)
-app.route(`${apiV1}/product-attributes`, productAttrRoutes)
-app.route(`${apiV1}/content-models`, customModelRoutes)
-app.route(`${apiV1}/member`, memberRoutes)
-app.route(`${apiV1}/dashboard`, dashboardRoutes)
-app.route(`${apiV1}/config`, configRoutes)
-app.route(`${apiV1}/seo`, seoRoutes)
-app.route(`${apiV1}/logs`, logRoutes)
-app.route(`${apiV1}/import-export`, importExportRoutes)
-app.route(`${apiV1}/oauth`, oauthRoutes)
-app.route(`${apiV1}/customer-service`, customerServiceRoutes)
-app.route(`${apiV1}/lottery`, lotteryRoutes)
-app.route(`${apiV1}/system`, systemRoutes)
-app.route(`${apiV1}/plugins`, pluginRoutes)
+// ========== API v1 路由自动注册 ==========
+const API_V1_PREFIX = '/api/v1'
+const ROUTES_DIR = path.resolve(__dirname, 'routes')
 
-// ========== 404 ==========
+registerModules(app, {
+  routesDir: ROUTES_DIR,
+  prefix: API_V1_PREFIX,
+  // 跳过已手动注册或不需要标准挂载的路由
+  skip: ['health', 'install', 'oauth'],
+}).then(() => {
+  logger.info('[App] API v1 路由模块注册完成')
+}).catch(err => {
+  logger.error('[App] 路由注册失败:', err)
+})
+
+// OAuth 路由单独挂载（无 v1 前缀，供回调使用）
+import { oauthRoutes } from './routes/oauth'
+app.route('/api/v1/oauth', oauthRoutes)
+
+// ========== 404 & 错误处理 ==========
 app.notFound((c) => c.json({ code: 404, message: '接口不存在' }, 404))
 app.onError(errorHandler)
 
@@ -190,41 +135,34 @@ async function bootstrap() {
   queue.start()
   startCleanupScheduler()
 
-  // 启动浏览量定时同步
   const { startViewSync } = await import('./services/views-sync')
   startViewSync()
 
-  // 注册核心事件监听
   eventBus.on(HookEvents.ARTICLE_DELETE, 'cache-clear', async (data: any) => {
     const { getCache } = await import('./services/cache')
     await getCache().delete('sitemap')
     return data
   })
 
-  // 死信队列告警 — 可扩展为钉钉/Slack/Webhook 通知
   const { queueEvents } = await import('./services/queue')
   queueEvents.on('dead-letter', (info) => {
     logger.error(`🚨 [Alert] 死信任务: ${info.jobName} (${info.jobId}) — ${info.error}`)
-    // TODO: 接入通知渠道
-    // await notifySlack(`Dead letter: ${info.jobName} — ${info.error}`)
   })
 
-  // 加载插件
   await loadPlugins()
 
-  console.log('🚀 DotCMS v4 全部子系统已就绪')
+  logger.info('🚀 DotCMS v4 全部子系统已就绪')
 }
 
 bootstrap().catch(console.error)
 
-// 优雅关闭（调度器清理 — 具体关闭逻辑在 index.ts）
 process.on('SIGTERM', () => {
   stopCleanupScheduler()
-  import('./services/views-sync').then((m) => m.stopViewSync())
+  import('./services/views-sync').then(m => m.stopViewSync())
 })
 process.on('SIGINT', () => {
   stopCleanupScheduler()
-  import('./services/views-sync').then((m) => m.stopViewSync())
+  import('./services/views-sync').then(m => m.stopViewSync())
 })
 
 export type AppType = typeof app
