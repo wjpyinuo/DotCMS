@@ -101,17 +101,20 @@ export default defineNuxtConfig({
   // ---- i18n 配置 ----
   i18n: {
     locales: [
-      { code: 'zh-CN', name: '中文', file: 'zh-CN.json' },
-      { code: 'en-US', name: 'English', file: 'en-US.json' },
+      { code: 'zh-CN', name: '中文', file: 'zh-CN.json', dir: 'ltr' },
+      { code: 'en-US', name: 'English', file: 'en-US.json', dir: 'ltr' },
     ],
     defaultLocale: 'zh-CN',
     lazy: true,
-    langDir: 'locales/',
+    langDir: 'i18n/locales/',
     strategy: 'prefix_except_default',
     detectBrowserLanguage: {
       useCookie: true,
       cookieKey: 'i18n_locale',
       fallbackLocale: 'zh-CN',
+      redirectOn: 'root',
     },
+    // 自动注入 hreflang + canonical
+    seo: true,
   },
 })
