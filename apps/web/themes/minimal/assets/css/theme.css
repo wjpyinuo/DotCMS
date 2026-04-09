@@ -1,0 +1,59 @@
+/* Minimal Theme — 极简黑白风格 */
+
+:root {
+  --theme-primary: #000000;
+  --theme-primary-hover: #333333;
+  --theme-bg: #ffffff;
+  --theme-bg-alt: #fafafa;
+  --theme-text: #000000;
+  --theme-text-muted: #888888;
+  --theme-border: #e0e0e0;
+  --theme-radius: 0;
+  --theme-shadow: none;
+  --theme-font: 'Noto Serif', 'Georgia', serif;
+}
+
+body {
+  font-family: var(--theme-font);
+  color: var(--theme-text);
+  background: var(--theme-bg);
+  line-height: 1.8;
+}
+
+a { color: var(--theme-primary); text-decoration: underline; }
+a:hover { color: var(--theme-primary-hover); }
+
+.theme-card {
+  background: var(--theme-bg);
+  border: 1px solid var(--theme-border);
+  border-radius: var(--theme-radius);
+  box-shadow: var(--theme-shadow);
+}
+.theme-card:hover { border-color: var(--theme-text); }
+
+.theme-btn {
+  display: inline-flex; align-items: center;
+  padding: 0.5rem 1.25rem;
+  background: var(--theme-primary); color: #fff;
+  border: 2px solid var(--theme-primary);
+  font-weight: 700; font-size: 0.875rem;
+  text-transform: uppercase; letter-spacing: 0.05em;
+  text-decoration: none;
+}
+.theme-btn:hover { background: transparent; color: var(--theme-primary); text-decoration: none; }
+.theme-btn-outline { background: transparent; color: var(--theme-primary); }
+.theme-btn-outline:hover { background: var(--theme-primary); color: #fff; }
+
+.theme-hero {
+  background: var(--theme-text);
+  color: var(--theme-bg);
+  border-bottom: 4px solid var(--theme-border);
+}
+
+.theme-badge {
+  display: inline-block; padding: 0.125rem 0.5rem;
+  border: 1px solid var(--theme-border);
+  font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.1em;
+}
+
+.theme-divider { border: none; border-top: 1px solid var(--theme-border); margin: 2rem 0; }
