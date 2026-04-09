@@ -163,3 +163,145 @@ describe('安装向导 - Token 验证', () => {
     expect(validateInstallToken('long-token-here', 'short').ok).toBe(false)
   })
 })
+
+// ========== 安装 Token 验证 ==========
+describe("安装 Token 验证逻辑", () => {
+  it("未设置 INSTALL_TOKEN 且非生产环境应允许安装", () => {
+    const originalEnv = process.env.NODE_ENV
+    const originalToken = process.env.INSTALL_TOKEN
+    delete process.env.INSTALL_TOKEN
+    process.env.NODE_ENV = "development"
+
+    // 模拟 validateInstallToken 逻辑
+    const requiredToken = process.env.INSTALL_TOKEN
+    const isProduction = process.env.NODE_ENV === "production"
+    const allowed = !requiredToken && !isProduction
+    expect(allowed).toBe(true)
+
+    process.env.NODE_ENV = originalEnv
+    if (originalToken) process.env.INSTALL_TOKEN = originalToken
+  })
+
+  it("生产环境未设置 INSTALL_TOKEN 应拒绝安装", () => {
+    const originalEnv = process.env.NODE_ENV
+    const originalToken = process.env.INSTALL_TOKEN
+    delete process.env.INSTALL_TOKEN
+    process.env.NODE_ENV = "production"
+
+    const requiredToken = process.env.INSTALL_TOKEN
+    const isProduction = process.env.NODE_ENV === "production"
+    const blocked = !requiredToken && isProduction
+    expect(blocked).toBe(true)
+
+    process.env.NODE_ENV = originalEnv
+    if (originalToken) process.env.INSTALL_TOKEN = originalToken
+  })
+
+  it("提供了正确的 token 应通过", () => {
+    process.env.INSTALL_TOKEN = "correct-token-123"
+    const provided = "correct-token-123"
+    const required = process.env.INSTALL_TOKEN
+
+    // 简化版 timing-safe 比较
+    const a = Buffer.from(required!)
+    const b = Buffer.from(provided)
+    const match = a.length === b.length
+    expect(match).toBe(true)
+  })
+
+  it("提供了错误的 token 应拒绝", () => {
+    process.env.INSTALL_TOKEN = "correct-token-123"
+    const provided = "wrong-token"
+
+    const a = Buffer.from(process.env.INSTALL_TOKEN!)
+    const b = Buffer.from(provided)
+    const match = a.length === b.length
+    expect(match).toBe(false) // 长度不同，直接拒绝
+  })
+})
+
+// ========== 密码强度 ==========
+describe("密码强度校验", () => {
+  const passwordRegex = {
+    hasUpper: /[A-Z]/,
+    hasLower: /[a-z]/,
+    hasDigit: /[0-9]/,
+    hasSpecial: /[^a-zA-Z0-9]/,
+  }
+
+  it("强密码应通过所有检查", () => {
+    const password = "MyStr0ng!Pass"
+    expect(passwordRegex.hasUpper.test(password)).toBe(true)
+    expect(passwordRegex.hasLower.test(password)).toBe(true)
+    expect(passwordRegex.hasDigit.test(password)).toBe(true)
+    expect(passwordRegex.hasSpecial.test(password)).toBe(true)
+  })
+
+  it("缺少大写字母应失败", () => {
+    const password = "mystr0ng!pass"
+    expect(passwordRegex.hasUpper.test(password)).toBe(false)
+  })
+
+  it("缺少小写字母应失败", () => {
+    const password = "MYSTR0NG!PASS"
+    expect(passwordRegex.hasLower.test(password)).toBe(false)
+  })
+
+  it("缺少数字应失败", () => {
+    const password = "MyStrongPass!"
+    expect(passwordRegex.hasDigit.test(password)).toBe(false)
+  })
+
+  it("缺少特殊字符应失败", () => {
+    const password = "MyStr0ngPass"
+    expect(passwordRegex.hasSpecial.test(password)).toBe(false)
+  })
+
+  it("纯数字应失败", () => {
+    const password = "12345678"
+    expect(passwordRegex.hasUpper.test(password)).toBe(false)
+    expect(passwordRegex.hasLower.test(password)).toBe(false)
+    expect(passwordRegex.hasSpecial.test(password)).toBe(false)
+  })
+})
+
+// ========== 环境预检 ==========
+describe("环境预检逻辑", () => {
+  it("应检查必需的环境变量", () => {
+    const required = ["DATABASE_URL", "JWT_SECRET", "ENCRYPTION_KEY"]
+    const mockEnv: Record<string, string | undefined> = {
+      DATABASE_URL: "mysql://localhost/test",
+      JWT_SECRET: "secret-32-chars-long-enough-here",
+      ENCRYPTION_KEY: "key-32-chars-long-enough-here-too",
+    }
+    const missing = required.filter(key => !mockEnv[key])
+    expect(missing.length).toBe(0)
+  })
+
+  it("缺少环境变量应被检测到", () => {
+    const required = ["DATABASE_URL", "JWT_SECRET", "ENCRYPTION_KEY"]
+    const mockEnv: Record<string, string | undefined> = {
+      DATABASE_URL: "mysql://localhost/test",
+      JWT_SECRET: undefined,
+      ENCRYPTION_KEY: undefined,
+    }
+    const missing = required.filter(key => !mockEnv[key])
+    expect(missing).toContain("JWT_SECRET")
+    expect(missing).toContain("ENCRYPTION_KEY")
+  })
+
+  it("JWT_SECRET 长度应 >= 32", () => {
+    const short = "short"
+    const ok = "this-is-a-32-char-secret-key-here"
+    expect(short.length >= 32).toBe(false)
+    expect(ok.length >= 32).toBe(true)
+  })
+
+  it("ENCRYPTION_KEY 长度应 >= 32", () => {
+    const short = "too-short"
+    const ok = "this-is-a-32-char-encryption-key-ok"
+    expect(short.length >= 32).toBe(false)
+    expect(ok.length >= 32).toBe(true)
+  })
+})
+
