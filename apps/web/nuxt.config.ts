@@ -69,10 +69,11 @@ export default defineNuxtConfig({
 
   routeRules: {
     '/':              { prerender: true },
-    '/articles/**':   { isr: 60 },
-    '/products/**':   { isr: 300 },
-    '/pages/**':      { isr: 300 },
+    '/articles/**':   { isr: 60, swr: 300 },
+    '/products/**':   { isr: 300, swr: 600 },
+    '/pages/**':      { isr: 300, swr: 600 },
     '/member/**':     { ssr: false },
+    '/search':        { ssr: false },
   },
 
   nitro: {
