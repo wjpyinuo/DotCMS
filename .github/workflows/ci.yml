@@ -57,7 +57,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm db:push
+      - name: Check migrations
+        run: pnpm db:push
+        env:
+          DATABASE_URL: mysql://root:test@localhost:3306/test
+      - name: Run migrations (deploy mode)
+        run: pnpm db:migrate:prod
         env:
           DATABASE_URL: mysql://root:test@localhost:3306/test
       - run: pnpm test

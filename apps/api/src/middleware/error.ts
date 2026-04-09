@@ -10,6 +10,7 @@
 import type { ErrorHandler } from 'hono'
 import { AppError } from '../utils/errors'
 import { logger } from '../utils/logger'
+import { captureException } from '../services/monitoring'
 
 export const errorHandler: ErrorHandler = (err, c) => {
   const requestId = c.get('requestId') || c.req.header('x-request-id') || undefined
@@ -55,6 +56,11 @@ export const errorHandler: ErrorHandler = (err, c) => {
 
   // 未知错误
   logger.error(`Unhandled error ${c.req.method} ${c.req.path}:`, err)
+  captureException(err instanceof Error ? err : new Error(String(err)), {
+    method: c.req.method,
+    path: c.req.path,
+    requestId,
+  })
   return c.json(
     {
       code: 500,
