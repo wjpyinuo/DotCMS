@@ -64,7 +64,7 @@ function percentile(arr: number[], p: number): number {
 /**
  * 生成 Prometheus 格式指标
  */
-function formatPrometheus(): string {
+async function formatPrometheus(): Promise<string> {
   const lines: string[] = []
   const mem = process.memoryUsage()
 
@@ -143,8 +143,8 @@ function formatPrometheus(): string {
 }
 
 export const metricsRoutes = new Hono()
-  .get('/metrics', (c) => {
-    return c.text(formatPrometheus(), 200, {
+  .get('/metrics', async (c) => {
+    return c.text(await formatPrometheus(), 200, {
       'Content-Type': 'text/plain; version=0.0.4; charset=utf-8',
     })
   })
