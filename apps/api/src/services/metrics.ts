@@ -85,6 +85,33 @@ function formatPrometheus(): string {
   lines.push('# TYPE dotcms_active_connections gauge')
   lines.push(`dotcms_active_connections ${metrics.activeConnections}`)
 
+  // 数据库连接池（Prisma）
+  try {
+    const { prisma } = await import('@dotcms/db')
+    // Prisma 内部连接池指标（通过 $metrics）
+    const dbMetrics = await (prisma as any).$metrics?.json?.()
+    if (dbMetrics?.counters) {
+      lines.push('# HELP dotcms_db_query_total Total database queries')
+      lines.push('# TYPE dotcms_db_query_total counter')
+      for (const counter of dbMetrics.counters) {
+        if (counter.key?.includes('query')) {
+          lines.push(`dotcms_db_query_total{model="${counter.labels?.model || 'unknown'}"} ${counter.value}`)
+        }
+      }
+    }
+  } catch { /* Prisma metrics 不可用 */ }
+
+  // Redis 连接状态
+  try {
+    const { getRedisClient } = await import('./cache')
+    const redis = getRedisClient()
+    if (redis) {
+      lines.push('# HELP dotcms_redis_connected Redis connection status')
+      lines.push('# TYPE dotcms_redis_connected gauge')
+      lines.push(`dotcms_redis_connected ${redis.status === 'ready' ? 1 : 0}`)
+    }
+  } catch { /* Redis 不可用 */ }
+
   // HTTP 请求计数
   lines.push('# HELP dotcms_http_requests_total Total HTTP requests')
   lines.push('# TYPE dotcms_http_requests_total counter')
