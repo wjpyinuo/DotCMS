@@ -1,9 +1,13 @@
 /**
  * 模块自动注册器
  *
- * 扫描 routes/ 目录，自动发现并注册路由模块。
+ * 扫描 routes/ 目录（含子目录），自动发现并注册路由模块。
  * 每个路由文件可导出 `register(app: Hono)` 函数，
  * 未导出则按默认约定：导出变量名以 `Routes` 结尾的 Hono 实例自动挂载。
+ *
+ * 使用方式：
+ *   - AUTO_REGISTER=1 启用自动注册（与显式 route-registry 互补）
+ *   - 默认：仅用于验证显式注册是否遗漏模块
  */
 import { Hono } from 'hono'
 import fs from 'node:fs'
@@ -27,7 +31,35 @@ export interface ModuleConfig {
 }
 
 /**
- * 自动扫描并注册路由模块
+ * 递归扫描路由文件（含子目录）
+ */
+function scanRouteFiles(dir: string, baseDir: string = dir): Array<{ file: string; relPath: string }> {
+  const results: Array<{ file: string; relPath: string }> = []
+
+  if (!fs.existsSync(dir)) return results
+
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name)
+
+    if (entry.isDirectory()) {
+      // 递归扫描子目录（auth/, content/, commerce/, system/, member/）
+      results.push(...scanRouteFiles(fullPath, baseDir))
+    } else if (
+      (entry.name.endsWith('.ts') || entry.name.endsWith('.js')) &&
+      !entry.name.startsWith('_') &&
+      !entry.name.endsWith('.test.ts') &&
+      !entry.name.endsWith('.spec.ts')
+    ) {
+      const relPath = path.relative(baseDir, fullPath)
+      results.push({ file: fullPath, relPath })
+    }
+  }
+
+  return results
+}
+
+/**
+ * 自动扫描并注册路由模块（支持子目录）
  */
 export async function registerModules(app: Hono, config: ModuleConfig): Promise<void> {
   const { routesDir, prefix, skip = [] } = config
@@ -37,23 +69,23 @@ export async function registerModules(app: Hono, config: ModuleConfig): Promise<
     return
   }
 
-  const files = fs.readdirSync(routesDir)
-    .filter(f => f.endsWith('.ts') || f.endsWith('.js'))
-    .filter(f => !f.startsWith('_') && !f.endsWith('.test.ts') && !f.endsWith('.spec.ts'))
-    .filter(f => !skip.includes(f.replace(/\.(ts|js)$/, '')))
-    .sort()
+  const files = scanRouteFiles(routesDir)
+    .filter(f => !skip.some(s => f.relPath.replace(/\.(ts|js)$/, '') === s || f.relPath.startsWith(`${s}/`)))
+    .sort((a, b) => a.relPath.localeCompare(b.relPath))
 
-  for (const file of files) {
-    const moduleName = file.replace(/\.(ts|js)$/, '')
-    const modulePath = path.join(routesDir, file)
+  let registered = 0
+
+  for (const { file, relPath } of files) {
+    const moduleName = relPath.replace(/\.(ts|js)$/, '').replace(/\//g, '/')
 
     try {
-      const mod: RouteModule = await import(modulePath)
+      const mod: RouteModule = await import(file)
 
       // 方式 1: 导出 register 函数（推荐）
       if (typeof mod.register === 'function') {
         mod.register(app)
         logger.info(`[ModuleRegistry] ✓ ${moduleName} (register)`)
+        registered++
         continue
       }
 
@@ -65,8 +97,12 @@ export async function registerModules(app: Hono, config: ModuleConfig): Promise<
         const [key, router] = routeExport
         // 路由名推导：articleRoutes → /article
         const routeName = key.replace(/Routes$/, '').replace(/([A-Z])/g, '-$1').toLowerCase().replace(/^-/, '')
-        app.route(`${prefix}/${routeName}`, router as Hono)
-        logger.info(`[ModuleRegistry] ✓ ${moduleName} → ${prefix}/${routeName}`)
+        // 子目录名作为路径段：content/article → /content/article
+        const dirSegment = path.dirname(relPath) !== '.' ? path.dirname(relPath) : ''
+        const fullPath = dirSegment ? `${prefix}/${dirSegment}/${routeName}` : `${prefix}/${routeName}`
+        app.route(fullPath, router as Hono)
+        logger.info(`[ModuleRegistry] ✓ ${moduleName} → ${fullPath}`)
+        registered++
         continue
       }
 
@@ -75,4 +111,17 @@ export async function registerModules(app: Hono, config: ModuleConfig): Promise<
       logger.error(`[ModuleRegistry] ✗ ${moduleName}: ${(err as Error).message}`)
     }
   }
+
+  logger.info(`[ModuleRegistry] 自动注册完成: ${registered}/${files.length} 个模块`)
+}
+
+/**
+ * 发现所有路由模块（不注册，仅用于验证）
+ * 返回发现的模块路径列表，用于与显式注册对比
+ */
+export function discoverRouteModules(routesDir: string): string[] {
+  if (!fs.existsSync(routesDir)) return []
+  return scanRouteFiles(routesDir)
+    .map(f => f.relPath.replace(/\.(ts|js)$/, ''))
+    .sort()
 }

@@ -13,6 +13,7 @@ import { timing } from 'hono/timing'
 import { logContext } from './utils/logger'
 import { logger } from './utils/logger'
 import crypto from 'node:crypto'
+import path from 'node:path'
 
 // ====== Sentry ======
 import { initSentry, sentryMiddleware } from './services/sentry'
@@ -49,6 +50,7 @@ import { prisma } from '@dotcms/db'
 
 // ====== 路由注册 ======
 import { apiV1Routes } from './route-registry'
+import { discoverRouteModules } from './module-registry'
 
 const app = new Hono()
 
@@ -166,6 +168,22 @@ for (const { path, router } of apiV1Routes) {
   app.route(`${API_V1_PREFIX}/${path}`, router)
 }
 logger.info(`[App] API v1 路由注册完成: ${apiV1Routes.length} 个模块`)
+
+// 开发模式：验证显式注册是否遗漏路由文件
+if (process.env.NODE_ENV !== 'production') {
+  try {
+    const routesDir = path.resolve(__dirname, 'routes')
+    const discovered = discoverRouteModules(routesDir)
+    const registered = new Set(apiV1Routes.map(r => r.path))
+    const missed = discovered.filter(m => {
+      const baseName = m.split('/').pop() || ''
+      return !registered.has(baseName) && !registered.has(m.replace(/\//g, '-'))
+    })
+    if (missed.length > 0) {
+      logger.warn(`[App] ⚠ 发现 ${missed.length} 个未注册的路由文件: ${missed.join(', ')}`)
+    }
+  } catch { /* 忽略验证错误 */ }
+}
 
 // OAuth 严格限流（已在 registry 中注册，此处仅添加限流中间件）
 app.use('/api/v1/oauth/*', strictRateLimiter())
