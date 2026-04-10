@@ -32,6 +32,7 @@ import { auditLog } from './middleware/audit'
 
 // ====== 服务 ======
 import { validateEnv } from './config/env'
+import { loadSecrets } from './config/secrets'
 import { initCache } from './services/cache'
 import { initQueue } from './services/queue'
 import { openapiRoutes, getOpenApiSpec } from './services/openapi'
@@ -174,6 +175,7 @@ app.onError(errorHandler)
 
 // ========== 启动初始化 ==========
 async function bootstrap() {
+  await loadSecrets()
   validateEnv()
 
   await initCache()
