@@ -42,3 +42,8 @@ secrets/
 # TLS certificates (never commit real certs)
 nginx/certs/fullchain.pem
 nginx/certs/privkey.pem
+
+# Analysis reports (local only, not for repo)
+ANALYSIS-*.md
+FIX-REPORT-*.md
+FIXLOG.md
