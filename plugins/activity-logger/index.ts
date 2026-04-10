@@ -1,8 +1,9 @@
-import fs from 'fs'
-import path from 'path'
+import fs from 'node:fs/promises'
+import path from 'node:path'
 import type { DotPlugin, PluginContext } from '@dotcms/shared'
 
-const LOG_FILE = path.resolve('./logs/activity.log')
+const LOG_DIR = path.resolve('./logs')
+const LOG_FILE = path.join(LOG_DIR, 'activity.log')
 
 const EVENTS: Record<string, string> = {
   'article.create': '创建文章',
@@ -16,7 +17,7 @@ const EVENTS: Record<string, string> = {
 
 const manifest = {
   name: 'activity-logger',
-  version: '1.0.0',
+  version: '1.1.0',
   description: '记录用户操作日志到文件',
   engines: { dotcms: '>=4.0.0' },
 }
@@ -25,19 +26,21 @@ export default {
   manifest,
 
   async install(ctx: PluginContext) {
+    // 确保目录存在（异步）
+    await fs.mkdir(LOG_DIR, { recursive: true })
+
     for (const [event, label] of Object.entries(EVENTS)) {
       ctx.hook(event, 'activity-logger', async (data: any) => {
-        const dir = path.dirname(LOG_FILE)
-        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true })
-        fs.appendFileSync(
-          LOG_FILE,
-          JSON.stringify({
-            time: new Date().toISOString(),
-            event,
-            label,
-            resourceId: data.id || '-',
-          }) + '\n',
-        )
+        const line = JSON.stringify({
+          time: new Date().toISOString(),
+          event,
+          label,
+          resourceId: data.id || '-',
+        }) + '\n'
+        // 异步追加，不阻塞事件循环
+        await fs.appendFile(LOG_FILE, line).catch((err) => {
+          ctx.logger.error(`[ActivityLogger] 写入失败: ${err.message}`)
+        })
         return data
       }, 100)
     }
