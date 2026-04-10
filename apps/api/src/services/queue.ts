@@ -63,6 +63,7 @@ class MemoryQueue implements QueueDriver {
   private pending: MemoryJob[] = []
   private processing: MemoryJob[] = []
   private deadLetter: MemoryJob[] = []
+  private static readonly MAX_DEAD_LETTER = 500
   private running = false
   private interval: ReturnType<typeof setInterval> | null = null
   private jobIdCounter = 0
@@ -129,6 +130,10 @@ class MemoryQueue implements QueueDriver {
           this.pending.push(job)
           logger.warn(`[Queue] 任务失败 (${job.attempts}/${job.maxAttempts}): ${job.name} — ${backoffMs}ms 后重试`)
         } else {
+          // 淘汰最旧条目，保持上限
+          if (this.deadLetter.length >= MemoryQueue.MAX_DEAD_LETTER) {
+            this.deadLetter.shift()
+          }
           this.deadLetter.push(job)
           logger.error(`[Queue] 任务进入死信队列: ${job.name} (${job.id}) — ${job.lastError}`)
           // 发出死信告警事件，外部可监听做通知（钉钉/Slack/Webhook）
