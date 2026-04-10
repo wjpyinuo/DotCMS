@@ -238,7 +238,7 @@ async function loadSinglePlugin(pluginDir: string, slug?: string): Promise<Loade
 
   // 引擎版本检查
   if (meta.engine) {
-    const currentVersion = '4.0.0'
+    const currentVersion = '3.0.0'
     if (!isSemverCompatible(meta.engine, currentVersion)) {
       const failed: LoadedPlugin = { meta, path: pluginDir, status: 'error', error: `要求引擎版本 ${meta.engine}，当前 ${currentVersion}` }
       loadedPlugins.push(failed)
