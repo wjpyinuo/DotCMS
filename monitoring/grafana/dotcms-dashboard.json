@@ -1,0 +1,113 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "title": "🟢 服务状态",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "targets": [
+        { "expr": "dotcms_process_uptime_seconds", "legendFormat": "Uptime (s)" }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "s", "thresholds": { "steps": [{ "color": "red", "value": 0 }, { "color": "green", "value": 1 }] } }
+      }
+    },
+    {
+      "title": "🟢 Redis 连接",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 3, "x": 6, "y": 0 },
+      "targets": [
+        { "expr": "dotcms_redis_connected", "legendFormat": "Redis" }
+      ],
+      "fieldConfig": {
+        "defaults": { "mappings": [{ "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }] }
+      }
+    },
+    {
+      "title": "🟢 DB 连接池",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 3, "x": 9, "y": 0 },
+      "targets": [
+        { "expr": "dotcms_db_pool_active", "legendFormat": "Active" },
+        { "expr": "dotcms_db_pool_idle", "legendFormat": "Idle" }
+      ]
+    },
+    {
+      "title": "🟢 活跃连接",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 3, "x": 12, "y": 0 },
+      "targets": [
+        { "expr": "dotcms_active_connections", "legendFormat": "HTTP Connections" }
+      ]
+    },
+    {
+      "title": "内存使用",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "targets": [
+        { "expr": "dotcms_process_memory_bytes{type=\"rss\"}", "legendFormat": "RSS" },
+        { "expr": "dotcms_process_memory_bytes{type=\"heap_used\"}", "legendFormat": "Heap Used" },
+        { "expr": "dotcms_process_memory_bytes{type=\"heap_total\"}", "legendFormat": "Heap Total" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes" } }
+    },
+    {
+      "title": "DB 连接池",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "targets": [
+        { "expr": "dotcms_db_pool_active", "legendFormat": "Active" },
+        { "expr": "dotcms_db_pool_idle", "legendFormat": "Idle" },
+        { "expr": "dotcms_db_pool_waiting", "legendFormat": "Waiting" }
+      ]
+    },
+    {
+      "title": "HTTP 请求速率 (QPS)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
+      "targets": [
+        { "expr": "rate(dotcms_http_requests_total[5m])", "legendFormat": "{{method}} {{path}} {{status}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps" } }
+    },
+    {
+      "title": "HTTP 延迟 P95 (ms)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
+      "targets": [
+        { "expr": "dotcms_http_request_duration_ms{quantile=\"0.95\"}", "legendFormat": "{{method}} {{path}}" },
+        { "expr": "dotcms_http_request_duration_ms{quantile=\"0.99\"}", "legendFormat": "{{method}} {{path}} P99" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ms" } }
+    },
+    {
+      "title": "错误率 (5xx)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
+      "targets": [
+        { "expr": "rate(dotcms_http_requests_total{status=~\"5..\"}[5m])", "legendFormat": "5xx {{path}}" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps", "color": { "mode": "fixed", "fixedColor": "red" } } }
+    },
+    {
+      "title": "DB Pool 等待队列告警",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
+      "targets": [
+        { "expr": "dotcms_db_pool_waiting", "legendFormat": "Waiting" },
+        { "expr": "dotcms_db_pool_total", "legendFormat": "Total Opened" }
+      ]
+    }
+  ],
+  "schemaVersion": 39,
+  "tags": ["dotcms", "nodejs", "hono"],
+  "templating": { "list": [] },
+  "time": { "from": "now-1h", "to": "now" },
+  "title": "DotCMS v4 生产监控",
+  "uid": "dotcms-v4-overview"
+}
