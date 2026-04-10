@@ -197,6 +197,8 @@ services:
       CRON_TIME: "0 3 * * *"
       MAX_BACKUPS: 15
       INIT_BACKUP: "1"
+      # 远程备份（可选）：设置以下变量启用 rclone 上传
+      # RCLONE_REMOTE: s3:my-bucket/dotcms-backups
     volumes:
       - db-backups:/backup
     networks: [dotcms-net]
