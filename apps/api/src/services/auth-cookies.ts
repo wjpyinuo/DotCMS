@@ -17,7 +17,8 @@ function getCookieAttrs() {
   const isProd = process.env.NODE_ENV === 'production'
   return {
     secure: isProd ? 'Secure; ' : '',
-    sameSite: 'SameSite=Lax',
+    sameSite: 'SameSite=Strict',
+    partitioned: isProd ? 'Partitioned; ' : '',
   }
 }
 
@@ -54,22 +55,22 @@ export function extractAccessToken(c: Context): string | null {
 }
 
 export function setAuthCookies(c: Context, accessToken: string, refreshToken: string) {
-  const { secure, sameSite } = getCookieAttrs()
+  const { secure, sameSite, partitioned } = getCookieAttrs()
   const accessMaxAge = parseExpiry(process.env.JWT_EXPIRES || '5m')
   const refreshMaxAge = parseExpiry(process.env.JWT_REFRESH_EXPIRES || '7d')
 
   c.header('Set-Cookie', [
-    `access_token=${accessToken}; HttpOnly; ${secure}${sameSite}; Path=/; Max-Age=${accessMaxAge}`,
-    `refresh_token=${refreshToken}; HttpOnly; ${secure}${sameSite}; Path=/api/auth; Max-Age=${refreshMaxAge}`,
+    `access_token=${accessToken}; HttpOnly; ${secure}${sameSite}; ${partitioned}Path=/; Max-Age=${accessMaxAge}`,
+    `refresh_token=${refreshToken}; HttpOnly; ${secure}${sameSite}; ${partitioned}Path=/api/auth; Max-Age=${refreshMaxAge}`,
   ].join(', '))
 }
 
 export function clearAuthCookies(c: Context) {
-  const { secure, sameSite } = getCookieAttrs()
+  const { secure, sameSite, partitioned } = getCookieAttrs()
 
   c.header('Set-Cookie', [
-    `access_token=; HttpOnly; ${secure}${sameSite}; Path=/; Max-Age=0`,
-    `refresh_token=; HttpOnly; ${secure}${sameSite}; Path=/api/auth; Max-Age=0`,
+    `access_token=; HttpOnly; ${secure}${sameSite}; ${partitioned}Path=/; Max-Age=0`,
+    `refresh_token=; HttpOnly; ${secure}${sameSite}; ${partitioned}Path=/api/auth; Max-Age=0`,
   ].join(', '))
 }
 
