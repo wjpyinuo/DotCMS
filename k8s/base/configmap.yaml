@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: dotcms-config
+  namespace: dotcms
+data:
+  NODE_ENV: "production"
+  PORT: "3000"
+  SITE_URL: "https://your-domain.com"
+  DB_POOL_SIZE: "10"
+  DB_POOL_TIMEOUT: "10"
