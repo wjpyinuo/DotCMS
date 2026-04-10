@@ -1,6 +1,6 @@
 # DotCMS 修复报告
 
-> 最后更新：2026-04-11 04:46 GMT+8  
+> 最后更新：2026-04-11 05:03 GMT+8  
 > 基于当前代码库实查，与前版报告逐项比对
 
 ---
@@ -83,9 +83,21 @@
 
 ---
 
+## 六、安装向导安全加固（新增审计项）
+
+| 问题 | 严重度 | 修复前 | **修复后** | 证据 |
+|------|--------|--------|-----------|------|
+| 安装竞态条件 | 🔴 严重 | `isInstalled()` + `writeLockFile()` 非原子，并发请求可绕过锁 | ✅ `writeLockFileAtomic()` 使用 `O_EXCL`（`wx` 标志），并发请求只有一个能成功 | `install.ts:89` |
+| XSS 注入 | 🔴 严重 | `siteName` 无净化，可注入 `<script>` 存入数据库 | ✅ `sanitizeInput()` 在 Zod `.transform()` 层剥离 HTML/事件处理器/危险协议 | `install.ts:55` |
+| SQL 注入隐患 | 🟡 中等 | 逐表 `$queryRawUnsafe SELECT 1` 循环 | ✅ 单条 `information_schema` 查询 | `install.ts:163` |
+| 版本号残留 | 🟡 中等 | lock 文件写死 `4.0.0` | ✅ 改为 `3.0.0` | `install.ts:93` |
+| XSS 测试覆盖 | 🟢 改善 | 仅有检测测试 | ✅ 新增 `sanitizeInput` 净化验证测试 | `install.test.ts` |
+
+---
+
 ## 📊 最终状态汇总
 
-### ✅ 全部修复（28/28）
+### ✅ 全部修复（33/33）
 
 | 类别 | 事项 |
 |------|------|
@@ -93,8 +105,9 @@
 | A-H | A 死信上限 / B EventBus 持久化 / C 插件 VM+HMR / D 测试覆盖 / E Secrets Manager / F Redis 密码 / G Prometheus+OTel / H K8s |
 | 架构 1-14 | 1 路由分层 / 2 插件沙箱 / 3 审计日志 / 4 API 测试 / 5 前端测试 / 6 CI/CD / 7 监控告警 / 8 SEO / 9 Admin 组件化 / 10 Web 组件化 / 11 TS any / 12 WS 鉴权 / 13 HTTPS / 14 DB 连接池 |
 | Phase | 1 activity-logger 异步 / 2 插件沙箱 / 3 测试 / 4 多实例 / 5 CI/CD |
+| 安装向导 | 竞态条件 / XSS 净化 / SQL 安全 / 版本号 / 测试覆盖 |
 
-**28/28 全部修复，无遗留项。**
+**33/33 全部修复，无遗留项。**
 
 ---
 
