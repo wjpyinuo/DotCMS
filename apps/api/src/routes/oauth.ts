@@ -8,12 +8,12 @@
  *   4. /accounts → 查看已绑定的 OAuth 账号
  *   5. /:provider/unbind → 解绑 OAuth 账号
  */
-import { prisma } from '@dotcms/db'
 import { Hono } from 'hono'
 import crypto from 'node:crypto'
 import { authGuard, generateToken, trackRefreshToken } from '../middleware/auth'
 import { setAuthCookies, generateDeviceFingerprint } from '../services/auth-cookies'
 import { logger } from '../utils/logger'
+import { oauthRepository } from '../repositories/oauth.repository'
 
 // ===== State 存储（Redis 优先，内存降级） =====
 
@@ -203,52 +203,47 @@ function wechatConfig(): OAuthConfig | null {
 // ===== 查找或创建用户 =====
 
 async function findOrCreateOAuthUser(info: OAuthUserInfo, provider: string) {
-  // 1. 查找已存在的 OAuth 绑定
-  const existingAccount = await prisma.oAuthAccount.findUnique({
-    where: { provider_providerId: { provider, providerId: info.providerId } },
-    include: { user: true },
-  })
+  const repo = oauthRepository
+  const oauthData = JSON.stringify({ nickname: info.nickname, avatar: info.avatar })
 
+  // 1. 查找已存在的 OAuth 绑定
+  const existingAccount = await repo.findAccountByProviderId(provider, info.providerId)
   if (existingAccount) {
     // 更新头像和昵称
-    await prisma.user.update({
-      where: { id: existingAccount.userId },
-      data: {
-        ...(info.avatar && { avatar: info.avatar }),
-        ...(info.nickname && { nickname: info.nickname }),
-      },
-    })
+    const updateData: Record<string, unknown> = {}
+    if (info.avatar) updateData.avatar = info.avatar
+    if (info.nickname) updateData.nickname = info.nickname
+    if (Object.keys(updateData).length > 0) {
+      await repo.updateUser(existingAccount.userId, updateData)
+    }
     return existingAccount.user
   }
 
   // 2. 查找同邮箱用户（邮箱绑定）
   if (info.email) {
-    const emailUser = await prisma.user.findUnique({ where: { email: info.email } })
+    const emailUser = await repo.findUserByEmail(info.email)
     if (emailUser) {
-      await prisma.oAuthAccount.create({
-        data: { userId: emailUser.id, provider, providerId: info.providerId, providerData: JSON.stringify({ nickname: info.nickname, avatar: info.avatar }) },
-      })
+      await repo.createAccount({ userId: emailUser.id, provider, providerId: info.providerId, providerData: oauthData })
       return emailUser
     }
   }
 
   // 3. 创建新用户
-  const defaultRole = await prisma.role.findUnique({ where: { slug: 'member' } })
-    || await prisma.role.create({ data: { name: '普通会员', slug: 'member' } })
+  let defaultRole = await repo.findRoleBySlug('member')
+  if (!defaultRole) {
+    defaultRole = await repo.createRole({ name: '普通会员', slug: 'member' })
+  }
 
   const username = `${provider}_${info.providerId}`.slice(0, 50)
-  const user = await prisma.user.create({
-    data: {
-      username,
-      password: '', // OAuth 用户无密码
-      nickname: info.nickname || username,
-      email: info.email || '',
-      avatar: info.avatar || '',
-      roleId: defaultRole.id,
-      oauthAccounts: {
-        create: { provider, providerId: info.providerId, providerData: JSON.stringify({ nickname: info.nickname, avatar: info.avatar }) },
-      },
-    },
+  const user = await repo.createUserWithOAuth({
+    username,
+    nickname: info.nickname || username,
+    email: info.email || '',
+    avatar: info.avatar || '',
+    roleId: defaultRole.id,
+    oauthProvider: provider,
+    oauthProviderId: info.providerId,
+    oauthProviderData: oauthData,
   })
 
   logger.info(`[OAuth] 新用户注册: ${provider}/${info.providerId} → ${user.username}`)
@@ -384,10 +379,7 @@ export const oauthRoutes = new Hono()
   // 查看已绑定的 OAuth 账号
   .get('/accounts', authGuard, async (c) => {
     const user = c.get('user')
-    const accounts = await prisma.oAuthAccount.findMany({
-      where: { userId: user.id },
-      select: { id: true, provider: true, providerId: true, createdAt: true },
-    })
+    const accounts = await oauthRepository.findAccountByUserId(user.id)
     return c.json({ code: 200, data: accounts })
   })
 
@@ -397,17 +389,13 @@ export const oauthRoutes = new Hono()
     const provider = c.req.param('provider')
 
     // 检查是否还有密码（OAuth-only 用户不能解绑最后一个绑定）
-    const fullUser = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { password: true, oauthAccounts: { select: { id: true } } },
-    })
-
+    const fullUser = await oauthRepository.findUserForUnbind(user.id)
     if (fullUser && (!fullUser.password || fullUser.password === '')) {
       if (fullUser.oauthAccounts.length <= 1) {
         return c.json({ code: 400, message: '无法解绑：当前账号仅剩此 OAuth 绑定，解绑后将无法登录。请先设置密码。' }, 400)
       }
     }
 
-    await prisma.oAuthAccount.deleteMany({ where: { userId: user.id, provider } })
+    await oauthRepository.deleteAccountsByProvider(user.id, provider)
     return c.json({ code: 200, message: '已解绑' })
   })

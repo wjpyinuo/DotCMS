@@ -4,38 +4,88 @@
 import { prisma } from '@dotcms/db'
 
 export class OAuthRepository {
-  async findAccount(provider: string, providerAccountId: string) {
+  // ---- OAuth 账号 ----
+
+  async findAccountByProviderId(provider: string, providerId: string) {
     return prisma.oAuthAccount.findUnique({
-      where: { provider_providerAccountId: { provider, providerAccountId } },
+      where: { provider_providerId: { provider, providerId } },
+      include: { user: true },
     })
   }
 
   async findAccountByUserId(userId: string) {
-    return prisma.oAuthAccount.findMany({ where: { userId } })
+    return prisma.oAuthAccount.findMany({
+      where: { userId },
+      select: { id: true, provider: true, providerId: true, createdAt: true },
+    })
   }
 
-  async createAccount(data: { provider: string; providerAccountId: string; userId: string; accessToken?: string; refreshToken?: string; expiresAt?: number }) {
+  async createAccount(data: { provider: string; providerId: string; userId: string; providerData?: string }) {
     return prisma.oAuthAccount.create({ data })
   }
 
-  async updateAccount(id: string, data: Record<string, unknown>) {
-    return prisma.oAuthAccount.update({ where: { id }, data })
+  async deleteAccountsByProvider(userId: string, provider: string) {
+    return prisma.oAuthAccount.deleteMany({ where: { userId, provider } })
   }
 
-  async deleteAccount(id: string) {
-    return prisma.oAuthAccount.delete({ where: { id } })
+  async countAccountsByUser(userId: string) {
+    return prisma.oAuthAccount.count({ where: { userId } })
   }
+
+  // ---- 用户 ----
 
   async findUserByEmail(email: string) {
     return prisma.user.findUnique({ where: { email } })
   }
 
-  async createUser(data: { username: string; password: string; nickname: string; email: string; roleId: string }) {
-    return prisma.user.create({ data })
+  async findUserForUnbind(userId: string) {
+    return prisma.user.findUnique({
+      where: { id: userId },
+      select: { password: true, oauthAccounts: { select: { id: true } } },
+    })
   }
 
-  async findDefaultRole(slug: string) {
+  async updateUser(userId: string, data: Record<string, unknown>) {
+    return prisma.user.update({ where: { id: userId }, data })
+  }
+
+  async createUserWithOAuth(data: {
+    username: string
+    nickname: string
+    email: string
+    avatar: string
+    roleId: string
+    oauthProvider: string
+    oauthProviderId: string
+    oauthProviderData: string
+  }) {
+    return prisma.user.create({
+      data: {
+        username: data.username,
+        password: '',
+        nickname: data.nickname,
+        email: data.email,
+        avatar: data.avatar,
+        roleId: data.roleId,
+        oauthAccounts: {
+          create: {
+            provider: data.oauthProvider,
+            providerId: data.oauthProviderId,
+            providerData: data.oauthProviderData,
+          },
+        },
+      },
+    })
+  }
+
+  // ---- 角色 ----
+
+  async findRoleBySlug(slug: string) {
     return prisma.role.findUnique({ where: { slug } })
+  }
+
+  async createRole(data: { name: string; slug: string }) {
+    return prisma.role.create({ data })
   }
 }
 
