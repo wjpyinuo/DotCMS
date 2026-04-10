@@ -87,19 +87,25 @@ function formatPrometheus(): string {
 
   // 数据库连接池（Prisma）
   try {
-    const { prisma } = await import('@dotcms/db')
-    // Prisma 内部连接池指标（通过 $metrics）
-    const dbMetrics = await (prisma as any).$metrics?.json?.()
-    if (dbMetrics?.counters) {
-      lines.push('# HELP dotcms_db_query_total Total database queries')
-      lines.push('# TYPE dotcms_db_query_total counter')
-      for (const counter of dbMetrics.counters) {
-        if (counter.key?.includes('query')) {
-          lines.push(`dotcms_db_query_total{model="${counter.labels?.model || 'unknown'}"} ${counter.value}`)
-        }
-      }
-    }
-  } catch { /* Prisma metrics 不可用 */ }
+    const { getPoolMetrics } = await import('@dotcms/db')
+    const pool = await getPoolMetrics()
+
+    lines.push('# HELP dotcms_db_pool_active Active database connections')
+    lines.push('# TYPE dotcms_db_pool_active gauge')
+    lines.push(`dotcms_db_pool_active ${pool.active}`)
+
+    lines.push('# HELP dotcms_db_pool_idle Idle database connections')
+    lines.push('# TYPE dotcms_db_pool_idle gauge')
+    lines.push(`dotcms_db_pool_idle ${pool.idle}`)
+
+    lines.push('# HELP dotcms_db_pool_waiting Waiting for connection')
+    lines.push('# TYPE dotcms_db_pool_waiting gauge')
+    lines.push(`dotcms_db_pool_waiting ${pool.waiting}`)
+
+    lines.push('# HELP dotcms_db_pool_total Total connections opened')
+    lines.push('# TYPE dotcms_db_pool_total counter')
+    lines.push(`dotcms_db_pool_total ${pool.total}`)
+  } catch { /* 指标不可用 */ }
 
   // Redis 连接状态
   try {

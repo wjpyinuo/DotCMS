@@ -2,7 +2,8 @@
 // 按领域拆分: schema/user.prisma, schema/content.prisma, schema/commerce.prisma, schema/system.prisma
 
 generator client {
-  provider = "prisma-client"
+  provider   = "prisma-client"
+  previewFeatures = ["metrics"]
 }
 
 datasource db {
