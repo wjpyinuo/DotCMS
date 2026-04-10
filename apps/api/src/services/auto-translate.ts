@@ -57,7 +57,7 @@ async function aiTranslate(text: string, from: string, to: string): Promise<stri
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env[p.key]}` },
           body: JSON.stringify({ model: p.model, input: { messages: [{ role: 'user', content: prompt }] }, parameters: { max_tokens: 2000 } }),
         })
-        const data = await res.json() as any
+        const data = await res.json() as Record<string, unknown>
         result = data.output?.text || ''
       } else {
         const res = await fetch(p.url, {
@@ -65,12 +65,12 @@ async function aiTranslate(text: string, from: string, to: string): Promise<stri
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env[p.key]}` },
           body: JSON.stringify({ model: p.model, messages: [{ role: 'user', content: prompt }], max_tokens: 2000, temperature: 0.3 }),
         })
-        const data = await res.json() as any
+        const data = await res.json() as Record<string, unknown>
         result = data.choices?.[0]?.message?.content || ''
       }
       if (result) return result.trim()
-    } catch (err: any) {
-      logger.warn(`[AutoTranslate] ${p.name} 翻译失败: ${err.message}`)
+    } catch (err: unknown) {
+      logger.warn(`[AutoTranslate] ${p.name} 翻译失败: ${(err as Error).message}`)
     }
   }
 
@@ -85,7 +85,7 @@ export const autoTranslateRoutes = new Hono()
     const { contentType, contentId, targetLocale, fields } = c.req.valid('json')
 
     // 获取原始内容
-    let original: any
+    let original: unknown
     if (contentType === 'article') {
       original = await prisma.article.findUnique({
         where: { id: contentId },
@@ -103,7 +103,7 @@ export const autoTranslateRoutes = new Hono()
     const translated: Record<string, string> = {}
 
     for (const field of fields) {
-      const value = (original as any)[field]
+      const value = (original as Record<string, unknown>)[field]
       if (value) {
         translated[field] = await aiTranslate(value, sourceLocale, targetLocale)
       }
@@ -139,7 +139,7 @@ export const autoTranslateRoutes = new Hono()
 
     for (const id of contentIds) {
       try {
-        let original: any
+        let original: unknown
         if (contentType === 'article') {
           original = await prisma.article.findUnique({ where: { id }, select: { title: true, excerpt: true, content: true } })
         } else {
@@ -151,7 +151,7 @@ export const autoTranslateRoutes = new Hono()
         const translated: Record<string, string> = {}
 
         for (const field of ['title', 'excerpt', 'content']) {
-          const value = (original as any)[field]
+          const value = (original as Record<string, unknown>)[field]
           if (value) translated[field] = await aiTranslate(value, sourceLocale, targetLocale)
         }
 
@@ -162,8 +162,8 @@ export const autoTranslateRoutes = new Hono()
         })
 
         results.push({ id, status: 'ok' })
-      } catch (err: any) {
-        results.push({ id, status: `error: ${err.message}` })
+      } catch (err: unknown) {
+        results.push({ id, status: `error: ${(err as Error).message}` })
       }
     }
 

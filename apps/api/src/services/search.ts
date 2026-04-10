@@ -15,7 +15,7 @@ const ARTICLE_INDEX = 'articles'
 
 // ===== HTTP 客户端 =====
 
-async function meiliFetch(path: string, options: RequestInit = {}): Promise<any> {
+async function meiliFetch(path: string, options: RequestInit = {}): Promise<unknown> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string> || {}),
@@ -36,7 +36,7 @@ export async function initSearchIndex(): Promise<void> {
   try {
     // 创建索引（如果不存在）
     const indexes = await meiliFetch('/indexes?limit=100')
-    const exists = indexes.results?.some((i: any) => i.uid === ARTICLE_INDEX)
+    const exists = indexes.results?.some((i: Record<string, unknown>) => i.uid === ARTICLE_INDEX)
 
     if (!exists) {
       await meiliFetch('/indexes', {
@@ -72,8 +72,8 @@ export async function initSearchIndex(): Promise<void> {
     ])
 
     logger.info('[Search] MeiliSearch 索引配置完成')
-  } catch (err: any) {
-    logger.error('[Search] 索引初始化失败:', err.message)
+  } catch (err: unknown) {
+    logger.error('[Search] 索引初始化失败:', (err as Error).message)
     throw err
   }
 }
@@ -116,8 +116,8 @@ export async function indexArticle(article: SearchableArticle): Promise<void> {
         content: article.content?.slice(0, 5000) || '',
       }]),
     })
-  } catch (err: any) {
-    logger.warn(`[Search] 索引文章失败 ${article.id}:`, err.message)
+  } catch (err: unknown) {
+    logger.warn(`[Search] 索引文章失败 ${article.id}:`, (err as Error).message)
   }
 }
 
@@ -144,8 +144,8 @@ export async function bulkIndexArticles(articles: SearchableArticle[]): Promise<
       }
     }
     logger.info(`[Search] 批量索引完成: ${articles.length} 篇文章`)
-  } catch (err: any) {
-    logger.error('[Search] 批量索引失败:', err.message)
+  } catch (err: unknown) {
+    logger.error('[Search] 批量索引失败:', (err as Error).message)
   }
 }
 
@@ -155,8 +155,8 @@ export async function bulkIndexArticles(articles: SearchableArticle[]): Promise<
 export async function removeArticleFromIndex(articleId: string): Promise<void> {
   try {
     await meiliFetch(`/indexes/${ARTICLE_INDEX}/documents/${articleId}`, { method: 'DELETE' })
-  } catch (err: any) {
-    logger.warn(`[Search] 删除索引失败 ${articleId}:`, err.message)
+  } catch (err: unknown) {
+    logger.warn(`[Search] 删除索引失败 ${articleId}:`, (err as Error).message)
   }
 }
 
@@ -199,7 +199,7 @@ export async function searchArticles(params: SearchParams): Promise<SearchResult
   const filter: string[] = ['status = 1', 'deletedAt IS NULL']
   if (categoryId) filter.push(`categoryId = ${categoryId}`)
 
-  const body: any = {
+  const body: Record<string, unknown> = {
     q,
     filter,
     attributesToHighlight: ['title', 'excerpt', 'content'],
@@ -261,8 +261,8 @@ export async function fullSyncArticles(): Promise<number> {
 
     await bulkIndexArticles(docs)
     return docs.length
-  } catch (err: any) {
-    logger.error('[Search] 全量同步失败:', err.message)
+  } catch (err: unknown) {
+    logger.error('[Search] 全量同步失败:', (err as Error).message)
     return 0
   }
 }

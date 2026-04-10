@@ -1,3 +1,4 @@
+import type { Context } from "hono"
 /**
  * Sentry 错误追踪（E5）
  *
@@ -85,7 +86,7 @@ export function addBreadcrumb(message: string, category?: string, data?: Record<
  * Hono 中间件：自动捕获未处理异常 + 性能追踪
  */
 export function sentryMiddleware() {
-  return async (c: any, next: () => Promise<void>) => {
+  return async (c: Context, next: () => Promise<void>) => {
     if (!initialized) return next()
 
     // 设置请求上下文

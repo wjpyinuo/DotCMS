@@ -13,7 +13,7 @@ const providers: Record<string, (messages: ChatMessage[]) => Promise<string>> = 
       body: JSON.stringify({ model: "MiMo-v2-pro", messages, max_tokens: 500, temperature: 0.7 }),
     })
     if (!res.ok) throw new Error(`MiMo API request failed with status ${res.status}`)
-    const data = await res.json() as any
+    const data = await res.json() as Record<string, unknown>
     if (!data.choices?.[0]?.message?.content) throw new Error("MiMo: invalid response format")
     return data.choices[0].message.content
   },
@@ -24,7 +24,7 @@ const providers: Record<string, (messages: ChatMessage[]) => Promise<string>> = 
       body: JSON.stringify({ model: "qwen-turbo", input: { messages }, parameters: { max_tokens: 500 } }),
     })
     if (!res.ok) throw new Error(`Tongyi API request failed with status ${res.status}`)
-    const data = await res.json() as any
+    const data = await res.json() as Record<string, unknown>
     if (!data.output?.text) throw new Error("Tongyi: invalid response format")
     return data.output.text
   },
@@ -35,7 +35,7 @@ const providers: Record<string, (messages: ChatMessage[]) => Promise<string>> = 
       body: JSON.stringify({ model: "deepseek-chat", messages, max_tokens: 500, temperature: 0.7 }),
     })
     if (!res.ok) throw new Error(`DeepSeek API request failed with status ${res.status}`)
-    const data = await res.json() as any
+    const data = await res.json() as Record<string, unknown>
     if (!data.choices?.[0]?.message?.content) throw new Error("DeepSeek: invalid response format")
     return data.choices[0].message.content
   },

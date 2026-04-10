@@ -153,7 +153,7 @@ export const workflowRoutes = new Hono()
     const page = parseInt(c.req.query('page') || '1')
     const pageSize = Math.min(parseInt(c.req.query('pageSize') || '20'), 100)
 
-    const where: any = { module: 'workflow' }
+    const where: Record<string, unknown> = { module: 'workflow' }
     if (articleId) where.detail = { contains: articleId }
 
     const [items, total] = await Promise.all([

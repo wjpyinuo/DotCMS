@@ -61,8 +61,8 @@ export function startScheduledPublish(): void {
           })
         }
       }
-    } catch (err: any) {
-      logger.error('[Scheduler] 定时发布检查失败:', err.message)
+    } catch (err: unknown) {
+      logger.error('[Scheduler] 定时发布检查失败:', (err as Error).message)
     }
   }, INTERVAL_MS)
 

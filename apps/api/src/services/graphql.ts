@@ -265,7 +265,7 @@ export const graphqlRoutes = new Hono()
       }
 
       return c.json(result)
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof SyntaxError) {
         return c.json({ errors: [{ message: '请求体不是有效 JSON' }] }, 400)
       }
