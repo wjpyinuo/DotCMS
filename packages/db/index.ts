@@ -1,14 +1,56 @@
 import { PrismaClient } from '@prisma/client'
+import { generateUlid } from '@dotcms/shared/id'
 
 export { PrismaClient }
 
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient }
 
+const basePrisma = new PrismaClient({
+  log: process.env.NODE_ENV === 'development' ? ['query', 'warn', 'error'] : ['error'],
+})
+
+/**
+ * Prisma Client Extension — ULID 自动生成
+ *
+ * 对使用 @default(dbgenerated("''")) 的新模型，
+ * 在 create 时自动填充 ULID（如果未提供 id）。
+ *
+ * 使用方式（新模型）：
+ *   model NewTable {
+ *     id        String  @id @default(dbgenerated("''")) @db.VarChar(26)
+ *     createdAt DateTime @default(now())
+ *   }
+ *
+ * 创建记录时无需手动指定 id：
+ *   prisma.newTable.create({ data: { ... } })  // id 自动生成
+ */
 export const prisma: PrismaClient =
   globalForPrisma.prisma ??
-  new PrismaClient({
-    log: process.env.NODE_ENV === 'development' ? ['query', 'warn', 'error'] : ['error'],
-  })
+  basePrisma.$extends({
+    query: {
+      $allModels: {
+        async create({ args, query }) {
+          // 如果模型有 id 字段且未提供值，自动生成 ULID
+          if (args.data && typeof args.data === 'object' && !('id' in args.data)) {
+            ;(args.data as Record<string, unknown>).id = generateUlid()
+          }
+          return query(args)
+        },
+        async createMany({ args, query }) {
+          if (Array.isArray(args.data)) {
+            for (const item of args.data) {
+              if (typeof item === 'object' && item && !('id' in item)) {
+                ;(item as Record<string, unknown>).id = generateUlid()
+              }
+            }
+          } else if (args.data && typeof args.data === 'object' && !('id' in args.data)) {
+            ;(args.data as Record<string, unknown>).id = generateUlid()
+          }
+          return query(args)
+        },
+      },
+    },
+  }) as unknown as PrismaClient
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma
 

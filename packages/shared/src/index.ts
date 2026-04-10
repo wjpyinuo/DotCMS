@@ -8,3 +8,4 @@
  *   @dotcms/shared/plugin-types → 插件系统类型
  */
 export * from './types'
+export * from './id'
