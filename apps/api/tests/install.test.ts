@@ -98,6 +98,17 @@ describe('安装向导 - XSS 检测', () => {
     return XSS_PATTERNS.some(p => p.test(input))
   }
 
+  /** 与 install.ts 中的 sanitizeInput 一致 */
+  function sanitizeInput(input: string): string {
+    return input
+      .replace(/<[^>]*>/g, '')
+      .replace(/javascript\s*:/gi, '')
+      .replace(/on\w+\s*=/gi, '')
+      .replace(/data\s*:\s*text\/html/gi, '')
+      .replace(/vbscript\s*:/gi, '')
+      .trim()
+  }
+
   const xssPayloads = [
     '<script>alert(1)</script>',
     '<img onerror=alert(1) src=x>',
@@ -114,6 +125,13 @@ describe('安装向导 - XSS 检测', () => {
     })
   }
 
+  for (const payload of xssPayloads) {
+    it(`sanitizeInput 应净化: ${payload.slice(0, 30)}...`, () => {
+      const cleaned = sanitizeInput(payload)
+      expect(detectXSS(cleaned)).toBe(false)
+    })
+  }
+
   const safeInputs = [
     '正常文本内容',
     'Hello World 123',
@@ -125,6 +143,12 @@ describe('安装向导 - XSS 检测', () => {
   for (const input of safeInputs) {
     it(`不应误报: ${input}`, () => {
       expect(detectXSS(input)).toBe(false)
+    })
+  }
+
+  for (const input of safeInputs) {
+    it(`sanitizeInput 应保留安全内容: ${input}`, () => {
+      expect(sanitizeInput(input)).toBe(input)
     })
   }
 })

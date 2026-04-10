@@ -1,20 +1,22 @@
 import { prisma, PrismaClient } from '@dotcms/db'
 
 /**
- * DotCMS v4 安装向导 v2
+ * DotCMS V3 安装向导 v3
  *
  * 安全、可靠、专业、智能、稳定的首次部署流程
  *
  * 流程: 环境预检 → 数据库连接 + Schema 验证 → 安装 Token 校验 →
  *        创建管理员 → 初始化配置 → 写入锁文件 + 审计日志
  *
- * v2 修复:
+ * v3 修复:
+ *   [安全] 安装锁文件原子写入（O_EXCL 防竞态）
+ *   [安全] siteName XSS 净化
  *   [安全] 安装 Token 防止抢装攻击
  *   [安全] 安装事件写入 OperationLog 审计表
  *   [安全] 预检错误包含修复命令建议
  *   [安全] 生产环境下 /lock DELETE 端点完全禁用（移除路由）
  *   [可靠] 角色/分类/配置使用 upsert 防止 seed 冲突
- *   [可靠] 数据库 Schema 表存在性预检
+ *   [可靠] 数据库 Schema 表存在性预检（information_schema 查询）
  *   [可靠] 安装失败时完整的回滚逻辑（事务 + 锁文件 + 审计日志）
  *   [智能] 环境预检给出可执行的修复命令
  *   [智能] 安装完成返回完整后续步骤
@@ -48,7 +50,10 @@ const setupSchema = z.object({
     .regex(/[^a-zA-Z0-9]/, '密码需包含至少一个特殊字符'),
   confirmPassword: z.string(),
   email: z.string().email('邮箱格式不正确').optional().or(z.literal('')),
-  siteName: z.string().min(1, '站点名称不能为空').max(100, '站点名称最多 100 个字符'),
+  siteName: z.string()
+    .min(1, '站点名称不能为空')
+    .max(100, '站点名称最多 100 个字符')
+    .transform(v => sanitizeInput(v)),
   timezone: z.string().default('Asia/Shanghai'),
   language: z.string().default('zh-CN'),
   installToken: z.string().optional(),
@@ -59,16 +64,44 @@ const setupSchema = z.object({
 
 // ========== 工具函数 ==========
 
+/**
+ * 输入净化 — 防止 XSS 注入
+ * 移除 HTML 标签、事件处理器、危险协议
+ */
+function sanitizeInput(input: string): string {
+  return input
+    .replace(/<[^>]*>/g, '')           // 移除所有 HTML 标签
+    .replace(/javascript\s*:/gi, '')   // 移除 javascript: 协议
+    .replace(/on\w+\s*=/gi, '')        // 移除事件处理器 onerror= 等
+    .replace(/data\s*:\s*text\/html/gi, '') // 移除 data:text/html
+    .replace(/vbscript\s*:/gi, '')     // 移除 vbscript: 协议
+    .trim()
+}
+
 function isInstalled(): boolean {
   return fs.existsSync(LOCK_FILE)
 }
 
-function writeLockFile(meta: Record<string, unknown>) {
-  fs.writeFileSync(LOCK_FILE, JSON.stringify({
-    installedAt: new Date().toISOString(),
-    version: '4.0.0',
-    ...meta,
-  }, null, 2))
+/**
+ * 原子写入锁文件 — 使用 'wx' 标志（exclusive write）
+ * 防止竞态条件：并发请求中只有一个能成功创建文件
+ */
+function writeLockFileAtomic(meta: Record<string, unknown>): boolean {
+  try {
+    const fd = fs.openSync(LOCK_FILE, 'wx') // O_CREAT | O_EXCL：仅在文件不存在时创建
+    fs.writeSync(fd, JSON.stringify({
+      installedAt: new Date().toISOString(),
+      version: '3.0.0',
+      ...meta,
+    }, null, 2))
+    fs.closeSync(fd)
+    return true
+  } catch (err: unknown) {
+    if ((err as NodeJS.ErrnoException).code === 'EEXIST') {
+      return false // 文件已存在，其他进程已安装
+    }
+    throw err
+  }
 }
 
 /**
@@ -223,17 +256,15 @@ async function testDatabase(): Promise<{
     await prisma.$queryRaw`SELECT 1`
     const latency = Date.now() - start
 
-    // 检查核心表是否存在
+    // 检查核心表是否存在（使用 information_schema 防注入）
     const coreTables = ['users', 'roles', 'articles', 'categories', 'system_configs']
-    const missingTables: string[] = []
-
-    for (const table of coreTables) {
-      try {
-        await prisma.$queryRawUnsafe(`SELECT 1 FROM \`${table}\` LIMIT 1`)
-      } catch {
-        missingTables.push(table)
-      }
-    }
+    const placeholders = coreTables.map(() => '?').join(',')
+    const existingTables = await prisma.$queryRawUnsafe<Array<{ TABLE_NAME: string }>>(
+      `SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (${placeholders})`,
+      ...coreTables,
+    )
+    const existingNames = new Set(existingTables.map(t => t.TABLE_NAME))
+    const missingTables = coreTables.filter(t => !existingNames.has(t))
 
     if (missingTables.length > 0) {
       return {
@@ -529,14 +560,18 @@ export const installRoutes = new Hono()
         })
       })
 
-      // 7. 写入安装锁
-      writeLockFile({
+      // 7. 原子写入安装锁（防竞态）
+      if (!writeLockFileAtomic({
         username: body.username,
         siteName: body.siteName,
         language: body.language,
         timezone: body.timezone,
         database: process.env.DATABASE_URL?.replace(/:[^@]+@/, ':***@'), // 脱敏
-      })
+      })) {
+        // 竞态检测：其他进程已写入锁文件
+        logger.warn('[Install] 竞态检测：锁文件已存在，安装由其他进程完成')
+        throw AppError.conflict('系统已被其他请求安装，请刷新检查状态')
+      }
 
       logger.info(`[Install] 系统安装完成 — 管理员: ${body.username}，站点: ${body.siteName}，IP: ${clientIp}`)
 
