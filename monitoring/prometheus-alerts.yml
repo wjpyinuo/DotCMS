@@ -1,0 +1,60 @@
+groups:
+  - name: dotcms-api
+    rules:
+      - alert: HighErrorRate
+        expr: >
+          sum(rate(dotcms_http_requests_total{status=~"5.."}[5m])) /
+          sum(rate(dotcms_http_requests_total[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High 5xx error rate (> 5%)"
+          description: "Error rate is {{ $value | humanizePercentage }}"
+
+      - alert: HighLatency
+        expr: >
+          histogram_quantile(0.95,
+            sum(rate(dotcms_http_request_duration_ms_bucket[5m])) by (le)
+          ) > 2000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "P95 latency > 2s"
+          description: "P95 latency is {{ $value }}ms"
+
+      - alert: HighMemoryUsage
+        expr: >
+          dotcms_process_memory_bytes{type="rss"} > 1073741824
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "RSS memory > 1GB"
+          description: "RSS is {{ $value | humanize1024 }}B"
+
+      - alert: DatabasePoolExhausted
+        expr: dotcms_db_pool_waiting > 10
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Database connection pool saturated"
+          description: "{{ $value }} connections waiting"
+
+      - alert: RedisDisconnected
+        expr: dotcms_redis_connected == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Redis connection lost"
+
+      - alert: ProcessDown
+        expr: up{job="dotcms-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "DotCMS API is down"
