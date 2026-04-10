@@ -6,6 +6,7 @@
  *   - 失败计数：连续失败 N 次的监听器自动禁用
  *   - once 监听器也按 priority 排序
  *   - emit 返回执行结果摘要
+ *   - 关键事件可选 Redis 持久化（防止进程重启丢失）
  */
 import { logger } from '../utils/logger'
 
@@ -28,6 +29,25 @@ interface EmitResult {
 }
 
 const MAX_CONSECUTIVE_FAILURES = 5
+
+/** 需要持久化的事件（关键业务事件） */
+const PERSISTENT_EVENTS = new Set([
+  'article.create', 'article.update', 'article.delete',
+  'user.register', 'user.login',
+  'system.config_update',
+])
+
+const PERSIST_PREFIX = 'event:persistent:'
+const PERSIST_TTL = 86400 // 24 小时
+
+async function getRedis() {
+  try {
+    const { getRedisClient } = await import('./cache')
+    const redis = getRedisClient()
+    if (redis && redis.status === 'ready') return redis
+  } catch { /* not initialized */ }
+  return null
+}
 
 class EventBus {
   private listeners = new Map<string, HookEntry[]>()
@@ -55,6 +75,11 @@ class EventBus {
     let result = { ...data }
     const failed: string[] = []
     const disabled: string[] = []
+
+    // 持久化关键事件（异步，不阻塞主流程）
+    if (PERSISTENT_EVENTS.has(event)) {
+      this.persistEvent(event, data).catch(() => {})
+    }
 
     // 持久监听器
     const hooks = this.listeners.get(event)
@@ -101,6 +126,41 @@ class EventBus {
     }
 
     return { data: result, failed, disabled }
+  }
+
+  /**
+   * 持久化事件到 Redis（仅关键事件）
+   */
+  private async persistEvent(event: string, data: any) {
+    const redis = await getRedis()
+    if (!redis) return
+    const record = JSON.stringify({ event, data, timestamp: Date.now() })
+    await redis.lpush(`${PERSIST_PREFIX}${event}`, record)
+    await redis.ltrim(`${PERSIST_PREFIX}${event}`, 0, 99) // 保留最近 100 条
+    await redis.expire(`${PERSIST_PREFIX}${event}`, PERSIST_TTL)
+  }
+
+  /**
+   * 从 Redis 恢复未处理的关键事件（进程重启后调用）
+   */
+  async recoverPersistentEvents(): Promise<Array<{ event: string; data: any; timestamp: number }>> {
+    const redis = await getRedis()
+    if (!redis) return []
+    const recovered: Array<{ event: string; data: any; timestamp: number }> = []
+    for (const event of PERSISTENT_EVENTS) {
+      const records = await redis.lrange(`${PERSIST_PREFIX}${event}`, 0, -1)
+      for (const raw of records) {
+        try {
+          recovered.push(JSON.parse(raw))
+        } catch { /* skip corrupt */ }
+      }
+      // 清除已恢复的事件
+      await redis.del(`${PERSIST_PREFIX}${event}`)
+    }
+    if (recovered.length > 0) {
+      logger.info(`[Event] 从 Redis 恢复 ${recovered.length} 条持久化事件`)
+    }
+    return recovered
   }
 
   getEventInfo() {
