@@ -28,6 +28,7 @@ import { csrfGuard, csrfTokenEndpoint } from './middleware/csrf'
 import { httpCache } from './middleware/cache'
 import { sanitizeInput } from './middleware/sanitize'
 import { apiVersionMiddleware } from './middleware/api-version'
+import { auditLog } from './middleware/audit'
 
 // ====== 服务 ======
 import { validateEnv } from './config/env'
@@ -131,6 +132,7 @@ app.use('/api/*', sanitizeInput)
 app.use('/api/*', csrfGuard())
 app.use('/api/*', httpCache(300))
 app.use('/api/*', apiVersionMiddleware())
+app.use('/api/*', auditLog)
 
 // ========== 特殊端点（非标准路由） ==========
 app.get('/api/csrf-token', csrfTokenEndpoint())
