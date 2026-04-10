@@ -164,10 +164,8 @@ for (const { path, router } of apiV1Routes) {
 }
 logger.info(`[App] API v1 路由注册完成: ${apiV1Routes.length} 个模块`)
 
-// OAuth 路由单独挂载（无 v1 前缀，供回调使用）
-import { oauthRoutes } from './routes/oauth'
+// OAuth 严格限流（已在 registry 中注册，此处仅添加限流中间件）
 app.use('/api/v1/oauth/*', strictRateLimiter())
-app.route('/api/v1/oauth', oauthRoutes)
 
 // ========== 404 & 错误处理 ==========
 app.notFound((c) => c.json({ code: 404, message: '接口不存在' }, 404))
