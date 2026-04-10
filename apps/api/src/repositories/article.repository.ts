@@ -156,6 +156,12 @@ export class ArticleRepository {
       data: { viewCount: { increment: 1 } },
     })
   }
+
+  async findAllForExport() {
+    return prisma.article.findMany({
+      include: { category: { select: { name: true } }, author: { select: { nickname: true } } },
+    })
+  }
 }
 
 export const articleRepository = new ArticleRepository()

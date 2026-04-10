@@ -4,36 +4,31 @@
 import { prisma } from '@dotcms/db'
 
 export class RevisionRepository {
-  async findMany(where: Record<string, unknown>, skip: number, take: number) {
-    return prisma.revision.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take })
+  async findByArticleId(articleId: string, take: number) {
+    return prisma.articleRevision.findMany({ where: { articleId }, orderBy: { version: 'desc' }, take })
   }
 
-  async count(where: Record<string, unknown>) {
-    return prisma.revision.count({ where })
-  }
-
-  async findById(id: string) {
-    return prisma.revision.findUnique({ where: { id } })
-  }
-
-  async findLatest(articleId: string) {
-    return prisma.revision.findFirst({
-      where: { articleId },
-      orderBy: { version: 'desc' },
+  async findByVersion(articleId: string, version: number) {
+    return prisma.articleRevision.findUnique({
+      where: { articleId_version: { articleId, version } },
     })
   }
 
-  async create(data: { articleId: string; content: string; version: number; userId: string }) {
-    return prisma.revision.create({ data })
-  }
-
-  async rollback(articleId: string, versionId: string) {
-    const revision = await prisma.revision.findUnique({ where: { id: versionId } })
-    if (!revision || revision.articleId !== articleId) return null
+  async restoreArticle(articleId: string, title: string, content: string, excerpt: string) {
     return prisma.article.update({
       where: { id: articleId },
-      data: { content: revision.content },
+      data: { title, content, excerpt },
     })
+  }
+
+  async cleanupOld(articleId: string, keep: number) {
+    const revisions = await prisma.articleRevision.findMany({
+      where: { articleId }, orderBy: { version: 'desc' }, skip: keep, select: { id: true },
+    })
+    if (revisions.length > 0) {
+      await prisma.articleRevision.deleteMany({ where: { id: { in: revisions.map(r => r.id) } } })
+    }
+    return revisions.length
   }
 }
 

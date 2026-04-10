@@ -50,6 +50,12 @@ export class UserRepository {
   async createRole(data: { name: string; slug: string; permissions: string }) {
     return prisma.role.create({ data })
   }
+
+  async findAllForExport() {
+    return prisma.user.findMany({
+      select: { id: true, username: true, nickname: true, email: true, phone: true, status: true, createdAt: true },
+    })
+  }
 }
 
 export const userRepository = new UserRepository()
