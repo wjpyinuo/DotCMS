@@ -52,7 +52,7 @@
 | 10 | Web 组件化率 | ⚠️ 4 组件 | ✅ **14 组件** | AppHeader/Footer + ArticleCard + AuthCard + ContentGrid + HeroSection + LanguageSwitcher + PageHeader/Renderer + SearchBox/ResultItem + ProductCard + LoadingState/EmptyState |
 | 11 | TypeScript any 残留 | ⚠️ 37 个 | ✅ **0 个** | routes 层 0 + API 全局 0 + Admin 0 |
 | 12 | WebSocket 房间无鉴权 | ❌ 未修 | ✅ **已修** | `websocket.ts:201` — `canSubscribe()` 白名单策略：公开频道 / user:{id} 仅本人 / 受保护频道查 DB 权限 / 未知频道拒绝 |
-| 13 | Docker 无 HTTPS | ❌ 未修 | ⚠️ **仍未修** | 无 TLS 终端，需在反向代理层处理（Nginx/Traefik/Caddy） |
+| 13 | Docker HTTPS | ❌ 未修 | ✅ **已修** | Nginx 反向代理 TLS 1.2/1.3 + HSTS + HTTP→HTTPS 301 + `init-certs.sh` 自动生成自签名证书 + security headers 全套 |
 | 14 | 数据库连接池监控 | ❌ 未修 | ✅ **已修** | `metrics.ts:90` — `getPoolMetrics()` 暴露 active/idle/waiting/total 到 Prometheus `/metrics` 端点 |
 
 ---
@@ -85,20 +85,16 @@
 
 ## 📊 最终状态汇总
 
-### ✅ 全部修复（27 项）
+### ✅ 全部修复（28/28）
 
 | 类别 | 事项 |
 |------|------|
 | P0-P3 | P0 客户端 / P0 权限 / P0 JWT / P1 TipTap / P1 AntD / P1 版本号 / P2 队列 / P2 插件 / P2 CI/CD |
 | A-H | A 死信上限 / B EventBus 持久化 / C 插件 VM+HMR / D 测试覆盖 / E Secrets Manager / F Redis 密码 / G Prometheus+OTel / H K8s |
-| 架构 1-14 | 1 路由分层 / 2 插件沙箱 / 3 审计日志 / 4 API 测试 / 5 前端测试 / 6 CI/CD / 7 监控告警 / 8 SEO / 9 Admin 组件化 / 10 Web 组件化 / 11 TS any / 12 WS 鉴权 / 14 DB 连接池 |
+| 架构 1-14 | 1 路由分层 / 2 插件沙箱 / 3 审计日志 / 4 API 测试 / 5 前端测试 / 6 CI/CD / 7 监控告警 / 8 SEO / 9 Admin 组件化 / 10 Web 组件化 / 11 TS any / 12 WS 鉴权 / 13 HTTPS / 14 DB 连接池 |
 | Phase | 1 activity-logger 异步 / 2 插件沙箱 / 3 测试 / 4 多实例 / 5 CI/CD |
 
-### ⚠️ 遗留 1 项
-
-| 事项 | 说明 |
-|------|------|
-| **13 Docker 无 HTTPS** | TLS 终端应在反向代理层（Nginx/Traefik/Caddy）处理，非应用层职责。K8s ingress.yaml 已配置 TLS 占位，需填入实际证书。 |
+**28/28 全部修复，无遗留项。**
 
 ---
 

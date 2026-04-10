@@ -152,7 +152,9 @@ services:
       - "${HTTPS_PORT:-443}:443"
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./nginx/certs:/etc/nginx/certs:ro
+      - ./nginx/certs:/etc/nginx/certs
+      - ./nginx/init-certs.sh:/docker-entrypoint.d/10-init-certs.sh:ro
+    entrypoint: ["/bin/sh", "-c", "sh /docker-entrypoint.d/10-init-certs.sh && nginx -g 'daemon off;'"]
     depends_on:
       api: { condition: service_healthy }
       web: { condition: service_started }
