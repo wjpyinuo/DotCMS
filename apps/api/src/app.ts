@@ -93,7 +93,12 @@ const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3001,http:/
 app.use(
   '*',
   cors({
-    origin: (origin) => (!origin ? undefined : allowedOrigins.includes(origin) ? origin : undefined),
+    origin: (origin) => {
+      // 无 Origin 头的请求（curl/Postman/server-to-server）：放行但不设 CORS 头
+      // 浏览器会在预检时因缺少 Allow-Origin 而阻断
+      if (!origin) return undefined
+      return allowedOrigins.includes(origin) ? origin : undefined
+    },
     credentials: true,
     allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'X-CSRF-Token', 'Idempotency-Key'],
