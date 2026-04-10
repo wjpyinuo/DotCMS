@@ -186,6 +186,16 @@ async function bootstrap() {
   container.registerInstance('cache', getCache())
   container.registerInstance('redis', getRedisClient())
 
+  // 注册领域服务到 DI 容器（测试时可注入 mock）
+  const { articleService } = await import('./services/domain/article.service')
+  const { authService } = await import('./services/domain/auth.service')
+  const { pageService } = await import('./services/domain/page.service')
+  const { categoryService } = await import('./services/domain/category.service')
+  container.registerInstance('articleService', articleService)
+  container.registerInstance('authService', authService)
+  container.registerInstance('pageService', pageService)
+  container.registerInstance('categoryService', categoryService)
+
   startCleanupScheduler()
 
   const { startViewSync } = await import('./services/views-sync')
