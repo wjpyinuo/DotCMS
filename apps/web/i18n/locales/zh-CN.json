@@ -59,13 +59,15 @@
     "out_of_stock": "缺货"
   },
   "auth": {
-    "login_title": "登录",
-    "register_title": "注册",
+    "login_title": "会员登录",
+    "register_title": "会员注册",
     "username": "用户名",
     "password": "密码",
     "email": "邮箱",
     "nickname": "昵称",
     "phone": "手机号",
+    "username_required": "请输入用户名",
+    "password_required": "请输入密码",
     "forgot_password": "忘记密码？",
     "no_account": "还没有账号？",
     "has_account": "已有账号？",

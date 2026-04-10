@@ -66,6 +66,8 @@
     "email": "Email",
     "nickname": "Nickname",
     "phone": "Phone",
+    "username_required": "Please enter username",
+    "password_required": "Please enter password",
     "forgot_password": "Forgot password?",
     "no_account": "Don't have an account?",
     "has_account": "Already have an account?",
