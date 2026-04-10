@@ -14,9 +14,9 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import vm from 'node:vm'
 import { logger } from '../utils/logger'
 import { eventBus } from './events'
+import { executeInSandbox } from './plugin-sandbox'
 import { z } from 'zod'
 
 // ==================== 插件元数据 Schema ====================
@@ -93,67 +93,7 @@ function isSemverCompatible(required: string, current: string): boolean {
   return rMajor === cMajor
 }
 
-// ==================== VM 沙箱 ====================
-
-/**
- * 创建安全的 VM 沙箱上下文
- * 白名单策略：只暴露允许的模块
- */
-function createSandboxContext(pluginDir: string): vm.Context {
-  // 白名单：安全的 Node.js 内置模块
-  const safeModules: Record<string, unknown> = {
-    'node:path': require('node:path'),
-    'node:crypto': require('node:crypto'),
-    'node:url': require('node:url'),
-    'node:util': require('node:util'),
-    'node:events': require('node:events'),
-    'node:buffer': require('node:buffer'),
-    'node:querystring': require('node:querystring'),
-    // 危险模块不暴露：child_process, fs, net, http, os, cluster, vm, dgram
-  }
-
-  const sandboxRequire = (id: string) => {
-    if (safeModules[id]) return safeModules[id]
-    // 允许插件目录内的相对引用（但不执行，由外层 import 处理）
-    throw new Error(`[Sandbox] 模块 "${id}" 在沙箱中不可用`)
-  }
-
-  return vm.createContext({
-    require: sandboxRequire,
-    module: { exports: {} },
-    exports: {},
-    console: {
-      log: (...args: unknown[]) => logger.info(`[Plugin:${path.basename(pluginDir)}]`, ...args),
-      warn: (...args: unknown[]) => logger.warn(`[Plugin:${path.basename(pluginDir)}]`, ...args),
-      error: (...args: unknown[]) => logger.error(`[Plugin:${path.basename(pluginDir)}]`, ...args),
-    },
-    // 不暴露: process, global, globalThis, __dirname, __filename, Buffer, setTimeout (except limited)
-    setTimeout: (fn: Function, ms: number) => {
-      if (ms > 30_000) throw new Error('[Sandbox] setTimeout 最大 30 秒')
-      return setTimeout(fn, ms)
-    },
-    clearTimeout,
-    Promise,
-    JSON,
-    Math,
-    Date,
-    Array, Object, String, Number, Boolean, RegExp, Error, Map, Set,
-  })
-}
-
-/**
- * 在 VM 沙箱中执行插件代码
- * 返回 module.exports
- */
-function executeInSandbox(code: string, pluginDir: string): DotPluginModule {
-  const ctx = createSandboxContext(pluginDir)
-  const script = new vm.Script(code, { filename: path.join(pluginDir, 'index.js') })
-  script.runInContext(ctx, { timeout: 5000 })
-  const result = (ctx as Record<string, unknown>).module as Record<string, unknown> | undefined
-  const exports = result?.exports as Record<string, unknown> | undefined
-  const raw = exports || ((ctx as Record<string, unknown>).exports as Record<string, unknown>) || {}
-  return (raw.default as DotPluginModule) || (raw as DotPluginModule)
-}
+// ==================== VM 沙箱（由 plugin-sandbox.ts 提供） ====================
 
 // ==================== 文件监听（热重载）====================
 
@@ -253,7 +193,7 @@ async function loadSinglePlugin(pluginDir: string, slug?: string): Promise<Loade
       const code = fs.readFileSync(mainPath, 'utf-8')
       // 仅对纯 JS 代码使用 VM 沙箱（TS 需要编译，回退 import）
       if (mainPath.endsWith('.js')) {
-        pluginModule = executeInSandbox(code, pluginDir)
+        pluginModule = executeInSandbox(code, pluginDir) as DotPluginModule
       } else {
         // TS 文件：清除缓存后重新 import
         const resolved = require.resolve(mainPath)
