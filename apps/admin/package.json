@@ -36,6 +36,7 @@
     "unplugin-auto-import": "^21.0.0",
     "unplugin-vue-components": "^32.0.0",
     "vite": "^8.0.7",
-    "vue-tsc": "^3.2.6"
+    "vue-tsc": "^3.2.6",
+    "@dotcms/api": "workspace:*"
   }
 }

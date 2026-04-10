@@ -39,14 +39,27 @@
 </template>
 
 <script setup lang="ts">
+/**
+ * CategoryList — Hono RPC Client 示例
+ *
+ * 使用 rpcApi 进行类型安全的 API 调用：
+ *   - 路径 / 参数 / 返回类型由后端 AppType 推导
+ *   - 后端改接口 → 编译期报错
+ *
+ * 旧代码迁移对照：
+ *   api.get('/categories')          → rpcApi.category.$get()
+ *   api.post('/categories', body)   → rpcApi.category.$post({ json: body })
+ *   api.put(`/categories/${id}`, b) → rpcApi.category[':id'].$put({ param: { id }, json: b })
+ *   api.delete(`/categories/${id}`) → rpcApi.category[':id'].$delete({ param: { id } })
+ */
 import { ref, reactive, onMounted, computed } from 'vue'
 import { message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
-import api from '@/api'
+import { rpcApi } from '@/api'
 
 const { t } = useI18n()
 const loading = ref(false)
-const categories = ref([])
+const categories = ref<any[]>([])
 const modalVisible = ref(false)
 const editingId = ref<string | null>(null)
 const form = reactive({ name: '', slug: '', type: 'article', description: '' })
@@ -61,14 +74,14 @@ const columns = computed(() => [
 async function fetchCategories() {
   loading.value = true
   try {
-    const res = await api.get('/categories')
-    categories.value = res.data || []
+    const res = await rpcApi.category.$get()
+    categories.value = (res as any)?.data ?? res ?? []
   } finally {
     loading.value = false
   }
 }
 
-function showModal(record?: unknown) {
+function showModal(record?: any) {
   editingId.value = record?.id || null
   Object.assign(form, record || { name: '', slug: '', type: 'article', description: '' })
   modalVisible.value = true
@@ -76,10 +89,13 @@ function showModal(record?: unknown) {
 
 async function handleSave() {
   if (editingId.value) {
-    await api.put(`/categories/${editingId.value}`, form)
+    await rpcApi.category[':id'].$put({
+      param: { id: editingId.value },
+      json: form,
+    })
     message.success(t('category.updateSuccess'))
   } else {
-    await api.post('/categories', form)
+    await rpcApi.category.$post({ json: form })
     message.success(t('category.createSuccess'))
   }
   modalVisible.value = false
@@ -87,7 +103,7 @@ async function handleSave() {
 }
 
 async function handleDelete(id: string) {
-  await api.delete(`/categories/${id}`)
+  await rpcApi.category[':id'].$delete({ param: { id } })
   message.success(t('category.deleteSuccess'))
   fetchCategories()
 }

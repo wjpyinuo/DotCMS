@@ -1,40 +1,110 @@
 /**
  * Hono RPC Client — 端到端类型安全的 API 客户端
  *
- * 使用方式：
- *   import { api } from '@/api/rpc-client'
- *   const articles = await api.articles.$get({ query: { page: '1' } })
- *   //                          ^-- 编译期校验路径、参数、返回类型
- *
- * 优势：
- *   - 路径/参数/返回类型全部由后端 AppType 推导
- *   - 后端改接口 → 前端编译报错（而非运行时才发现）
+ * 使用 AppType 从后端推导全部路由类型：
+ *   - 路径、参数、返回类型全部编译期校验
+ *   - 后端改接口 → 前端编译报错
  *   - 零运行时开销（直接 fetch）
- *
- * 注意：
- *   - 此客户端需要后端导出 AppType（已实现）
- *   - 生产环境需确保 tsconfig paths 正确解析
  */
 import { hc } from 'hono/client'
+import type { AppType } from '@dotcms/api'
 
-// 导入后端类型（仅类型，无运行时依赖）
-// 注意：这需要 tsconfig 中配置 paths 或使用 dist 类型
-// type AppType = import('@dotcms/api').AppType
+// ---- CSRF Token 管理 ----
+let csrfToken: string | null = null
+let csrfFetching: Promise<string> | null = null
 
-// 由于 monorepo 跨包类型导入的复杂性，这里使用 any 作为初始类型
-// 实际使用时应替换为：hc<AppType>('/api/v1')
-const client = hc('/api/v1', {
-  fetch: (input: RequestInfo | URL, init?: RequestInit) => {
-    return fetch(input, {
-      ...init,
-      credentials: 'include', // 携带 httpOnly cookie
-      headers: {
-        ...init?.headers,
-        'Content-Type': 'application/json',
-      },
+async function fetchCsrfToken(): Promise<string> {
+  if (csrfToken) return csrfToken
+  if (csrfFetching) return csrfFetching
+
+  csrfFetching = fetch('/api/csrf-token', { credentials: 'include' })
+    .then(r => r.json())
+    .then((data: Record<string, unknown>) => {
+      csrfToken = (data.token as string) || ''
+      csrfFetching = null
+      return csrfToken
     })
+    .catch(() => {
+      csrfFetching = null
+      return ''
+    })
+
+  return csrfFetching
+}
+
+function resetCsrfToken() { csrfToken = null }
+
+// ---- 自动刷新 Token ----
+let isRefreshing = false
+let refreshQueue: Array<() => void> = []
+
+function enqueueRefresh(): Promise<void> {
+  return new Promise(resolve => { refreshQueue.push(resolve) })
+}
+
+function drainRefreshQueue() {
+  refreshQueue.forEach(cb => cb())
+  refreshQueue = []
+}
+
+// ---- RPC 客户端（带认证 + CSRF） ----
+export const rpcApi = hc<AppType>('/api/v1', {
+  fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+    const method = (init?.method || 'GET').toUpperCase()
+    const headers: Record<string, string> = {
+      ...(init?.headers as Record<string, string> || {}),
+    }
+
+    // 非 GET 请求附带 CSRF Token
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+      const csrf = await fetchCsrfToken()
+      if (csrf) headers['X-CSRF-Token'] = csrf
+    }
+
+    const doFetch = () =>
+      fetch(input, {
+        ...init,
+        credentials: 'include',
+        headers,
+      })
+
+    let res = await doFetch()
+
+    // 403 → 刷新 CSRF 并重试一次
+    if (res.status === 403) {
+      resetCsrfToken()
+      const csrf = await fetchCsrfToken()
+      if (csrf) {
+        headers['X-CSRF-Token'] = csrf
+        res = await doFetch()
+      }
+    }
+
+    // 401 → 尝试 refresh token
+    if (res.status === 401) {
+      if (!isRefreshing) {
+        isRefreshing = true
+        try {
+          await fetch('/api/auth/refresh', {
+            method: 'POST',
+            credentials: 'include',
+          })
+          isRefreshing = false
+          drainRefreshQueue()
+          res = await doFetch()
+        } catch {
+          isRefreshing = false
+          window.location.href = '/admin/login'
+          return res
+        }
+      } else {
+        await enqueueRefresh()
+        res = await doFetch()
+      }
+    }
+
+    return res
   },
 })
 
-export const rpcApi = client
-export default client
+export default rpcApi

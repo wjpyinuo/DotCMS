@@ -1,10 +1,10 @@
 /**
  * Admin API 客户端
  *
- * A5 重构:
+ * 渐进迁移策略:
  *   - 默认导出保留 axios 客户端（向后兼容现有代码）
- *   - 新增 `typedApi` 导出：类型安全的 fetch 客户端
- *   - 新代码建议使用 typedApi，旧代码渐进迁移
+ *   - `rpcApi` 导出：Hono RPC 类型安全客户端（推荐新代码使用）
+ *   - `typedApi` 导出：fetch 封装（过渡方案）
  *
  * 安全增强：
  *   - withCredentials 自动携带 httpOnly cookie
@@ -12,6 +12,7 @@
  */
 import axios from 'axios'
 export { typedApi } from './typed-client'
+export { rpcApi } from './rpc-client'
 
 const api = axios.create({
   baseURL: '/api',
