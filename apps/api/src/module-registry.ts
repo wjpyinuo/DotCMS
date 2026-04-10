@@ -26,7 +26,7 @@ export interface ModuleConfig {
   routesDir: string
   /** 路由前缀 */
   prefix: string
-  /** 需要跳过的文件名（不含扩展名） */
+  /** 需要跳过的模块名（不含扩展名） */
   skip?: string[]
 }
 
@@ -59,6 +59,26 @@ function scanRouteFiles(dir: string, baseDir: string = dir): Array<{ file: strin
 }
 
 /**
+ * 从路由文件推导挂载路径
+ *
+ * 推导规则（与 route-registry.ts 显式注册保持一致）：
+ *   content/article.ts + articleRoutes → /article
+ *   system/navigation.ts + navigationRoutes → /navigation
+ *   auth/oauth.ts + oauthRoutes → /oauth
+ *
+ * 子目录仅用于组织文件，不参与路径拼接。
+ */
+function deriveMountPath(prefix: string, exportKey: string): string {
+  // articleRoutes → article, customModelRoutes → custom-model
+  const routeName = exportKey
+    .replace(/Routes$/, '')
+    .replace(/([A-Z])/g, '-$1')
+    .toLowerCase()
+    .replace(/^-/, '')
+  return `${prefix}/${routeName}`
+}
+
+/**
  * 自动扫描并注册路由模块（支持子目录）
  */
 export async function registerModules(app: Hono, config: ModuleConfig): Promise<void> {
@@ -70,13 +90,16 @@ export async function registerModules(app: Hono, config: ModuleConfig): Promise<
   }
 
   const files = scanRouteFiles(routesDir)
-    .filter(f => !skip.some(s => f.relPath.replace(/\.(ts|js)$/, '') === s || f.relPath.startsWith(`${s}/`)))
+    .filter(f => {
+      const baseName = path.basename(f.file).replace(/\.(ts|js)$/, '')
+      return !skip.includes(baseName)
+    })
     .sort((a, b) => a.relPath.localeCompare(b.relPath))
 
   let registered = 0
 
   for (const { file, relPath } of files) {
-    const moduleName = relPath.replace(/\.(ts|js)$/, '').replace(/\//g, '/')
+    const moduleName = relPath.replace(/\.(ts|js)$/, '').replace(/\\/g, '/')
 
     try {
       const mod: RouteModule = await import(file)
@@ -95,13 +118,9 @@ export async function registerModules(app: Hono, config: ModuleConfig): Promise<
       )
       if (routeExport) {
         const [key, router] = routeExport
-        // 路由名推导：articleRoutes → /article
-        const routeName = key.replace(/Routes$/, '').replace(/([A-Z])/g, '-$1').toLowerCase().replace(/^-/, '')
-        // 子目录名作为路径段：content/article → /content/article
-        const dirSegment = path.dirname(relPath) !== '.' ? path.dirname(relPath) : ''
-        const fullPath = dirSegment ? `${prefix}/${dirSegment}/${routeName}` : `${prefix}/${routeName}`
-        app.route(fullPath, router as Hono)
-        logger.info(`[ModuleRegistry] ✓ ${moduleName} → ${fullPath}`)
+        const mountPath = deriveMountPath(prefix, key)
+        app.route(mountPath, router as Hono)
+        logger.info(`[ModuleRegistry] ✓ ${moduleName} → ${mountPath}`)
         registered++
         continue
       }
@@ -117,11 +136,26 @@ export async function registerModules(app: Hono, config: ModuleConfig): Promise<
 
 /**
  * 发现所有路由模块（不注册，仅用于验证）
- * 返回发现的模块路径列表，用于与显式注册对比
+ * 返回发现的模块导出名列表，用于与显式注册对比
  */
-export function discoverRouteModules(routesDir: string): string[] {
+export function discoverRouteModules(routesDir: string): Array<{ file: string; exportName: string }> {
   if (!fs.existsSync(routesDir)) return []
-  return scanRouteFiles(routesDir)
-    .map(f => f.relPath.replace(/\.(ts|js)$/, ''))
-    .sort()
+
+  const results: Array<{ file: string; exportName: string }> = []
+
+  for (const { file, relPath } of scanRouteFiles(routesDir)) {
+    // 读取文件内容查找 *Routes 导出
+    try {
+      const content = fs.readFileSync(file, 'utf-8')
+      const exportMatches = content.matchAll(/export\s+(?:const|function)\s+(\w+Routes)\b/g)
+      for (const match of exportMatches) {
+        results.push({
+          file: relPath.replace(/\.(ts|js)$/, '').replace(/\\/g, '/'),
+          exportName: match[1],
+        })
+      }
+    } catch { /* 跳过读取失败的文件 */ }
+  }
+
+  return results.sort((a, b) => a.file.localeCompare(b.file))
 }

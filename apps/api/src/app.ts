@@ -14,6 +14,10 @@ import { logContext } from './utils/logger'
 import { logger } from './utils/logger'
 import crypto from 'node:crypto'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = path.dirname(__filename)
 
 // ====== Sentry ======
 import { initSentry, sentryMiddleware } from './services/sentry'
@@ -50,7 +54,7 @@ import { prisma } from '@dotcms/db'
 
 // ====== 路由注册 ======
 import { apiV1Routes } from './route-registry'
-import { discoverRouteModules } from './module-registry'
+import { discoverRouteModules, registerModules } from './module-registry'
 
 const app = new Hono()
 
@@ -161,28 +165,50 @@ app.route('/', templateRoutes())
 import { rssRoutes } from './services/rss'
 app.route('/api/v1/rss', rssRoutes)
 
-// ========== API v1 路由显式注册 ==========
+// ========== API v1 路由注册 ==========
 const API_V1_PREFIX = '/api/v1'
 
-for (const { path, router } of apiV1Routes) {
-  app.route(`${API_V1_PREFIX}/${path}`, router)
+if (process.env.AUTO_REGISTER === '1') {
+  // 自动注册模式：扫描 routes/ 子目录，动态发现并注册所有路由
+  await registerModules(app, {
+    routesDir: path.resolve(__dirname, 'routes'),
+    prefix: API_V1_PREFIX,
+    skip: ['health', 'install'], // 这些已在上方单独注册
+  })
+} else {
+  // 显式注册模式（生产推荐）：编译期类型检查 + tree-shake
+  for (const { path: routePath, router } of apiV1Routes) {
+    app.route(`${API_V1_PREFIX}/${routePath}`, router)
+  }
+  logger.info(`[App] API v1 路由显式注册完成: ${apiV1Routes.length} 个模块`)
 }
-logger.info(`[App] API v1 路由注册完成: ${apiV1Routes.length} 个模块`)
 
 // 开发模式：验证显式注册是否遗漏路由文件
-if (process.env.NODE_ENV !== 'production') {
+if (process.env.NODE_ENV !== 'production' && process.env.AUTO_REGISTER !== '1') {
   try {
     const routesDir = path.resolve(__dirname, 'routes')
     const discovered = discoverRouteModules(routesDir)
-    const registered = new Set(apiV1Routes.map(r => r.path))
-    const missed = discovered.filter(m => {
-      const baseName = m.split('/').pop() || ''
-      return !registered.has(baseName) && !registered.has(m.replace(/\//g, '-'))
+    const registeredPaths = new Set(apiV1Routes.map(r => r.path))
+    const missed = discovered.filter(d => {
+      const expectedPath = deriveMountPath(d.exportName)
+      return !registeredPaths.has(expectedPath)
     })
     if (missed.length > 0) {
-      logger.warn(`[App] ⚠ 发现 ${missed.length} 个未注册的路由文件: ${missed.join(', ')}`)
+      logger.warn(`[App] ⚠ 发现 ${missed.length} 个未注册的路由文件:`)
+      for (const m of missed) {
+        logger.warn(`[App]   - ${m.file} (导出 ${m.exportName}，期望路径 /${deriveMountPath(m.exportName)})`)
+      }
     }
   } catch { /* 忽略验证错误 */ }
+}
+
+/** 辅助：从导出名推导挂载路径（与 route-registry 一致） */
+function deriveMountPath(exportName: string): string {
+  return exportName
+    .replace(/Routes$/, '')
+    .replace(/([A-Z])/g, '-$1')
+    .toLowerCase()
+    .replace(/^-/, '')
 }
 
 // OAuth 严格限流（已在 registry 中注册，此处仅添加限流中间件）
