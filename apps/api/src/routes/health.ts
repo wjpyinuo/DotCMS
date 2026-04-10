@@ -1,4 +1,3 @@
-import { prisma } from '@dotcms/db'
 /**
  * 健康检查路由
  *
@@ -8,6 +7,7 @@ import { prisma } from '@dotcms/db'
 import { Hono } from 'hono'
 import { getRedisClient } from '../services/cache'
 import { getQueue } from '../services/queue'
+import { systemRepository } from '../repositories/system.repository'
 
 export const healthRoutes = new Hono()
   .get('/', (c) => {
@@ -32,7 +32,7 @@ export const healthRoutes = new Hono()
     // 数据库检查
     try {
       const start = Date.now()
-      await prisma.$queryRaw`SELECT 1`
+      await systemRepository.ping()
       checks.db = { status: 'ok', latency: Date.now() - start }
     } catch (err: unknown) {
       checks.db = { status: 'error', error: (err as Error).message }

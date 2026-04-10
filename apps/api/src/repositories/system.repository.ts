@@ -27,6 +27,10 @@ export class SystemRepository {
     )
     return result[0]?.size ?? '0'
   }
+
+  async ping() {
+    await prisma.$queryRaw`SELECT 1`
+  }
 }
 
 export const systemRepository = new SystemRepository()
