@@ -213,7 +213,7 @@ const rootValue = {
     })
     const countMap = new Map(counts.map(c => [c.categoryId, c._count.id]))
 
-    function buildTree(items: typeof categories, parentId: string | null = null): any[] {
+    function buildTree(items: typeof categories, parentId: string | null = null): typeof categories {
       return items
         .filter(i => i.parentId === parentId)
         .map(i => ({

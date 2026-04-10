@@ -22,7 +22,7 @@ export async function getLogs(c: Context) {
   const module = c.req.query('module')
   const userId = c.req.query('userId')
 
-  const where: any = {}
+  const where: Record<string, unknown> = {}
   if (module) where.module = module
   if (userId) where.userId = userId
 

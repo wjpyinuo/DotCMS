@@ -4,7 +4,7 @@
  * 通过 Idempotency-Key 请求头识别重复请求，
  * 缓存响应结果（限制大小），在 TTL 内返回相同响应。
  */
-import type { Context, Next } from 'hono'
+import type { Context, Next, ContentfulStatusCode } from 'hono'
 
 interface CachedResponse {
   status: number
@@ -34,7 +34,7 @@ export function idempotent() {
     // 返回缓存的响应
     const cached = processed.get(idempotencyKey)
     if (cached && Date.now() - cached.at < TTL) {
-      return c.json(JSON.parse(cached.body), cached.status as any)
+      return c.json(JSON.parse(cached.body), cached.status as ContentfulStatusCode)
     }
 
     await next()

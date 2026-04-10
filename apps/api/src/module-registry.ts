@@ -71,8 +71,8 @@ export async function registerModules(app: Hono, config: ModuleConfig): Promise<
       }
 
       logger.warn(`[ModuleRegistry] ⚠ ${moduleName}: 无 register() 或 *Routes 导出，跳过`)
-    } catch (err: any) {
-      logger.error(`[ModuleRegistry] ✗ ${moduleName}: ${err.message}`)
+    } catch (err: unknown) {
+      logger.error(`[ModuleRegistry] ✗ ${moduleName}: ${(err as Error).message}`)
     }
   }
 }

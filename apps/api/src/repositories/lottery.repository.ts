@@ -2,6 +2,7 @@
  * Lottery Repository — 抽奖数据访问层
  */
 import { prisma } from '@dotcms/db'
+import type { Prisma } from '@prisma/client'
 
 export const lotteryActivityRepository = {
   findActive() {
@@ -29,11 +30,11 @@ export const lotteryActivityRepository = {
     })
   },
 
-  create(data: any) {
+  create(data: Prisma.LotteryActivityCreateInput) {
     return prisma.lotteryActivity.create({ data })
   },
 
-  update(id: string, data: any) {
+  update(id: string, data: Prisma.LotteryActivityUpdateInput) {
     return prisma.lotteryActivity.update({ where: { id }, data })
   },
 
@@ -43,11 +44,11 @@ export const lotteryActivityRepository = {
 }
 
 export const lotteryPrizeRepository = {
-  create(data: any) {
+  create(data: Prisma.LotteryPrizeCreateInput) {
     return prisma.lotteryPrize.create({ data })
   },
 
-  update(id: string, data: any) {
+  update(id: string, data: Prisma.LotteryPrizeUpdateInput) {
     return prisma.lotteryPrize.update({ where: { id }, data })
   },
 
@@ -61,7 +62,7 @@ export const lotteryPrizeRepository = {
 }
 
 export const lotteryDrawRepository = {
-  create(data: any) {
+  create(data: Prisma.LotteryDrawCreateInput) {
     return prisma.lotteryDraw.create({ data })
   },
 
@@ -71,7 +72,7 @@ export const lotteryDrawRepository = {
 }
 
 export const lotteryRecordRepository = {
-  create(data: any) {
+  create(data: Prisma.LotteryRecordCreateInput) {
     return prisma.lotteryRecord.create({ data })
   },
 }

@@ -195,7 +195,7 @@ async function bootstrap() {
   const { startScheduledPublish } = await import('./services/scheduled-publish')
   startScheduledPublish()
 
-  eventBus.on(HookEvents.ARTICLE_DELETE, 'cache-clear', async (data: any) => {
+  eventBus.on(HookEvents.ARTICLE_DELETE, 'cache-clear', async (data: Record<string, unknown>) => {
     const { getCache } = await import('./services/cache')
     await getCache().delete('sitemap')
     return data
@@ -219,8 +219,8 @@ async function bootstrap() {
     } else {
       logger.warn('[Search] MeiliSearch 不可用，全文搜索将回退到 SQL LIKE')
     }
-  } catch (err: any) {
-    logger.warn('[Search] 搜索引擎初始化跳过:', err.message)
+  } catch (err: unknown) {
+    logger.warn('[Search] 搜索引擎初始化跳过:', (err as Error).message)
   }
 
   logger.info('🚀 DotCMS v4 全部子系统已就绪')

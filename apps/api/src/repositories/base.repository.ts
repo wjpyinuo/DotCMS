@@ -42,36 +42,37 @@ export abstract class BaseRepository<
 > {
   protected abstract readonly modelName: keyof typeof prisma
 
-  protected get model() {
-    return prisma[this.modelName] as any
+  /** Prisma 动态模型代理 — 类型安全由子类保证 */
+  protected get model(): Record<string, (...args: unknown[]) => Promise<unknown>> {
+    return prisma[this.modelName] as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>
   }
 
-  async findById(id: string, include?: any): Promise<TModel | null> {
-    return this.model.findUnique({ where: { id }, include })
+  async findById(id: string, include?: Record<string, unknown>): Promise<TModel | null> {
+    return this.model.findUnique({ where: { id }, include }) as Promise<TModel | null>
   }
 
-  async findMany(options: FindManyOptions<TWhereInput, any, any>): Promise<TModel[]> {
-    return this.model.findMany(options)
+  async findMany(options: FindManyOptions<TWhereInput, Record<string, unknown>, Record<string, unknown>>): Promise<TModel[]> {
+    return this.model.findMany(options) as Promise<TModel[]>
   }
 
   async count(where?: TWhereInput): Promise<number> {
-    return this.model.count({ where })
+    return this.model.count({ where }) as Promise<number>
   }
 
-  async create(data: TCreateInput, include?: any): Promise<TModel> {
-    return this.model.create({ data, include })
+  async create(data: TCreateInput, include?: Record<string, unknown>): Promise<TModel> {
+    return this.model.create({ data, include }) as Promise<TModel>
   }
 
-  async update(id: string, data: TUpdateInput, include?: any): Promise<TModel> {
-    return this.model.update({ where: { id }, data, include })
+  async update(id: string, data: TUpdateInput, include?: Record<string, unknown>): Promise<TModel> {
+    return this.model.update({ where: { id }, data, include }) as Promise<TModel>
   }
 
   async delete(id: string): Promise<TModel> {
-    return this.model.delete({ where: { id } })
+    return this.model.delete({ where: { id } }) as Promise<TModel>
   }
 
   async updateMany(where: TWhereInput, data: Partial<TUpdateInput>): Promise<{ count: number }> {
-    return this.model.updateMany({ where, data })
+    return this.model.updateMany({ where, data }) as Promise<{ count: number }>
   }
 
   /**
@@ -79,7 +80,7 @@ export abstract class BaseRepository<
    */
   async findPaginated(
     params: PaginationParams,
-    options: Omit<FindManyOptions<TWhereInput, any, any>, 'skip' | 'take'>,
+    options: Omit<FindManyOptions<TWhereInput, Record<string, unknown>, Record<string, unknown>>, 'skip' | 'take'>,
   ): Promise<PaginatedResult<TModel>> {
     const { page, pageSize } = params
     const skip = (page - 1) * pageSize

@@ -12,7 +12,7 @@ export const favoriteRepository = {
     return prisma.favorite.count({ where: { userId } })
   },
 
-  findManyPaginated(userId: string, params: PaginationParams): Promise<PaginatedResult<any>> {
+  findManyPaginated(userId: string, params: PaginationParams): Promise<PaginatedResult<unknown>> {
     const { page, pageSize } = params
     const skip = (page - 1) * pageSize
     return Promise.all([
@@ -55,7 +55,7 @@ export const messageRepository = {
     })
   },
 
-  findManyPaginated(userId: string, params: PaginationParams): Promise<PaginatedResult<any>> {
+  findManyPaginated(userId: string, params: PaginationParams): Promise<PaginatedResult<unknown>> {
     const { page, pageSize } = params
     const skip = (page - 1) * pageSize
     return Promise.all([
@@ -103,7 +103,7 @@ export const pointLogRepository = {
     return prisma.pointLog.create({ data })
   },
 
-  findManyPaginated(userId: string, params: PaginationParams): Promise<PaginatedResult<any>> {
+  findManyPaginated(userId: string, params: PaginationParams): Promise<PaginatedResult<unknown>> {
     const { page, pageSize } = params
     const skip = (page - 1) * pageSize
     return Promise.all([

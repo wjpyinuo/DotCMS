@@ -11,7 +11,7 @@
  */
 
 type Factory<T = unknown> = (container: Container) => T
-type Token = string | symbol | (new (...args: any[]) => any)
+type Token = string | symbol | (new (...args: unknown[]) => unknown)
 
 interface Registration<T = unknown> {
   factory: Factory<T>

@@ -2,6 +2,7 @@
  * Custom Model Repository — 自定义内容模型数据访问层
  */
 import { prisma } from '@dotcms/db'
+import type { Prisma } from '@prisma/client'
 
 export const contentModelRepository = {
   findAllWithCounts() {
@@ -15,7 +16,7 @@ export const contentModelRepository = {
     return prisma.contentModel.create({ data })
   },
 
-  update(id: string, data: any) {
+  update(id: string, data: Prisma.ContentModelUpdateInput) {
     return prisma.contentModel.update({ where: { id }, data })
   },
 
@@ -29,7 +30,7 @@ export const contentModelFieldRepository = {
     return prisma.contentModelField.findMany({ where: { modelId }, orderBy: { sortOrder: 'asc' } })
   },
 
-  create(data: any) {
+  create(data: Prisma.ContentModelFieldCreateInput) {
     return prisma.contentModelField.create({ data })
   },
 
@@ -41,7 +42,7 @@ export const contentModelFieldRepository = {
     return prisma.contentModelField.deleteMany({ where: { modelId } })
   },
 
-  createMany(data: any[]) {
+  createMany(data: Prisma.ContentModelFieldCreateManyInput[]) {
     return prisma.contentModelField.createMany({ data })
   },
 }

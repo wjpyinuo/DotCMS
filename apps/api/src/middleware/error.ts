@@ -8,12 +8,18 @@
  *   - 记录请求路径和方法
  *   - 错误消息根据 Accept-Language 返回对应语言
  */
-import type { ErrorHandler } from 'hono'
+import type { ErrorHandler, ContentfulStatusCode } from 'hono'
+import { ZodError } from 'zod'
 import { AppError } from '../utils/errors'
 import { logger } from '../utils/logger'
 import { resolveLocale } from '../i18n/messages'
 import { captureException } from '../services/monitoring'
 import { captureException as sentryCapture } from '../services/sentry'
+
+/** Prisma 错误结构 */
+interface PrismaError extends Error {
+  code: string
+}
 
 export const errorHandler: ErrorHandler = (err, c) => {
   const requestId = c.get('requestId') || c.req.header('x-request-id') || undefined
@@ -33,16 +39,16 @@ export const errorHandler: ErrorHandler = (err, c) => {
         error: err.errorCode,
         ...(requestId ? { requestId } : {}),
       },
-      err.statusCode as any,
+      err.statusCode as ContentfulStatusCode,
     )
   }
 
   // Zod 校验错误
-  if (err.name === 'ZodError') {
-    const issues = (err as any).issues?.map((i: any) => ({
+  if (err instanceof ZodError) {
+    const issues = err.issues.map((i) => ({
       field: i.path?.join('.') || '(root)',
       message: i.message,
-    })) || []
+    }))
     return c.json(
       { code: 400, message: '参数校验失败', errors: issues, ...(requestId ? { requestId } : {}) },
       400,
@@ -50,8 +56,8 @@ export const errorHandler: ErrorHandler = (err, c) => {
   }
 
   // Prisma 错误
-  if ((err as any).code?.startsWith('P')) {
-    const prismaErr = err as any
+  const prismaErr = err as PrismaError
+  if (prismaErr.code?.startsWith('P')) {
     if (prismaErr.code === 'P2002') {
       return c.json({ code: 409, message: '数据已存在（唯一约束冲突）', ...(requestId ? { requestId } : {}) }, 409)
     }
