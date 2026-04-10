@@ -38,3 +38,7 @@ backup/
 
 node-compile-cache/
 secrets/
+
+# TLS certificates (never commit real certs)
+nginx/certs/fullchain.pem
+nginx/certs/privkey.pem
