@@ -17,8 +17,19 @@ interface WSClient {
   ws: WebSocket
   userId?: string
   username?: string
+  roleId?: string
   channels: Set<string>
   authenticated: boolean
+}
+
+/** 公开频道 — 任何已认证用户可订阅 */
+const PUBLIC_CHANNELS = new Set(['system', 'comments'])
+
+/** 频道权限映射 — 需要特定权限前缀才能订阅 */
+const CHANNEL_PERMISSIONS: Record<string, string> = {
+  'admin': 'config:*',
+  'orders': 'order:*',
+  'payments': 'payment:*',
 }
 
 class WebSocketService {
@@ -72,7 +83,9 @@ class WebSocketService {
           ws.close(4003, 'Not authenticated')
           return
         }
-        this.handleMessage(client, msg)
+        this.handleMessage(client, msg).catch((err) => {
+          logger.error(`[WS] 消息处理异常: ${err.message}`)
+        })
       } catch {
         ws.send(JSON.stringify({ type: 'error', message: '消息格式错误' }))
       }
@@ -111,6 +124,7 @@ class WebSocketService {
 
       client.userId = decoded.id
       client.username = decoded.username
+      client.roleId = decoded.roleId
       client.authenticated = true
       this.clients.set(client.ws, client)
 
@@ -129,12 +143,64 @@ class WebSocketService {
   }
 
   /**
+   * 检查用户是否有权订阅指定频道
+   *
+   * 规则：
+   *   - 公开频道（PUBLIC_CHANNELS）→ 任意已认证用户
+   *   - user:{userId} 频道 → 仅本人可订阅
+   *   - 受保护频道 → 需要 JWT 中对应权限（通过 prisma 查角色权限）
+   */
+  private async canSubscribe(client: WSClient, channel: string): Promise<boolean> {
+    // 公开频道
+    if (PUBLIC_CHANNELS.has(channel)) return true
+
+    // 个人频道：user:{id} 格式，仅本人
+    if (channel.startsWith('user:')) {
+      const targetUserId = channel.slice(5)
+      return client.userId === targetUserId
+    }
+
+    // 受保护频道 — 需要特定权限
+    const requiredPerm = CHANNEL_PERMISSIONS[channel]
+    if (requiredPerm) {
+      // 简单检查：通过角色 ID 查数据库权限
+      try {
+        const { prisma } = await import('@dotcms/db')
+        const role = await prisma.role.findUnique({ where: { id: client.roleId } })
+        if (role?.isSystem) return true
+        const perms = await prisma.rolePermission.findMany({
+          where: { roleId: client.roleId },
+          include: { permission: { select: { resource: true, action: true } } },
+        })
+        const userPerms = perms.map(p => `${p.permission.resource}:${p.permission.action}`)
+        return userPerms.includes(requiredPerm) || userPerms.includes('*')
+      } catch {
+        return false
+      }
+    }
+
+    // 未知频道 — 拒绝（白名单策略）
+    logger.warn(`[WS] 未知频道拒绝订阅: ${channel} (user=${client.userId})`)
+    return false
+  }
+
+  /**
    * 处理已认证用户的业务消息
    */
-  private handleMessage(client: WSClient, msg: any) {
+  private async handleMessage(client: WSClient, msg: any) {
     switch (msg.type) {
       case 'subscribe':
         if (msg.channel && typeof msg.channel === 'string') {
+          const allowed = await this.canSubscribe(client, msg.channel)
+          if (!allowed) {
+            client.ws.send(JSON.stringify({
+              type: 'error',
+              code: 'FORBIDDEN',
+              message: `无权订阅频道: ${msg.channel}`,
+            }))
+            logger.warn(`[WS] 用户 ${client.userId} 无权订阅: ${msg.channel}`)
+            return
+          }
           client.channels.add(msg.channel)
           client.ws.send(JSON.stringify({ type: 'subscribed', channel: msg.channel }))
         }
