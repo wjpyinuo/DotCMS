@@ -5,23 +5,24 @@ import { prisma } from '@dotcms/db'
 
 export class ConfigRepository {
   async findAll() {
-    return prisma.config.findMany({ orderBy: { key: 'asc' } })
+    return prisma.systemConfig.findMany({ orderBy: { group: 'asc' } })
   }
 
   async findByKey(key: string) {
-    return prisma.config.findUnique({ where: { key } })
+    return prisma.systemConfig.findUnique({ where: { key } })
   }
 
   async upsert(key: string, value: string) {
-    return prisma.config.upsert({
+    const group = key.split('.')[0] || 'general'
+    return prisma.systemConfig.upsert({
       where: { key },
-      update: { value },
-      create: { key, value },
+      update: { value, updatedAt: new Date() },
+      create: { key, value, group },
     })
   }
 
   async delete(key: string) {
-    return prisma.config.delete({ where: { key } })
+    return prisma.systemConfig.delete({ where: { key } })
   }
 
   async upsertMany(entries: Array<{ key: string; value: string }>) {
