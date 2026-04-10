@@ -47,9 +47,8 @@ import { graphqlRoutes } from './services/graphql'
 import { container } from './container'
 import { prisma } from '@dotcms/db'
 
-// ====== 模块注册器 ======
-import { registerModules } from './module-registry'
-import path from 'node:path'
+// ====== 路由注册 ======
+import { apiV1Routes } from './route-registry'
 
 const app = new Hono()
 
@@ -154,20 +153,13 @@ app.route('/', templateRoutes())
 import { rssRoutes } from './services/rss'
 app.route('/api/v1/rss', rssRoutes)
 
-// ========== API v1 路由自动注册 ==========
+// ========== API v1 路由显式注册 ==========
 const API_V1_PREFIX = '/api/v1'
-const ROUTES_DIR = path.resolve(__dirname, 'routes')
 
-registerModules(app, {
-  routesDir: ROUTES_DIR,
-  prefix: API_V1_PREFIX,
-  // 跳过已手动注册或不需要标准挂载的路由
-  skip: ['health', 'install', 'oauth'],
-}).then(() => {
-  logger.info('[App] API v1 路由模块注册完成')
-}).catch(err => {
-  logger.error('[App] 路由注册失败:', err)
-})
+for (const { path, router } of apiV1Routes) {
+  app.route(`${API_V1_PREFIX}/${path}`, router)
+}
+logger.info(`[App] API v1 路由注册完成: ${apiV1Routes.length} 个模块`)
 
 // OAuth 路由单独挂载（无 v1 前缀，供回调使用）
 import { oauthRoutes } from './routes/oauth'
