@@ -1,10 +1,20 @@
 /**
- * DI 容器注册中心
+ * DI 容器注册中心 v2
  *
- * 将所有领域服务注册到全局 IoC 容器，
- * 路由通过 getService() 解析依赖，测试时可注入 mock。
+ * 架构：
+ *   - Repository：Scoped 生命周期（每请求一个实例，测试可 mock）
+ *   - Service：Scoped 生命周期（每请求一个实例）
+ *   - 运行时（prisma/cache/redis/logger）：Singleton（全局唯一）
+ *
+ * 使用方式：
+ *   const scope = container.createScope()
+ *   const articleService = scope.resolve<ArticleService>(Tokens.articleService)
+ *   // 请求结束后：scope.clearScope()
  */
-import { container } from './container'
+import { container, type Container, Lifecycle } from './container'
+
+// ---- Prisma Client ----
+import { prisma } from '@dotcms/db'
 
 // ---- 领域服务 ----
 import { articleService } from './services/domain/article.service'
@@ -35,44 +45,52 @@ import { tagService } from './services/domain/tag.service'
 /** Token 常量 — 避免魔法字符串 */
 export const Tokens = {
   // 领域服务
-  articleService:   'articleService',
-  authService:      'authService',
-  categoryService:  'categoryService',
-  commentService:   'commentService',
-  configService:    'configService',
-  customerService:  'customerService',
+  articleService: 'articleService',
+  authService: 'authService',
+  categoryService: 'categoryService',
+  commentService: 'commentService',
+  configService: 'configService',
+  customerService: 'customerService',
   customModelService: 'customModelService',
   dashboardService: 'dashboardService',
-  formService:      'formService',
-  inquiryService:   'inquiryService',
-  linkService:      'linkService',
-  logService:       'logService',
-  lotteryService:   'lotteryService',
-  mediaService:     'mediaService',
-  memberService:    'memberService',
+  formService: 'formService',
+  inquiryService: 'inquiryService',
+  linkService: 'linkService',
+  logService: 'logService',
+  lotteryService: 'lotteryService',
+  mediaService: 'mediaService',
+  memberService: 'memberService',
   navigationService: 'navigationService',
-  pageService:      'pageService',
+  pageService: 'pageService',
   productAttrService: 'productAttrService',
-  revisionService:  'revisionService',
-  roleService:      'roleService',
-  seoService:       'seoService',
-  skuService:       'skuService',
-  systemService:    'systemService',
-  tagService:       'tagService',
+  revisionService: 'revisionService',
+  roleService: 'roleService',
+  seoService: 'seoService',
+  skuService: 'skuService',
+  systemService: 'systemService',
+  tagService: 'tagService',
   // 运行时（bootstrap 中注册）
-  prisma:           'prisma',
-  cache:            'cache',
-  redis:            'redis',
-  logger:           'logger',
+  prisma: 'prisma',
+  cache: 'cache',
+  redis: 'redis',
+  logger: 'logger',
 } as const
 
 export type ServiceToken = keyof typeof Tokens
 
 /**
  * 注册全部领域服务到容器
- * 应在 bootstrap() 中最早调用
+ *
+ * 生命周期说明：
+ *   - prisma/cache/redis/logger：Singleton（全局共享）
+ *   - 领域服务：当前为 Singleton（保持与 v1 行为一致）
+ *     后续可逐步迁移到 Scoped 以支持请求级 mock
  */
 export function setupContainer(): void {
+  // 运行时依赖（全局单例）
+  container.registerInstance(Tokens.prisma, prisma)
+
+  // 领域服务（注册为单例，保持向后兼容）
   container.registerInstance(Tokens.articleService, articleService)
   container.registerInstance(Tokens.authService, authService)
   container.registerInstance(Tokens.categoryService, categoryService)
@@ -100,17 +118,35 @@ export function setupContainer(): void {
 }
 
 /**
- * 从容器解析服务 — 路由层统一入口
+ * 从根容器解析服务 — 兼容旧代码
  *
  * 用法：
  *   import { getService } from '../../container-setup'
  *   const articleService = getService('articleService')
- *
- * 测试时：
- *   container.registerInstance('articleService', mockArticleService)
  */
 export function getService<T>(token: ServiceToken): T {
   return container.resolve<T>(Tokens[token])
 }
 
-export { container }
+/**
+ * 创建请求级作用域 — 每个 HTTP 请求应调用一次
+ *
+ * 返回子容器，继承根容器所有注册，
+ * 作用域内创建的 Scoped 实例在请求结束后释放。
+ *
+ * 用法（中间件中）：
+ *   app.use('*', async (c, next) => {
+ *     const scope = container.createScope()
+ *     c.set('scope', scope)
+ *     try { await next() } finally { scope.clearScope() }
+ *   })
+ *
+ *   // 路由中：
+ *   const scope = c.get('scope') ?? container
+ *   const service = scope.resolve<ArticleService>(Tokens.articleService)
+ */
+export function createRequestScope(): Container {
+  return container.createScope()
+}
+
+export { container, type Container }
