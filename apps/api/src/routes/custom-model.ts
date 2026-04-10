@@ -8,8 +8,8 @@ import { AppError } from '../utils/errors'
 export const customModelRoutes = new Hono()
   // 模型 CRUD
   .get('/models', authGuard, requirePermission('model:manage'), async (c) => {
-    const models = await prisma.contentModel.findMany({ include: { _count: { select: { entries: true, fields: true } } }, orderBy: { createdAt: 'desc' } })
-    return c.json({ code: 200, data: models })
+    const models = await prisma.contentModel.findMany({ include: { _count: { select: { entries: true, fields: true } }, fields: { orderBy: { sortOrder: 'asc' } } }, orderBy: { createdAt: 'desc' } })
+    return c.json({ code: 200, data: { items: models, total: models.length } })
   })
   .post('/models', authGuard, requirePermission('model:manage'),
     zValidator('json', z.object({ name: z.string().min(1), slug: z.string().min(1), description: z.string().optional(), icon: z.string().optional() })),
@@ -45,6 +45,41 @@ export const customModelRoutes = new Hono()
     await prisma.contentModelField.delete({ where: { id: c.req.param('id') } })
     return c.json({ code: 200, message: '删除成功' })
   })
+  // 批量更新字段（可视化编辑器使用）
+  .put('/models/:modelId/fields', authGuard, requirePermission('model:manage'),
+    zValidator('json', z.object({
+      fields: z.array(z.object({
+        label: z.string().min(1),
+        name: z.string().min(1),
+        type: z.string().default('text'),
+        required: z.boolean().default(false),
+        sortOrder: z.number().default(0),
+      })),
+    })),
+    async (c) => {
+      const modelId = c.req.param('modelId')
+      const { fields } = c.req.valid('json')
+
+      // 删除旧字段
+      await prisma.contentModelField.deleteMany({ where: { modelId } })
+
+      // 创建新字段
+      if (fields.length > 0) {
+        await prisma.contentModelField.createMany({
+          data: fields.map((f, i) => ({
+            modelId,
+            label: f.label,
+            name: f.name,
+            type: f.type,
+            required: f.required,
+            sortOrder: i,
+          })),
+        })
+      }
+
+      return c.json({ code: 200, message: `已保存 ${fields.length} 个字段` })
+    }
+  )
   // 数据条目
   .get('/models/:modelId/entries', authGuard, async (c) => {
     const page = Number(c.req.query('page') ?? 1)
