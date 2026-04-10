@@ -1,0 +1,11 @@
+<template>
+  <div>
+    <a-slider :value="parseInt(data.data.height || '48')" :min="8" :max="120" :step="8" @change="(v: number) => emit('update', { height: v + 'px' })" />
+    <div class="text-xs text-gray-400">间距: {{ data.data.height || '48px' }}</div>
+    <div :style="{ height: data.data.height || '48px' }" class="border-l-2 border-dashed border-gray-200 ml-4" />
+  </div>
+</template>
+<script setup lang="ts">
+defineProps<{ data: any }>()
+const emit = defineEmits<{ (e: 'update', data: any): void }>()
+</script>
