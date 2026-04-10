@@ -2,7 +2,7 @@
   <div>
     <a-textarea
       :value="data.data.code"
-      placeholder="自定义 HTML 代码"
+      :placeholder="t('blocks.htmlPlaceholder')"
       :auto-size="{ minRows: 3, maxRows: 12 }"
       style="font-family: monospace; font-size: 13px"
       @change="(e: InputChangeEvent) => emit('update', { code: e.target.value })"
@@ -13,7 +13,9 @@
   </div>
 </template>
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import type { BlockData, HtmlBlockData, InputChangeEvent } from './types'
 defineProps<{ data: BlockData<HtmlBlockData> }>()
 const emit = defineEmits<{ (e: 'update', data: Partial<HtmlBlockData>): void }>()
+const { t } = useI18n()
 </script>

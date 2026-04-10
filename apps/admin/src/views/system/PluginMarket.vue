@@ -1,10 +1,10 @@
 <template>
   <div>
     <div class="flex items-center justify-between mb-6">
-      <h2 class="text-xl font-semibold">插件市场</h2>
+      <h2 class="text-xl font-semibold">{{ t('pluginMarket.title') }}</h2>
       <a-input-search
         v-model:value="keyword"
-        placeholder="搜索插件..."
+        :placeholder="t('pluginMarket.searchPlaceholder')"
         style="width: 260px"
         @search="fetchPlugins"
       />
@@ -17,13 +17,13 @@
             <template #title>
               <div class="flex items-center gap-2">
                 <a-tag :color="plugin.active ? 'green' : plugin.installed ? 'orange' : 'default'">
-                  {{ plugin.active ? '已启用' : plugin.installed ? '已安装' : '未安装' }}
+                  {{ plugin.active ? t('pluginMarket.active') : plugin.installed ? t('pluginMarket.installed') : t('pluginMarket.notInstalled') }}
                 </a-tag>
                 <span class="font-medium">{{ plugin.name }}</span>
               </div>
             </template>
 
-            <p class="text-gray-500 text-sm mb-3 min-h-[40px]">{{ plugin.description || '暂无描述' }}</p>
+            <p class="text-gray-500 text-sm mb-3 min-h-[40px]">{{ plugin.description || t('pluginMarket.noDescription') }}</p>
 
             <div class="flex items-center justify-between text-xs text-gray-400 mb-3">
               <span>v{{ plugin.version }}</span>
@@ -38,7 +38,7 @@
                 :loading="installing === plugin.slug"
                 @click="installPlugin(plugin.slug)"
               >
-                安装
+                {{ t('pluginMarket.install') }}
               </a-button>
               <template v-else>
                 <a-button
@@ -46,13 +46,13 @@
                   :type="plugin.active ? 'default' : 'primary'"
                   @click="togglePlugin(plugin.slug, !plugin.active)"
                 >
-                  {{ plugin.active ? '禁用' : '启用' }}
+                  {{ plugin.active ? t('pluginMarket.disable') : t('pluginMarket.enable') }}
                 </a-button>
                 <a-popconfirm
-                  title="确定卸载此插件？"
+                  :title="t('pluginMarket.uninstallConfirm')"
                   @confirm="uninstallPlugin(plugin.slug)"
                 >
-                  <a-button size="small" danger>卸载</a-button>
+                  <a-button size="small" danger>{{ t('pluginMarket.uninstall') }}</a-button>
                 </a-popconfirm>
               </template>
             </div>
@@ -60,7 +60,7 @@
         </a-col>
       </a-row>
 
-      <a-empty v-if="!loading && plugins.length === 0" description="没有找到插件" />
+      <a-empty v-if="!loading && plugins.length === 0" :description="t('pluginMarket.noPlugins')" />
     </a-spin>
   </div>
 </template>
@@ -68,6 +68,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { message } from 'ant-design-vue'
+import { useI18n } from 'vue-i18n'
 import { useApi } from '@/composables/useApi'
 
 interface PluginEntry {
@@ -81,6 +82,7 @@ interface PluginEntry {
   active: boolean
 }
 
+const { t } = useI18n()
 const api = useApi()
 const plugins = ref<PluginEntry[]>([])
 const loading = ref(false)
@@ -93,7 +95,7 @@ async function fetchPlugins() {
     const res = await api.get('/plugin-registry', { params: { q: keyword.value || undefined } })
     plugins.value = res.data?.data?.items || []
   } catch {
-    message.error('加载插件列表失败')
+    message.error(t('pluginMarket.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -103,10 +105,10 @@ async function installPlugin(slug: string) {
   installing.value = slug
   try {
     await api.post('/plugin-registry/install', { slug })
-    message.success('安装成功')
+    message.success(t('pluginMarket.installSuccess'))
     await fetchPlugins()
   } catch (e: unknown) {
-    message.error(e?.response?.data?.message || '安装失败')
+    message.error(e?.response?.data?.message || t('pluginMarket.installFailed'))
   } finally {
     installing.value = ''
   }
@@ -115,20 +117,20 @@ async function installPlugin(slug: string) {
 async function uninstallPlugin(slug: string) {
   try {
     await api.post('/plugin-registry/uninstall', { slug })
-    message.success('已卸载')
+    message.success(t('pluginMarket.uninstallSuccess'))
     await fetchPlugins()
   } catch {
-    message.error('卸载失败')
+    message.error(t('pluginMarket.uninstallFailed'))
   }
 }
 
 async function togglePlugin(slug: string, active: boolean) {
   try {
     await api.post('/plugin-registry/toggle', { slug, active })
-    message.success(active ? '已启用' : '已禁用')
+    message.success(active ? t('pluginMarket.enableSuccess') : t('pluginMarket.disableSuccess'))
     await fetchPlugins()
   } catch {
-    message.error('操作失败')
+    message.error(t('pluginMarket.toggleFailed'))
   }
 }
 

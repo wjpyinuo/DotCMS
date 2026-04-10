@@ -2,7 +2,7 @@
   <div class="page-builder">
     <!-- 工具栏 -->
     <div class="builder-toolbar">
-      <span class="text-sm text-gray-500">页面构建器</span>
+      <span class="text-sm text-gray-500">{{ t('pageBuilder.title') }}</span>
       <div class="flex gap-2">
         <a-button v-for="block in blockTypes" :key="block.type" size="small" @click="addBlock(block.type)">
           {{ block.icon }} {{ block.label }}
@@ -26,10 +26,10 @@
       >
         <!-- 块操作栏 -->
         <div class="block-actions" v-show="selectedIndex === index">
-          <a-tooltip title="上移"><a-button size="small" type="text" :disabled="index === 0" @click.stop="moveBlock(index, -1)">↑</a-button></a-tooltip>
-          <a-tooltip title="下移"><a-button size="small" type="text" :disabled="index === blocks.length - 1" @click.stop="moveBlock(index, 1)">↓</a-button></a-tooltip>
-          <a-tooltip title="复制"><a-button size="small" type="text" @click.stop="duplicateBlock(index)">⧉</a-button></a-tooltip>
-          <a-tooltip title="删除"><a-button size="small" type="text" danger @click.stop="removeBlock(index)">✕</a-button></a-tooltip>
+          <a-tooltip :title="t('pageBuilder.moveUp')"><a-button size="small" type="text" :disabled="index === 0" @click.stop="moveBlock(index, -1)">↑</a-button></a-tooltip>
+          <a-tooltip :title="t('pageBuilder.moveDown')"><a-button size="small" type="text" :disabled="index === blocks.length - 1" @click.stop="moveBlock(index, 1)">↓</a-button></a-tooltip>
+          <a-tooltip :title="t('pageBuilder.duplicate')"><a-button size="small" type="text" @click.stop="duplicateBlock(index)">⧉</a-button></a-tooltip>
+          <a-tooltip :title="t('pageBuilder.delete')"><a-button size="small" type="text" danger @click.stop="removeBlock(index)">✕</a-button></a-tooltip>
         </div>
 
         <!-- 按类型渲染块 -->
@@ -42,8 +42,8 @@
 
       <!-- 空状态 -->
       <div v-if="blocks.length === 0" class="builder-empty">
-        <p>点击上方按钮添加内容块</p>
-        <p class="text-xs text-gray-400">支持拖拽排序，点击选中编辑</p>
+        <p>{{ t('pageBuilder.emptyHint') }}</p>
+        <p class="text-xs text-gray-400">{{ t('pageBuilder.emptySubHint') }}</p>
       </div>
     </div>
   </div>
@@ -51,7 +51,8 @@
 
 <script setup lang="ts">
 import type { BlockData } from './blocks/types'
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, onMounted, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import BlockHeading from './blocks/BlockHeading.vue'
 import BlockText from './blocks/BlockText.vue'
 import BlockImage from './blocks/BlockImage.vue'
@@ -70,16 +71,18 @@ export interface PageBlock {
 const props = defineProps<{ modelValue: string }>()
 const emit = defineEmits<{ (e: 'update:modelValue', value: string): void }>()
 
-const blockTypes = [
-  { type: 'heading', icon: 'H', label: '标题' },
-  { type: 'text', icon: '¶', label: '段落' },
-  { type: 'image', icon: '🖼', label: '图片' },
-  { type: 'hero', icon: '★', label: '主视觉' },
-  { type: 'columns', icon: '▥', label: '分栏' },
-  { type: 'divider', icon: '—', label: '分隔线' },
-  { type: 'spacer', icon: '↕', label: '间距' },
-  { type: 'html', icon: '</>', label: '自定义HTML' },
-]
+const { t } = useI18n()
+
+const blockTypes = computed(() => [
+  { type: 'heading', icon: 'H', label: t('pageBuilder.blockHeading') },
+  { type: 'text', icon: '¶', label: t('pageBuilder.blockText') },
+  { type: 'image', icon: '🖼', label: t('pageBuilder.blockImage') },
+  { type: 'hero', icon: '★', label: t('pageBuilder.blockHero') },
+  { type: 'columns', icon: '▥', label: t('pageBuilder.blockColumns') },
+  { type: 'divider', icon: '—', label: t('pageBuilder.blockDivider') },
+  { type: 'spacer', icon: '↕', label: t('pageBuilder.blockSpacer') },
+  { type: 'html', icon: '</>', label: t('pageBuilder.blockHtml') },
+])
 
 const blockComponentMap: Record<string, unknown> = {
   heading: BlockHeading,
@@ -109,7 +112,6 @@ onMounted(() => {
       blocks.value = parsed
     }
   } catch {
-    // 非 JSON 内容，当作一个 text 块
     if (props.modelValue) {
       blocks.value = [{ id: genId(), type: 'text', data: { content: props.modelValue } }]
     }
@@ -126,7 +128,6 @@ watch(() => props.modelValue, (val) => {
   } catch { /* ignore */ }
 })
 
-// 同步到外部
 watch(blocks, (val) => {
   emit('update:modelValue', JSON.stringify(val))
 }, { deep: true })
@@ -137,14 +138,14 @@ function genId() {
 
 function defaultData(type: string): Record<string, unknown> {
   switch (type) {
-    case 'heading': return { level: 2, text: '新标题', align: 'left' }
-    case 'text': return { content: '请输入内容...' }
+    case 'heading': return { level: 2, text: t('pageBuilder.defaultHeading'), align: 'left' }
+    case 'text': return { content: t('pageBuilder.defaultText') }
     case 'image': return { src: '', alt: '', width: '100%', caption: '' }
-    case 'hero': return { title: '主标题', subtitle: '副标题', bgImage: '', bgColor: '#3b82f6', textColor: '#fff', ctaText: '了解更多', ctaLink: '#' }
-    case 'columns': return { count: 2, gap: '24px', items: [{ content: '左栏内容' }, { content: '右栏内容' }] }
+    case 'hero': return { title: t('pageBuilder.defaultHeroTitle'), subtitle: t('pageBuilder.defaultHeroSubtitle'), bgImage: '', bgColor: '#3b82f6', textColor: '#fff', ctaText: t('pageBuilder.defaultCtaText'), ctaLink: '#' }
+    case 'columns': return { count: 2, gap: '24px', items: [{ content: t('pageBuilder.defaultColumnLeft') }, { content: t('pageBuilder.defaultColumnRight') }] }
     case 'divider': return { style: 'solid', color: '#e5e7eb' }
     case 'spacer': return { height: '48px' }
-    case 'html': return { code: '<div>自定义 HTML</div>' }
+    case 'html': return { code: t('pageBuilder.defaultHtml') }
     default: return {}
   }
 }
@@ -178,7 +179,6 @@ function updateBlock(index: number, data: Record<string, unknown>) {
   blocks.value[index] = { ...blocks.value[index], data: { ...blocks.value[index].data, ...data } }
 }
 
-// 拖拽
 function onDragStart(index: number, e: DragEvent) {
   dragIndex.value = index
   if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'

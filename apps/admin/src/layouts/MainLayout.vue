@@ -47,7 +47,7 @@
             </template>
           </div>
           <div class="flex items-center gap-2 md:gap-4">
-            <a-tooltip :title="isDark ? '切换亮色模式' : '切换暗色模式'">
+            <a-tooltip :title="isDark ? t('layout.toggleLight') : t('layout.toggleDark')">
               <a-button type="text" @click="toggleDark" class="!text-lg">
                 {{ isDark ? '☀️' : '🌙' }}
               </a-button>

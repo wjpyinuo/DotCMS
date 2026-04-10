@@ -1,8 +1,8 @@
 <template>
   <div class="nav-editor">
     <div class="flex items-center justify-between mb-4">
-      <h3 class="text-base font-semibold">导航菜单编辑器</h3>
-      <a-button type="primary" size="small" @click="addItem">+ 添加菜单项</a-button>
+      <h3 class="text-base font-semibold">{{ t('navEditor.title') }}</h3>
+      <a-button type="primary" size="small" @click="addItem">+ {{ t('navEditor.addItem') }}</a-button>
     </div>
 
     <div class="nav-tree">
@@ -19,33 +19,33 @@
             <div class="flex-1 grid grid-cols-3 gap-2">
               <a-input
                 :value="element.label"
-                placeholder="菜单名称"
+                :placeholder="t('navEditor.menuNamePlaceholder')"
                 size="small"
                 @change="(e: InputChangeEvent) => updateItem(index, 'label', e.target.value)"
               />
               <a-input
                 :value="element.url"
-                placeholder="链接地址"
+                :placeholder="t('navEditor.linkPlaceholder')"
                 size="small"
                 @change="(e: InputChangeEvent) => updateItem(index, 'url', e.target.value)"
               />
               <a-input
                 :value="element.icon || ''"
-                placeholder="图标（可选）"
+                :placeholder="t('navEditor.iconPlaceholder')"
                 size="small"
                 @change="(e: InputChangeEvent) => updateItem(index, 'icon', e.target.value)"
               />
             </div>
             <div class="flex gap-1 ml-2">
-              <a-tooltip title="添加子菜单">
+              <a-tooltip :title="t('navEditor.addChild')">
                 <a-button size="small" type="text" @click="addSubItem(index)">↳</a-button>
               </a-tooltip>
-              <a-tooltip title="在新窗口打开">
+              <a-tooltip :title="t('navEditor.openInNew')">
                 <a-button size="small" type="text" :type="element.target === '_blank' ? 'primary' : 'default'" @click="toggleTarget(index)">
                   ↗
                 </a-button>
               </a-tooltip>
-              <a-tooltip title="删除">
+              <a-tooltip :title="t('navEditor.delete')">
                 <a-button size="small" type="text" danger @click="removeItem(index)">✕</a-button>
               </a-tooltip>
             </div>
@@ -54,13 +54,13 @@
       </draggable>
 
       <div v-if="items.length === 0" class="text-center text-gray-400 py-8">
-        暂无菜单项，点击上方按钮添加
+        {{ t('navEditor.emptyHint') }}
       </div>
     </div>
 
     <div class="mt-4 flex gap-2">
-      <a-button type="primary" @click="save" :loading="saving">保存导航</a-button>
-      <a-button @click="reset">重置</a-button>
+      <a-button type="primary" @click="save" :loading="saving">{{ t('navEditor.saveNav') }}</a-button>
+      <a-button @click="reset">{{ t('common.reset') }}</a-button>
     </div>
   </div>
 </template>
@@ -69,6 +69,7 @@
 import type { InputChangeEvent } from './blocks/types'
 import { ref, watch, onMounted } from 'vue'
 import { message } from 'ant-design-vue'
+import { useI18n } from 'vue-i18n'
 import draggable from 'vuedraggable'
 import { useApi } from '@/composables/useApi'
 
@@ -90,6 +91,7 @@ const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void
 }>()
 
+const { t } = useI18n()
 const api = useApi()
 const items = ref<NavItem[]>([])
 const saving = ref(false)
@@ -151,9 +153,9 @@ async function save() {
   saving.value = true
   try {
     emit('update:modelValue', JSON.stringify(items.value))
-    message.success('导航已保存')
+    message.success(t('navEditor.saveSuccess'))
   } catch {
-    message.error('保存失败')
+    message.error(t('navEditor.saveFailed'))
   } finally {
     saving.value = false
   }
