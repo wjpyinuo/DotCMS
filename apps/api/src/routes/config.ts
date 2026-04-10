@@ -1,16 +1,15 @@
 import { Hono } from 'hono'
 import { authGuard, requirePermission } from '../middleware/auth'
-import { configRepository } from '../repositories/config.repository'
+import { configService } from '../services/domain/config.service'
 
 export const configRoutes = new Hono()
   .get('/', authGuard, async (c) => {
-    const configs = await configRepository.findAll()
+    const configs = await configService.getAll()
     return c.json({ code: 200, data: configs })
   })
 
   .put('/', authGuard, requirePermission('config:manage'), async (c) => {
     const body = await c.req.json()
-    const entries = Object.entries(body as Record<string, string>)
-    await configRepository.upsertMany(entries.map(([key, value]) => ({ key, value: String(value) })))
+    await configService.upsert(body as Record<string, string>)
     return c.json({ code: 200, message: '配置已更新' })
   })
