@@ -4,29 +4,33 @@
 import { prisma } from '@dotcms/db'
 
 export class SearchRepository {
-  async searchArticles(keyword: string, skip: number, take: number) {
+  async searchArticles(keyword: string, where: Record<string, unknown>, skip: number, take: number) {
     return prisma.article.findMany({
       where: {
-        status: 1,
+        ...where,
         OR: [
           { title: { contains: keyword } },
-          { summary: { contains: keyword } },
+          { excerpt: { contains: keyword } },
           { content: { contains: keyword } },
         ],
       },
-      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true, title: true, slug: true, excerpt: true, cover: true,
+        categoryId: true, isTop: true, isRecommend: true, viewCount: true,
+        publishedAt: true,
+      },
+      orderBy: { publishedAt: 'desc' },
       skip, take,
-      select: { id: true, title: true, slug: true, summary: true, createdAt: true, views: true },
     })
   }
 
-  async countArticles(keyword: string) {
+  async countArticles(keyword: string, where: Record<string, unknown>) {
     return prisma.article.count({
       where: {
-        status: 1,
+        ...where,
         OR: [
           { title: { contains: keyword } },
-          { summary: { contains: keyword } },
+          { excerpt: { contains: keyword } },
           { content: { contains: keyword } },
         ],
       },
