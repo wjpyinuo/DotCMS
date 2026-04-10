@@ -146,7 +146,10 @@ app.route('/api', openapiRoutes())
 app.route('/', metricsRoutes)
 app.route('/api/graphql', graphqlRoutes)
 app.route('/health', healthRoutes)
-app.route('/install', installRoutes)
+// 生产环境禁用安装向导（除非显式设置 ALLOW_INSTALL=1）
+if (process.env.NODE_ENV !== 'production' || process.env.ALLOW_INSTALL === '1') {
+  app.route('/install', installRoutes)
+}
 app.route('/', templateRoutes())
 
 // RSS Feed
