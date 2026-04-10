@@ -1,0 +1,8 @@
+{
+  "name": "热门文章排行",
+  "slug": "article-views-ranking",
+  "version": "1.0.0",
+  "main": "index.ts",
+  "description": "基于浏览量和时间衰减的热门文章排行",
+  "hooks": ["article.read"]
+}
