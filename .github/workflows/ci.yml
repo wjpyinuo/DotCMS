@@ -233,20 +233,59 @@ jobs:
     needs: image-scan
     if: github.ref == 'refs/heads/main'
     environment: staging
+    concurrency:
+      group: staging-deploy
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
-      - name: Deploy to staging
+      - name: Setup kubeconfig
         run: |
-          echo "Deploying to staging environment..."
-          # 替换为实际的 staging 部署命令，例如：
-          # kubectl set image deployment/api api=ghcr.io/${{ github.repository }}-api:${{ github.sha }} -n dotcms-staging
-          # kubectl set image deployment/web web=ghcr.io/${{ github.repository }}-web:${{ github.sha }} -n dotcms-staging
-          # kubectl set image deployment/admin admin=ghcr.io/${{ github.repository }}-admin:${{ github.sha }} -n dotcms-staging
-        env:
-          KUBECONFIG_DATA: ${{ secrets.STAGING_KUBECONFIG }}
+          mkdir -p $HOME/.kube
+          echo "${{ secrets.STAGING_KUBECONFIG }}" | base64 -d > $HOME/.kube/config
+          chmod 600 $HOME/.kube/config
+      - name: Deploy API
+        run: |
+          kubectl set image deployment/api \
+            api=ghcr.io/${{ github.repository }}-api:${{ github.sha }} \
+            -n dotcms
+      - name: Deploy Web
+        run: |
+          kubectl set image deployment/web \
+            web=ghcr.io/${{ github.repository }}-web:${{ github.sha }} \
+            -n dotcms
+      - name: Deploy Admin
+        run: |
+          kubectl set image deployment/admin \
+            admin=ghcr.io/${{ github.repository }}-admin:${{ github.sha }} \
+            -n dotcms
+      - name: Wait for rollout
+        run: |
+          kubectl rollout status deployment/api -n dotcms --timeout=180s
+          kubectl rollout status deployment/web -n dotcms --timeout=180s
+          kubectl rollout status deployment/admin -n dotcms --timeout=180s
       - name: Smoke test staging
         run: |
-          echo "Running staging smoke tests..."
-          # curl -sf https://staging-api.your-domain.com/health || exit 1
-          # curl -sf https://staging.your-domain.com/ || exit 1
-        continue-on-error: true
+          API_URL="${{ secrets.STAGING_API_URL }}"
+          WEB_URL="${{ secrets.STAGING_WEB_URL }}"
+
+          echo "Checking API health at ${API_URL}/health ..."
+          curl -sf --retry 3 --retry-delay 5 "${API_URL}/health" || {
+            echo "::error::API health check failed"
+            exit 1
+          }
+
+          echo "Checking Web at ${WEB_URL}/ ..."
+          curl -sf --retry 3 --retry-delay 5 -o /dev/null "${WEB_URL}/" || {
+            echo "::error::Web health check failed"
+            exit 1
+          }
+
+          echo "✅ Staging 部署验证通过"
+      - name: Rollback on failure
+        if: failure()
+        run: |
+          echo "::warning::部署失败，执行回滚..."
+          kubectl rollout undo deployment/api -n dotcms
+          kubectl rollout undo deployment/web -n dotcms
+          kubectl rollout undo deployment/admin -n dotcms
+          kubectl rollout status deployment/api -n dotcms --timeout=120s
