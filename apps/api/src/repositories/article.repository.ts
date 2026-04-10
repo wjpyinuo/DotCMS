@@ -4,6 +4,32 @@
 import { prisma } from '@dotcms/db'
 import { BaseRepository, type PaginatedResult, type PaginationParams } from './base.repository'
 
+/** 文章实体（含关联数据） */
+export interface ArticleEntity {
+  id: string
+  title: string
+  slug: string
+  excerpt: string | null
+  content: string
+  cover: string
+  categoryId: string | null
+  authorId: string
+  status: number
+  isTop: boolean
+  isRecommend: boolean
+  seoTitle: string
+  seoKeywords: string
+  seoDesc: string
+  viewCount: number
+  publishedAt: Date | null
+  deletedAt: Date | null
+  createdAt: Date
+  updatedAt: Date
+  category?: { id: string; name: string; slug: string } | null
+  author?: { id: string; nickname: string; avatar: string } | null
+  tags?: Array<{ id: string; name: string; slug: string; color: string }>
+}
+
 export interface ArticleWhereInput {
   deletedAt?: Date | null
   status?: number
@@ -68,7 +94,7 @@ export class ArticleRepository {
       sortBy: string
       sortOrder: 'asc' | 'desc'
     },
-  ): Promise<PaginatedResult<any>> {
+  ): Promise<PaginatedResult<ArticleEntity>> {
     const { page, pageSize, where, sortBy, sortOrder } = params
     const skip = (page - 1) * pageSize
 

@@ -13,6 +13,32 @@ import { indexArticle, removeArticleFromIndex } from '../search'
 
 // ===== Types =====
 
+/** 文章实体（含关联数据，匹配 Repository 返回类型） */
+export interface ArticleEntity {
+  id: string
+  title: string
+  slug: string
+  excerpt: string | null
+  content: string
+  cover: string
+  categoryId: string | null
+  authorId: string
+  status: number
+  isTop: boolean
+  isRecommend: boolean
+  seoTitle: string
+  seoKeywords: string
+  seoDesc: string
+  viewCount: number
+  publishedAt: Date | null
+  deletedAt: Date | null
+  createdAt: Date
+  updatedAt: Date
+  category?: { id: string; name: string; slug: string } | null
+  author?: { id: string; nickname: string; avatar: string } | null
+  tags?: Array<{ id: string; name: string; slug: string; color: string }>
+}
+
 export interface ArticleQueryParams {
   page: number
   pageSize: number
@@ -123,12 +149,12 @@ export class ArticleService {
   async getById(id: string, viewerId?: string) {
     const article = await articleRepository.findById(id)
 
-    if (!article || (article as any).deletedAt) {
+    if (!article || (article as ArticleEntity).deletedAt) {
       throw AppError.notFound('文章不存在')
     }
 
-    if ((article as any).status !== 1) {
-      if (!viewerId || viewerId !== (article as any).authorId) {
+    if ((article as ArticleEntity).status !== 1) {
+      if (!viewerId || viewerId !== (article as ArticleEntity).authorId) {
         throw AppError.notFound('文章不存在')
       }
     }
@@ -158,22 +184,22 @@ export class ArticleService {
     } as ArticleCreateInput)
 
     if (input.tagIds?.length) {
-      await articleRepository.connectTags((article as any).id, input.tagIds)
+      await articleRepository.connectTags((article as ArticleEntity).id, input.tagIds)
     }
 
     // 索引到搜索引擎
     fireAndForget(indexArticle({
-      id: (article as any).id, title: (article as any).title, slug: (article as any).slug,
-      excerpt: (article as any).excerpt || '', content: (article as any).content || '',
-      cover: (article as any).cover || '', categoryId: (article as any).categoryId,
-      status: (article as any).status, isTop: (article as any).isTop,
-      isRecommend: (article as any).isRecommend, viewCount: 0,
-      seoKeywords: (article as any).seoKeywords || '',
-      publishedAt: (article as any).publishedAt ? new Date((article as any).publishedAt).toISOString() : null,
-      deletedAt: null, createdAt: new Date((article as any).createdAt).toISOString(),
+      id: (article as ArticleEntity).id, title: (article as ArticleEntity).title, slug: (article as ArticleEntity).slug,
+      excerpt: (article as ArticleEntity).excerpt || '', content: (article as ArticleEntity).content || '',
+      cover: (article as ArticleEntity).cover || '', categoryId: (article as ArticleEntity).categoryId,
+      status: (article as ArticleEntity).status, isTop: (article as ArticleEntity).isTop,
+      isRecommend: (article as ArticleEntity).isRecommend, viewCount: 0,
+      seoKeywords: (article as ArticleEntity).seoKeywords || '',
+      publishedAt: (article as ArticleEntity).publishedAt ? new Date((article as ArticleEntity).publishedAt).toISOString() : null,
+      deletedAt: null, createdAt: new Date((article as ArticleEntity).createdAt).toISOString(),
     }), 'search:index-create')
 
-    logger.info(`[Article] 创建: ${(article as any).id} "${(article as any).title}" by ${authorId}`)
+    logger.info(`[Article] 创建: ${(article as ArticleEntity).id} "${(article as ArticleEntity).title}" by ${authorId}`)
     return article
   }
 
@@ -187,7 +213,7 @@ export class ArticleService {
     const sanitized = sanitizeArticleInput(input)
     const { tagIds, ...rest } = input
 
-    if (input.status === 1 && (existing as any).status !== 1) {
+    if (input.status === 1 && (existing as ArticleEntity).status !== 1) {
       sanitized.publishedAt = new Date()
     }
 
@@ -199,15 +225,15 @@ export class ArticleService {
 
     // 索引到搜索引擎
     fireAndForget(indexArticle({
-      id, title: (article as any).title, slug: (article as any).slug,
-      excerpt: (article as any).excerpt || '', content: (article as any).content || '',
-      cover: (article as any).cover || '', categoryId: (article as any).categoryId,
-      status: (article as any).status, isTop: (article as any).isTop,
-      isRecommend: (article as any).isRecommend, viewCount: (article as any).viewCount || 0,
-      seoKeywords: (article as any).seoKeywords || '',
-      publishedAt: (article as any).publishedAt ? new Date((article as any).publishedAt).toISOString() : null,
-      deletedAt: (article as any).deletedAt ? new Date((article as any).deletedAt).toISOString() : null,
-      createdAt: new Date((article as any).createdAt).toISOString(),
+      id, title: (article as ArticleEntity).title, slug: (article as ArticleEntity).slug,
+      excerpt: (article as ArticleEntity).excerpt || '', content: (article as ArticleEntity).content || '',
+      cover: (article as ArticleEntity).cover || '', categoryId: (article as ArticleEntity).categoryId,
+      status: (article as ArticleEntity).status, isTop: (article as ArticleEntity).isTop,
+      isRecommend: (article as ArticleEntity).isRecommend, viewCount: (article as ArticleEntity).viewCount || 0,
+      seoKeywords: (article as ArticleEntity).seoKeywords || '',
+      publishedAt: (article as ArticleEntity).publishedAt ? new Date((article as ArticleEntity).publishedAt).toISOString() : null,
+      deletedAt: (article as ArticleEntity).deletedAt ? new Date((article as ArticleEntity).deletedAt).toISOString() : null,
+      createdAt: new Date((article as ArticleEntity).createdAt).toISOString(),
     }), 'search:index-update')
 
     logger.info(`[Article] 更新: ${id}`)
@@ -219,7 +245,7 @@ export class ArticleService {
    */
   async softDelete(id: string) {
     const existing = await articleRepository.findById(id)
-    if (!existing || (existing as any).deletedAt) throw AppError.notFound('文章不存在')
+    if (!existing || (existing as ArticleEntity).deletedAt) throw AppError.notFound('文章不存在')
 
     await articleRepository.update(id, { deletedAt: new Date(), status: 0 })
     fireAndForget(removeArticleFromIndex(id), 'search:remove')
@@ -231,21 +257,21 @@ export class ArticleService {
    */
   async restore(id: string) {
     const existing = await articleRepository.findById(id)
-    if (!existing || !(existing as any).deletedAt) {
+    if (!existing || !(existing as ArticleEntity).deletedAt) {
       throw AppError.notFound('文章不存在或未被删除')
     }
 
     await articleRepository.update(id, { deletedAt: null })
     // 恢复后重新索引
     fireAndForget(indexArticle({
-      id, title: (existing as any).title, slug: (existing as any).slug,
-      excerpt: (existing as any).excerpt || '', content: (existing as any).content || '',
-      cover: (existing as any).cover || '', categoryId: (existing as any).categoryId,
-      status: (existing as any).status, isTop: (existing as any).isTop,
-      isRecommend: (existing as any).isRecommend, viewCount: (existing as any).viewCount || 0,
-      seoKeywords: (existing as any).seoKeywords || '',
-      publishedAt: (existing as any).publishedAt ? new Date((existing as any).publishedAt).toISOString() : null,
-      deletedAt: null, createdAt: new Date((existing as any).createdAt).toISOString(),
+      id, title: (existing as ArticleEntity).title, slug: (existing as ArticleEntity).slug,
+      excerpt: (existing as ArticleEntity).excerpt || '', content: (existing as ArticleEntity).content || '',
+      cover: (existing as ArticleEntity).cover || '', categoryId: (existing as ArticleEntity).categoryId,
+      status: (existing as ArticleEntity).status, isTop: (existing as ArticleEntity).isTop,
+      isRecommend: (existing as ArticleEntity).isRecommend, viewCount: (existing as ArticleEntity).viewCount || 0,
+      seoKeywords: (existing as ArticleEntity).seoKeywords || '',
+      publishedAt: (existing as ArticleEntity).publishedAt ? new Date((existing as ArticleEntity).publishedAt).toISOString() : null,
+      deletedAt: null, createdAt: new Date((existing as ArticleEntity).createdAt).toISOString(),
     }), 'search:index-restore')
     logger.info(`[Article] 恢复: ${id}`)
   }
