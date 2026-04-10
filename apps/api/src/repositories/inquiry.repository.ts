@@ -5,7 +5,15 @@ import { prisma } from '@dotcms/db'
 
 export class InquiryRepository {
   async findMany(where: Record<string, unknown>, skip: number, take: number) {
-    return prisma.inquiry.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take })
+    return prisma.inquiry.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip,
+      take,
+      include: {
+        user: { select: { id: true, nickname: true, avatar: true } },
+      },
+    })
   }
 
   async count(where: Record<string, unknown>) {
