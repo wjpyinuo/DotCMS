@@ -68,7 +68,7 @@ const allPermissions = computed(() => [
   { label: t('role.permPlugins'), value: 'plugin:*' },
 ])
 
-function parsePerms(p: any): string[] {
+function parsePerms(p: unknown): string[] {
   try {
     return JSON.parse(p || '[]')
   } catch {
@@ -89,7 +89,7 @@ async function loadData() {
   }
 }
 
-function showEdit(record: any) {
+function showEdit(record: unknown) {
   editForm.id = record.id
   editForm.name = record.name
   editForm.permissions = parsePerms(record.permissions)

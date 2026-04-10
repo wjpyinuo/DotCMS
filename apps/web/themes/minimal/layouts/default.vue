@@ -13,7 +13,7 @@
             <NuxtLink to="/search" class="text-sm text-gray-600 hover:text-black">🔍</NuxtLink>
             <select
               :value="locale"
-              @change="setLocale(($event.target as HTMLSelectElement).value as any)"
+              @change="setLocale(($event.target as HTMLSelectElement).value)"
               class="text-sm border-0 bg-transparent text-gray-600 cursor-pointer"
             >
               <option v-for="loc in availableLocales" :key="loc.code" :value="loc.code">{{ loc.name }}</option>

@@ -15,7 +15,7 @@
 definePageMeta({ name: 'products-index' })
 
 const config = useRuntimeConfig()
-const { data } = await useFetch<any>(`${config.public.apiBase}/api/articles`, {
+const { data } = await useFetch<unknown>(`${config.public.apiBase}/api/articles`, {
   query: { pageSize: 20, status: 1 },
 })
 const products = computed(() => data.value?.data?.items ?? [])

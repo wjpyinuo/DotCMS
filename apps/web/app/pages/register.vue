@@ -42,7 +42,7 @@ const router = useRouter()
 const loading = ref(false)
 const form = reactive({ username: '', nickname: '', password: '', confirm: '', email: '' })
 
-function checkPassword(_rule: any, value: string) {
+function checkPassword(_rule: Record<string, unknown>, value: string) {
   if (value !== form.password) return Promise.reject('两次密码不一致')
   return Promise.resolve()
 }
@@ -50,7 +50,7 @@ function checkPassword(_rule: any, value: string) {
 async function handleRegister() {
   loading.value = true
   try {
-    const res = await $fetch<any>(`${config.public.apiBase}/api/auth/register`, {
+    const res = await $fetch<unknown>(`${config.public.apiBase}/api/auth/register`, {
       method: 'POST',
       body: {
         username: form.username,
@@ -63,7 +63,7 @@ async function handleRegister() {
     localStorage.setItem('token', data.accessToken)
     localStorage.setItem('refreshToken', data.refreshToken)
     router.push('/member')
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('注册失败:', err)
   } finally { loading.value = false }
 }

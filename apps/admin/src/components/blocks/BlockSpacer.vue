@@ -6,6 +6,7 @@
   </div>
 </template>
 <script setup lang="ts">
-defineProps<{ data: any }>()
-const emit = defineEmits<{ (e: 'update', data: any): void }>()
+import type { BlockData, SpacerBlockData, InputChangeEvent } from './types'
+defineProps<{ data: BlockData<SpacerBlockData> }>()
+const emit = defineEmits<{ (e: 'update', data: Partial<SpacerBlockData>): void }>()
 </script>

@@ -43,7 +43,7 @@ const { data: navData } = useApiData('/api/navigations')
 const navigations = computed(() => navData.value || [])
 
 const headerNav = computed(() => {
-  const nav = navigations.value?.find((n: any) => n.location === 'header')
+  const nav = navigations.value?.find((n: Record<string, unknown>) => n.location === 'header')
   return nav ? JSON.parse(nav.items || '[]') : [
     { label: '首页', url: '/' },
     { label: '资讯', url: '/articles' },

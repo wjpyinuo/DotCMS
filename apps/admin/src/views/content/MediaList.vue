@@ -35,7 +35,7 @@ function formatSize(bytes: number) {
   return (bytes / 1024 / 1024).toFixed(1) + ' MB'
 }
 
-async function handleUpload(options: any) {
+async function handleUpload(options: unknown) {
   const formData = new FormData()
   formData.append('file', options.file)
   await api.post('/media/upload', formData, { headers: { 'Content-Type': 'multipart/form-data' } })

@@ -68,7 +68,7 @@ async function fetchCategories() {
   }
 }
 
-function showModal(record?: any) {
+function showModal(record?: unknown) {
   editingId.value = record?.id || null
   Object.assign(form, record || { name: '', slug: '', type: 'article', description: '' })
   modalVisible.value = true

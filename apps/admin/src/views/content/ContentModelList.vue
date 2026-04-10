@@ -77,7 +77,7 @@ interface ContentModelField {
   name: string
   type: string
   required: boolean
-  options?: any
+  options?: Record<string, unknown>
   sortOrder?: number
 }
 
@@ -131,7 +131,7 @@ async function createModel() {
     showCreateModal.value = false
     newModel.value = { name: '', slug: '', description: '' }
     await fetchModels()
-  } catch (e: any) {
+  } catch (e: unknown) {
     message.error(e?.response?.data?.message || '创建失败')
   }
 }

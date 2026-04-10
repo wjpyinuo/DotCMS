@@ -14,14 +14,15 @@
         :value="item.content"
         :placeholder="`第 ${i + 1} 列内容`"
         :auto-size="{ minRows: 2, maxRows: 6 }"
-        @change="(e: any) => updateItem(i, e.target.value)"
+        @change="(e: InputChangeEvent) => updateItem(i, e.target.value)"
       />
     </div>
   </div>
 </template>
 <script setup lang="ts">
-const props = defineProps<{ data: any }>()
-const emit = defineEmits<{ (e: 'update', data: any): void }>()
+import type { BlockData, ColumnsBlockData, InputChangeEvent } from './types'
+const props = defineProps<{ data: BlockData<ColumnsBlockData> }>()
+const emit = defineEmits<{ (e: 'update', data: Partial<ColumnsBlockData>): void }>()
 
 function onCountChange(count: number) {
   const items = [...(props.data.data.items || [])]

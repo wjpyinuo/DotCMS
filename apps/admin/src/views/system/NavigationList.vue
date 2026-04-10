@@ -103,7 +103,7 @@ async function loadData() {
   }
 }
 
-function showModal(record?: any) {
+function showModal(record?: unknown) {
   if (record) {
     editingId.value = record.id
     form.name = record.name

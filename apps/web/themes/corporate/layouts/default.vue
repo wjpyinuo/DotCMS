@@ -13,7 +13,7 @@
           <NuxtLink to="/search" class="text-sm font-medium text-gray-700 hover:text-teal-700">🔍</NuxtLink>
         </nav>
         <div class="flex items-center gap-3">
-          <select :value="locale" @change="setLocale(($event.target as HTMLSelectElement).value as any)" class="text-sm border border-gray-200 rounded-md px-2 py-1">
+          <select :value="locale" @change="setLocale(($event.target as HTMLSelectElement).value)" class="text-sm border border-gray-200 rounded-md px-2 py-1">
             <option v-for="loc in availableLocales" :key="loc.code" :value="loc.code">{{ loc.name }}</option>
           </select>
           <NuxtLink to="/login" class="theme-btn text-sm !py-2 !px-4">{{ $t('nav.login') }}</NuxtLink>

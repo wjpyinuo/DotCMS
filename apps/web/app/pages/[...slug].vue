@@ -25,7 +25,7 @@ const slug = computed(() => {
   return Array.isArray(params) ? params.join('/') : (params || '')
 })
 
-const { data: resp } = await useFetch<any>(
+const { data: resp } = await useFetch<unknown>(
   () => `${config.public.apiBase}/api/pages/slug/${slug.value}`,
   { onResponseError() { /* 404 静默降级 */ } },
 )

@@ -24,7 +24,7 @@ const config = useRuntimeConfig()
 const route = useRoute()
 const slug = computed(() => route.params.slug as string)
 
-const { data: articleResp } = await useFetch<any>(
+const { data: articleResp } = await useFetch<unknown>(
   () => `${config.public.apiBase}/api/articles/slug/${slug.value}`,
   { onResponseError() {} },
 )

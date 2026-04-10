@@ -21,19 +21,19 @@
                 :value="element.label"
                 placeholder="菜单名称"
                 size="small"
-                @change="(e: any) => updateItem(index, 'label', e.target.value)"
+                @change="(e: InputChangeEvent) => updateItem(index, 'label', e.target.value)"
               />
               <a-input
                 :value="element.url"
                 placeholder="链接地址"
                 size="small"
-                @change="(e: any) => updateItem(index, 'url', e.target.value)"
+                @change="(e: InputChangeEvent) => updateItem(index, 'url', e.target.value)"
               />
               <a-input
                 :value="element.icon || ''"
                 placeholder="图标（可选）"
                 size="small"
-                @change="(e: any) => updateItem(index, 'icon', e.target.value)"
+                @change="(e: InputChangeEvent) => updateItem(index, 'icon', e.target.value)"
               />
             </div>
             <div class="flex gap-1 ml-2">
@@ -66,6 +66,7 @@
 </template>
 
 <script setup lang="ts">
+import type { InputChangeEvent } from './blocks/types'
 import { ref, watch, onMounted } from 'vue'
 import { message } from 'ant-design-vue'
 import draggable from 'vuedraggable'
@@ -135,7 +136,7 @@ function addSubItem(parentIndex: number) {
 }
 
 function updateItem(index: number, field: string, value: string) {
-  (items.value[index] as any)[field] = value
+  (items.value[index] as Record<string, unknown>)[field] = value
 }
 
 function toggleTarget(index: number) {

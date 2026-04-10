@@ -17,7 +17,7 @@ definePageMeta({ name: 'articles-index' })
 const route = useRoute()
 const { data: articles } = useApiData('/api/articles', {
   query: { page: () => route.query.page ?? 1, pageSize: 12 },
-  transform: (res: any) => res?.data?.items ?? [],
+  transform: (res: Record<string, unknown>) => res?.data?.items ?? [],
 })
 useSeoMeta({ title: '资讯中心' })
 </script>

@@ -17,11 +17,12 @@
       placeholder="标题内容"
       size="large"
       :style="{ textAlign: data.data.align }"
-      @change="(e: any) => emit('update', { text: e.target.value })"
+      @change="(e: InputChangeEvent) => emit('update', { text: e.target.value })"
     />
   </div>
 </template>
 <script setup lang="ts">
-defineProps<{ data: any }>()
-const emit = defineEmits<{ (e: 'update', data: any): void }>()
+import type { BlockData, HeadingBlockData, InputChangeEvent } from './types'
+defineProps<{ data: BlockData<HeadingBlockData> }>()
+const emit = defineEmits<{ (e: 'update', data: Partial<HeadingBlockData>): void }>()
 </script>

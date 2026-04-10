@@ -36,7 +36,7 @@
         <component
           :is="getBlockComponent(block.type)"
           :data="block"
-          @update="(data: any) => updateBlock(index, data)"
+          @update="(data: Partial<Record<string, unknown>>) => updateBlock(index, data)"
         />
       </div>
 
@@ -50,6 +50,7 @@
 </template>
 
 <script setup lang="ts">
+import type { BlockData } from './blocks/types'
 import { ref, watch, onMounted } from 'vue'
 import BlockHeading from './blocks/BlockHeading.vue'
 import BlockText from './blocks/BlockText.vue'
@@ -63,7 +64,7 @@ import BlockHtml from './blocks/BlockHtml.vue'
 export interface PageBlock {
   id: string
   type: string
-  data: Record<string, any>
+  data: Record<string, unknown>
 }
 
 const props = defineProps<{ modelValue: string }>()
@@ -80,7 +81,7 @@ const blockTypes = [
   { type: 'html', icon: '</>', label: '自定义HTML' },
 ]
 
-const blockComponentMap: Record<string, any> = {
+const blockComponentMap: Record<string, unknown> = {
   heading: BlockHeading,
   text: BlockText,
   image: BlockImage,
@@ -134,7 +135,7 @@ function genId() {
   return 'blk_' + Math.random().toString(36).slice(2, 10)
 }
 
-function defaultData(type: string): Record<string, any> {
+function defaultData(type: string): Record<string, unknown> {
   switch (type) {
     case 'heading': return { level: 2, text: '新标题', align: 'left' }
     case 'text': return { content: '请输入内容...' }
@@ -173,7 +174,7 @@ function moveBlock(index: number, dir: number) {
   selectedIndex.value = target
 }
 
-function updateBlock(index: number, data: Record<string, any>) {
+function updateBlock(index: number, data: Record<string, unknown>) {
   blocks.value[index] = { ...blocks.value[index], data: { ...blocks.value[index].data, ...data } }
 }
 

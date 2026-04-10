@@ -36,7 +36,7 @@ const { data: navData } = useApiData('/api/navigations')
 const navigations = computed(() => navData.value || [])
 
 const footerNav = computed(() => {
-  const nav = navigations.value?.find((n: any) => n.location === 'footer')
+  const nav = navigations.value?.find((n: Record<string, unknown>) => n.location === 'footer')
   return nav ? JSON.parse(nav.items || '[]') : [
     { label: '首页', url: '/' },
     { label: '隐私政策', url: '/pages/privacy' },

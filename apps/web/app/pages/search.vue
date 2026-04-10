@@ -33,7 +33,7 @@ const config = useRuntimeConfig()
 
 const keyword = ref((route.query.q as string) || '')
 const page = ref(1)
-const results = ref<any[]>([])
+const results = ref<unknown[]>([])
 const total = ref(0)
 const loading = ref(false)
 
@@ -41,7 +41,7 @@ async function handleSearch() {
   if (!keyword.value.trim()) return
   loading.value = true
   try {
-    const res = await $fetch<any>(`${config.public.apiBase}/api/articles`, {
+    const res = await $fetch<unknown>(`${config.public.apiBase}/api/articles`, {
       params: { keyword: keyword.value, page: page.value, pageSize: 20, status: 1 },
     })
     results.value = res?.data?.items || []

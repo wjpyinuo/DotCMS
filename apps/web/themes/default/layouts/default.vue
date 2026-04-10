@@ -30,7 +30,7 @@
           <div class="flex items-center gap-3">
             <select
               :value="locale"
-              @change="setLocale(($event.target as HTMLSelectElement).value as any)"
+              @change="setLocale(($event.target as HTMLSelectElement).value)"
               class="text-sm border border-gray-200 rounded-md px-2 py-1 bg-white"
             >
               <option v-for="loc in availableLocales" :key="loc.code" :value="loc.code">

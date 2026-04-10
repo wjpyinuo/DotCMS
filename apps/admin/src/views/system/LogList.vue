@@ -42,7 +42,7 @@ import api from '@/api'
 const { t } = useI18n()
 const loading = ref(false)
 const logs = ref<any[]>([])
-const filter = reactive({ module: undefined as string | undefined, dateRange: null as any })
+const filter = reactive({ module: undefined as string | undefined, dateRange: null as unknown })
 const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
 
 const modules = ['install', 'auth', 'article', 'user', 'config', 'media', 'member', 'system']
@@ -60,7 +60,7 @@ onMounted(loadData)
 async function loadData() {
   loading.value = true
   try {
-    const params: any = { page: pagination.current, pageSize: pagination.pageSize }
+    const params: Record<string, unknown> = { page: pagination.current, pageSize: pagination.pageSize }
     if (filter.module) params.module = filter.module
     if (filter.dateRange) {
       params.startDate = filter.dateRange[0].format('YYYY-MM-DD')
@@ -76,7 +76,7 @@ async function loadData() {
   }
 }
 
-function handleTableChange(p: any) {
+function handleTableChange(p: unknown) {
   pagination.current = p.current
   pagination.pageSize = p.pageSize
   loadData()

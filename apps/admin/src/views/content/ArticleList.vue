@@ -102,7 +102,7 @@ async function handleDelete(id: string) {
   fetchArticles()
 }
 
-function handleTableChange(pag: any) {
+function handleTableChange(pag: unknown) {
   pagination.current = pag.current
   pagination.pageSize = pag.pageSize
   fetchArticles()

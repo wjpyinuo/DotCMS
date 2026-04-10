@@ -77,10 +77,10 @@ const availableLocales = computed(() =>
 )
 
 function switchLocale(code: string) {
-  setLocale(code as any)
+  setLocale(code as string)
 }
 
-const { data } = await useFetch<any>(`${config.public.apiBase}/api/articles`, {
+const { data } = await useFetch<unknown>(`${config.public.apiBase}/api/articles`, {
   query: { pageSize: 6, status: 1 },
 })
 const articles = computed(() => data.value?.data?.items ?? [])

@@ -9,6 +9,7 @@
   </div>
 </template>
 <script setup lang="ts">
-defineProps<{ data: any }>()
-const emit = defineEmits<{ (e: 'update', data: any): void }>()
+import type { BlockData, DividerBlockData, InputChangeEvent } from './types'
+defineProps<{ data: BlockData<DividerBlockData> }>()
+const emit = defineEmits<{ (e: 'update', data: Partial<DividerBlockData>): void }>()
 </script>

@@ -7,7 +7,7 @@
           <NuxtLink to="/articles" class="text-sm text-gray-500 hover:text-gray-900">{{ $t('nav.articles') }}</NuxtLink>
           <NuxtLink to="/products" class="text-sm text-gray-500 hover:text-gray-900">{{ $t('nav.products') }}</NuxtLink>
           <NuxtLink to="/search" class="text-sm text-gray-500 hover:text-gray-900">🔍</NuxtLink>
-          <select :value="locale" @change="setLocale(($event.target as HTMLSelectElement).value as any)" class="text-sm border-0 bg-transparent text-gray-500 cursor-pointer">
+          <select :value="locale" @change="setLocale(($event.target as HTMLSelectElement).value)" class="text-sm border-0 bg-transparent text-gray-500 cursor-pointer">
             <option v-for="loc in availableLocales" :key="loc.code" :value="loc.code">{{ loc.name }}</option>
           </select>
         </nav>

@@ -43,7 +43,7 @@ async function handleLogin() {
     await authStore.login(form.username, form.password)
     message.success(t('login.loginSuccess'))
     router.push('/')
-  } catch (err: any) {
+  } catch (err: unknown) {
     message.error(err.response?.data?.message || t('login.loginFailed'))
   } finally {
     loading.value = false

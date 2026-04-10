@@ -93,7 +93,7 @@ const props = defineProps<{ content: string }>()
 interface PageBlock {
   id: string
   type: string
-  data: Record<string, any>
+  data: Record<string, unknown>
 }
 
 const blocks = computed<PageBlock[]>(() => {

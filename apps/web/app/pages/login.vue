@@ -40,7 +40,7 @@ const form = reactive({ username: '', password: '' })
 async function handleLogin() {
   loading.value = true
   try {
-    const res = await $fetch<any>(`${config.public.apiBase}/api/auth/login`, {
+    const res = await $fetch<unknown>(`${config.public.apiBase}/api/auth/login`, {
       method: 'POST',
       body: form,
     })
@@ -48,7 +48,7 @@ async function handleLogin() {
     localStorage.setItem('token', data.accessToken)
     localStorage.setItem('refreshToken', data.refreshToken)
     router.push('/member')
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('登录失败:', err)
   } finally { loading.value = false }
 }

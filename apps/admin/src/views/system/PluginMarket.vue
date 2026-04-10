@@ -105,7 +105,7 @@ async function installPlugin(slug: string) {
     await api.post('/plugin-registry/install', { slug })
     message.success('安装成功')
     await fetchPlugins()
-  } catch (e: any) {
+  } catch (e: unknown) {
     message.error(e?.response?.data?.message || '安装失败')
   } finally {
     installing.value = ''

@@ -116,7 +116,7 @@ async function handleSubmit() {
       message.success(t('article.createSuccess'))
     }
     router.push('/articles')
-  } catch (err: any) {
+  } catch (err: unknown) {
     message.error(err.response?.data?.message || t('common.failed'))
   } finally {
     submitting.value = false

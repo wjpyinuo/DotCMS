@@ -116,10 +116,10 @@ import api from '@/api'
 const { t } = useI18n()
 const activeTab = ref('site')
 const saving = ref(false)
-const configs = ref<any[]>([])
+const configs = ref<unknown[]>([])
 
 // ---- 站点设置 ----
-const siteForm = reactive<Record<string, any>>({
+const siteForm = reactive<Record<string, unknown>>({
   'site.name': '',
   'site.timezone': 'Asia/Shanghai',
   'site.language': 'zh-CN',
@@ -142,7 +142,7 @@ const languages = computed(() => [
 const themes = computed(() => [{ label: t('settings.defaultTheme'), value: 'default' }])
 
 // ---- SEO 设置 ----
-const seoForm = reactive<Record<string, any>>({
+const seoForm = reactive<Record<string, unknown>>({
   'seo.title_suffix': '',
   'seo.enable_sitemap': '1',
   'seo.enable_robots': '1',
@@ -151,7 +151,7 @@ const seoForm = reactive<Record<string, any>>({
 })
 
 // ---- 会员设置 ----
-const memberForm = reactive<Record<string, any>>({
+const memberForm = reactive<Record<string, unknown>>({
   'member.enable_register': '1',
   'member.default_role': 'member',
   _register: true,
@@ -160,8 +160,8 @@ const memberForm = reactive<Record<string, any>>({
 const roleOptions = computed(() => [{ label: t('settings.normalMember'), value: 'member' }])
 
 // ---- 系统信息 ----
-const systemInfo = ref<any>({})
-const cleanupJobs = ref<any[]>([])
+const systemInfo = ref<unknown>({})
+const cleanupJobs = ref<unknown[]>([])
 const cleanupColumns = computed(() => [
   { title: t('settings.taskName'), dataIndex: 'name', key: 'name' },
   { title: t('settings.taskDesc'), dataIndex: 'description', key: 'description' },
@@ -197,11 +197,11 @@ onMounted(async () => {
 })
 
 // ---- 保存 ----
-async function saveConfig(data: Record<string, any>) {
+async function saveConfig(data: Record<string, unknown>) {
   saving.value = true
   try {
     // 只提交实际配置项（排除内部 _ 前缀字段）
-    const payload: Record<string, any> = {}
+    const payload: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(data)) {
       if (!k.startsWith('_')) payload[k] = v
     }
