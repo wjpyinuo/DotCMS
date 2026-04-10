@@ -61,7 +61,7 @@ interface LoadedPlugin {
 }
 
 interface PluginContext {
-  hook: (event: string, id: string, handler: (...args: any[]) => any, priority?: number) => void
+  hook: (event: string, id: string, handler: (...args: unknown[]) => unknown, priority?: number) => void
   logger: typeof logger
   meta: PluginMeta
   readLocalFile: (relativePath: string) => string | null
@@ -123,9 +123,9 @@ function createSandboxContext(pluginDir: string): vm.Context {
     module: { exports: {} },
     exports: {},
     console: {
-      log: (...args: any[]) => logger.info(`[Plugin:${path.basename(pluginDir)}]`, ...args),
-      warn: (...args: any[]) => logger.warn(`[Plugin:${path.basename(pluginDir)}]`, ...args),
-      error: (...args: any[]) => logger.error(`[Plugin:${path.basename(pluginDir)}]`, ...args),
+      log: (...args: unknown[]) => logger.info(`[Plugin:${path.basename(pluginDir)}]`, ...args),
+      warn: (...args: unknown[]) => logger.warn(`[Plugin:${path.basename(pluginDir)}]`, ...args),
+      error: (...args: unknown[]) => logger.error(`[Plugin:${path.basename(pluginDir)}]`, ...args),
     },
     // 不暴露: process, global, globalThis, __dirname, __filename, Buffer, setTimeout (except limited)
     setTimeout: (fn: Function, ms: number) => {
@@ -149,8 +149,10 @@ function executeInSandbox(code: string, pluginDir: string): DotPluginModule {
   const ctx = createSandboxContext(pluginDir)
   const script = new vm.Script(code, { filename: path.join(pluginDir, 'index.js') })
   script.runInContext(ctx, { timeout: 5000 })
-  const result = (ctx as any).module?.exports || (ctx as any).exports || {}
-  return result.default || result
+  const result = (ctx as Record<string, unknown>).module as Record<string, unknown> | undefined
+  const exports = result?.exports as Record<string, unknown> | undefined
+  const raw = exports || ((ctx as Record<string, unknown>).exports as Record<string, unknown>) || {}
+  return (raw.default as DotPluginModule) || (raw as DotPluginModule)
 }
 
 // ==================== 文件监听（热重载）====================
@@ -170,8 +172,8 @@ function startWatcher(dir: string) {
           await unloadPlugin(slug)
           await loadSinglePlugin(pluginDir, slug)
           logger.info(`[Plugins][HMR] ✓ ${slug} 热重载成功`)
-        } catch (err: any) {
-          logger.error(`[Plugins][HMR] ✗ ${slug} 热重载失败: ${err.message}`)
+        } catch (err: unknown) {
+          logger.error(`[Plugins][HMR] ✗ ${slug} 热重载失败: ${(err as Error).message}`)
         }
       })
       watchers.set(slug, w)
@@ -208,9 +210,9 @@ async function loadSinglePlugin(pluginDir: string, slug?: string): Promise<Loade
   try {
     const raw = JSON.parse(fs.readFileSync(metaPath, 'utf-8'))
     meta = pluginMetaSchema.parse(raw)
-  } catch (err: any) {
+  } catch (err: unknown) {
     const isZod = err instanceof z.ZodError
-    const errorMsg = isZod ? err.issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; ') : err.message
+    const errorMsg = isZod ? (err as z.ZodError).issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; ') : (err as Error).message
     const failed: LoadedPlugin = {
       meta: { name: slug || path.basename(pluginDir), slug: slug || path.basename(pluginDir), version: '0.0.0', main: '?' } as PluginMeta,
       path: pluginDir,
@@ -268,7 +270,7 @@ async function loadSinglePlugin(pluginDir: string, slug?: string): Promise<Loade
 
     if (typeof pluginModule.install === 'function') {
       const ctx: PluginContext = {
-        hook: (event: string, id: string, handler: (...args: any[]) => any, priority?: number) => {
+        hook: (event: string, id: string, handler: (...args: unknown[]) => unknown, priority?: number) => {
           const fullId = `${meta.slug}:${id}`
           eventBus.on(event, fullId, handler, priority ?? 50)
           hookIds.push(`${event}:${fullId}`)
@@ -300,10 +302,10 @@ async function loadSinglePlugin(pluginDir: string, slug?: string): Promise<Loade
     loadedPlugins.push(entry)
     logger.info(`[Plugins] ✓ ${meta.name} v${meta.version}`)
     return entry
-  } catch (err: any) {
-    const failed: LoadedPlugin = { meta, path: pluginDir, status: 'error', error: err.message }
+  } catch (err: unknown) {
+    const failed: LoadedPlugin = { meta, path: pluginDir, status: 'error', error: (err as Error).message }
     loadedPlugins.push(failed)
-    logger.error(`[Plugins] ✗ ${meta.name}: ${err.message}`)
+    logger.error(`[Plugins] ✗ ${meta.name}: ${(err as Error).message}`)
     return failed
   }
 }
@@ -349,8 +351,8 @@ export async function unloadPlugin(slug: string): Promise<boolean> {
   if (module?.uninstall) {
     try {
       await withTimeout(Promise.resolve(module.uninstall()), INSTALL_TIMEOUT_MS, `${slug}.uninstall()`)
-    } catch (err: any) {
-      logger.warn(`[Plugins] ${slug} 卸载钩子异常: ${err.message}`)
+    } catch (err: unknown) {
+      logger.warn(`[Plugins] ${slug} 卸载钩子异常: ${(err as Error).message}`)
     }
   }
 
@@ -379,7 +381,7 @@ export async function pausePlugin(slug: string): Promise<boolean> {
   const module = pluginModules.get(slug)
   if (module?.pause) {
     try { await withTimeout(Promise.resolve(module.pause()), 5000, `${slug}.pause()`) }
-    catch (err: any) { logger.warn(`[Plugins] ${slug} pause 异常: ${err.message}`) }
+    catch (err: unknown) { logger.warn(`[Plugins] ${slug} pause 异常: ${(err as Error).message}`) }
   }
 
   // 保留 hook 信息但暂不移除监听（pause 是轻量操作）
@@ -398,7 +400,7 @@ export async function resumePlugin(slug: string): Promise<boolean> {
   const module = pluginModules.get(slug)
   if (module?.resume) {
     try { await withTimeout(Promise.resolve(module.resume()), 5000, `${slug}.resume()`) }
-    catch (err: any) { logger.warn(`[Plugins] ${slug} resume 异常: ${err.message}`) }
+    catch (err: unknown) { logger.warn(`[Plugins] ${slug} resume 异常: ${(err as Error).message}`) }
   }
 
   pausedHooks.delete(slug)
@@ -435,8 +437,8 @@ export async function healthCheckPlugins(): Promise<Map<string, { healthy: boole
       try {
         const result = await withTimeout(Promise.resolve(module.healthCheck()), 5000, `${slug}.healthCheck()`)
         results.set(slug, result)
-      } catch (err: any) {
-        results.set(slug, { healthy: false, details: err.message })
+      } catch (err: unknown) {
+        results.set(slug, { healthy: false, details: (err as Error).message })
       }
     } else {
       results.set(slug, { healthy: true })
