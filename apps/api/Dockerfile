@@ -7,7 +7,7 @@
 #   - 生产阶段仅安装 production 依赖
 
 # ---- 构建阶段 ----
-FROM node:25-alpine AS builder
+FROM node:22-alpine AS builder
 RUN corepack enable
 WORKDIR /app
 
@@ -31,7 +31,7 @@ RUN pnpm --filter @dotcms/db generate
 RUN pnpm --filter @dotcms/api build
 
 # ---- 生产阶段 ----
-FROM node:25-alpine AS production
+FROM node:22-alpine AS production
 RUN corepack enable && addgroup -g 1001 -S api && adduser -S api -u 1001
 
 WORKDIR /app
