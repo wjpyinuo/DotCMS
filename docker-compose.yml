@@ -171,6 +171,7 @@ services:
 
   # MySQL 每日备份
   db-backup:
+    profiles: ["production"]
     image: fradelg/mysql-cron-backup
     container_name: dotcms-db-backup
     restart: unless-stopped
