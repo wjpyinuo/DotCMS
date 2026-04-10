@@ -148,11 +148,17 @@ export function rateLimiter(opts: RateLimitOptions = { windowMs: 15 * 60 * 1000,
         return next()
       } catch (err) {
         if (err instanceof AppError) throw err
-        logger.warn('[RateLimit] Redis 错误，降级到内存模式:', err)
+        logger.warn('[RateLimit] Redis 错误:', err)
+        if (process.env.NODE_ENV === 'production') {
+          throw AppError.internal('Rate limiter 需要 Redis（生产环境不允许内存降级）')
+        }
       }
     }
 
-    // 内存模式
+    // 内存模式：仅开发环境允许
+    if (process.env.NODE_ENV === 'production') {
+      throw AppError.internal('Rate limiter 需要 Redis 连接（生产环境不支持内存降级）')
+    }
     const now = Date.now()
     const entry = memoryStore.get(redisKey)
 
