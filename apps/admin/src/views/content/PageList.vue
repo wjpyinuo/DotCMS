@@ -1,10 +1,10 @@
 <template>
-  <div>
-    <div class="flex items-center justify-between mb-6">
-      <h2 class="text-2xl font-bold">{{ t('page.title') }}</h2>
+  <PageWrapper :title="t('page.title')">
+    <template #extra>
       <a-button type="primary" @click="$router.push('/pages/create')">{{ t('page.create') }}</a-button>
-    </div>
-    <a-table :columns="columns" :data-source="pages" :loading="loading" row-key="id">
+    </template>
+
+    <DataTable :columns="columns" :data="pages" :loading="loading" row-key="id">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'status'">
           <a-tag :color="record.status === 1 ? 'green' : 'orange'">
@@ -12,20 +12,22 @@
           </a-tag>
         </template>
         <template v-if="column.key === 'action'">
-          <a-space
-            ><a>{{ t('page.edit') }}</a
-            ><a class="text-red-500">{{ t('page.delete') }}</a></a-space
-          >
+          <a-space>
+            <a>{{ t('page.edit') }}</a>
+            <a class="text-red-500">{{ t('page.delete') }}</a>
+          </a-space>
         </template>
       </template>
-    </a-table>
-  </div>
+    </DataTable>
+  </PageWrapper>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import api from '@/api'
+import PageWrapper from '@/components/PageWrapper.vue'
+import DataTable from '@/components/DataTable.vue'
 
 const { t } = useI18n()
 const loading = ref(false)
