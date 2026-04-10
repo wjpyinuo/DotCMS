@@ -24,6 +24,6 @@
     "@nuxtjs/seo": "^5.1.2",
     "@nuxtjs/i18n": "^9.5.0",
     "@nuxt/icon": "^2.2.1",
-    "typescript": "^6.0.2"
+    "typescript": "^5.8.0"
   }
 }

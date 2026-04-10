@@ -17,5 +17,5 @@
   },
   "prisma": { "schema": "prisma/schema.prisma" },
   "dependencies": { "@prisma/client": "^7.7.0" },
-  "devDependencies": { "prisma": "^7.7.0", "tsx": "^4.21.0", "typescript": "^6.0.2", "bcrypt": "^6.0.0", "@types/bcrypt": "^6.0.0" }
+  "devDependencies": { "prisma": "^7.7.0", "tsx": "^4.21.0", "typescript": "^5.8.0", "bcrypt": "^6.0.0", "@types/bcrypt": "^6.0.0" }
 }
