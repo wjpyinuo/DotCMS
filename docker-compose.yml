@@ -16,6 +16,10 @@ services:
       - MEILI_URL=http://meilisearch:7700
       - MEILI_MASTER_KEY=${MEILI_MASTER_KEY:-dotcms-search-key}
       - NODE_OPTIONS=--max-old-space-size=384
+    secrets:
+      - mysql_password
+      - redis_password
+      - jwt_secret
     volumes:
       - uploads:/app/uploads
     depends_on:
@@ -163,6 +167,14 @@ volumes:
   uploads:
   db-backups:
   meili-data:
+
+secrets:
+  mysql_password:
+    file: ./secrets/mysql_password.txt
+  redis_password:
+    file: ./secrets/redis_password.txt
+  jwt_secret:
+    file: ./secrets/jwt_secret.txt
 
 networks:
   dotcms-net:
