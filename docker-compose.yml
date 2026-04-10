@@ -153,8 +153,8 @@ services:
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./nginx/certs:/etc/nginx/certs
-      - ./nginx/init-certs.sh:/docker-entrypoint.d/10-init-certs.sh:ro
-    entrypoint: ["/bin/sh", "-c", "sh /docker-entrypoint.d/10-init-certs.sh && nginx -g 'daemon off;'"]
+      - ./nginx/www:/var/www/certbot:ro
+      - certbot-etc:/etc/letsencrypt:ro
     depends_on:
       api: { condition: service_healthy }
       web: { condition: service_started }
@@ -167,6 +167,18 @@ services:
     deploy:
       resources:
         limits: { memory: 128M }
+    networks: [dotcms-net]
+
+  # Let's Encrypt 自动证书管理
+  certbot:
+    image: certbot/certbot
+    container_name: dotcms-certbot
+    restart: unless-stopped
+    profiles: ["production"]
+    volumes:
+      - certbot-etc:/etc/letsencrypt
+      - ./nginx/www:/var/www/certbot
+    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot certonly --webroot -w /var/www/certbot -d ${DOMAIN:-localhost} --email ${CERT_EMAIL:-admin@example.com} --agree-tos --non-interactive --keep-until-expiring; sleep 12h & wait $${!}; done'"
     networks: [dotcms-net]
 
   # MySQL 每日备份
@@ -195,6 +207,7 @@ volumes:
   uploads:
   db-backups:
   meili-data:
+  certbot-etc:
 
 secrets:
   mysql_password:
