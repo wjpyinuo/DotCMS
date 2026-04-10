@@ -27,6 +27,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'categories', name: 'Categories', component: () => import('@/views/content/CategoryList.vue'), meta: { permissions: ['category:*'] } },
       { path: 'pages', name: 'Pages', component: () => import('@/views/content/PageList.vue'), meta: { permissions: ['page:*'] } },
       { path: 'media', name: 'Media', component: () => import('@/views/content/MediaList.vue'), meta: { permissions: ['media:*'] } },
+      { path: 'content-models', name: 'ContentModels', component: () => import('@/views/content/ContentModelList.vue'), meta: { permissions: ['config:*'] } },
       // 会员
       { path: 'members', name: 'Members', component: () => import('@/views/member/MemberList.vue'), meta: { permissions: ['member:*'] } },
       // 系统
