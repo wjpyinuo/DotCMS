@@ -2,7 +2,8 @@ import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { createCategorySchema, uuidParamSchema } from '@dotcms/shared/schemas'
 import { authGuard, requirePermission } from '../middleware/auth'
-import { categoryService } from '../services/domain/category.service'
+import { getService } from '../../container-setup'
+const categoryService = getService<any>('categoryService')
 
 export const categoryRoutes = new Hono()
   .get('/', async (c) => {

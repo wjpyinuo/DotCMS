@@ -44,7 +44,7 @@ import { metricsRoutes, recordRequest } from './services/metrics'
 import { graphqlRoutes } from './services/graphql'
 
 // ====== DI 容器 ======
-import { container } from './container'
+import { container, setupContainer, Tokens } from './container-setup'
 import { prisma } from '@dotcms/db'
 
 // ====== 路由注册 ======
@@ -54,8 +54,11 @@ const app = new Hono()
 
 // ========== Sentry & 核心依赖 ==========
 initSentry()
-container.registerInstance('prisma', prisma)
-container.register('logger', () => logger)
+
+// ========== DI 容器完整注册 ==========
+setupContainer()
+container.registerInstance(Tokens.prisma, prisma)
+container.registerInstance(Tokens.logger, logger)
 
 // ========== 全局中间件 ==========
 app.use('*', timing())
@@ -183,18 +186,8 @@ async function bootstrap() {
 
   // 注册运行时服务到 DI 容器
   const { getCache, getRedisClient } = await import('./services/cache')
-  container.registerInstance('cache', getCache())
-  container.registerInstance('redis', getRedisClient())
-
-  // 注册领域服务到 DI 容器（测试时可注入 mock）
-  const { articleService } = await import('./services/domain/article.service')
-  const { authService } = await import('./services/domain/auth.service')
-  const { pageService } = await import('./services/domain/page.service')
-  const { categoryService } = await import('./services/domain/category.service')
-  container.registerInstance('articleService', articleService)
-  container.registerInstance('authService', authService)
-  container.registerInstance('pageService', pageService)
-  container.registerInstance('categoryService', categoryService)
+  container.registerInstance(Tokens.cache, getCache())
+  container.registerInstance(Tokens.redis, getRedisClient())
 
   startCleanupScheduler()
 

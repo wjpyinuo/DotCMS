@@ -2,7 +2,8 @@ import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { authGuard, requirePermission } from '../middleware/auth'
-import { productAttrService } from '../services/domain/product-attr.service'
+import { getService } from '../../container-setup'
+const productAttrService = getService<any>('productAttrService')
 
 export const productAttrRoutes = new Hono()
   .get('/', async (c) => {

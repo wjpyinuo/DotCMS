@@ -2,7 +2,8 @@ import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { authGuard, optionalAuth, requirePermission } from '../middleware/auth'
-import { commentService } from '../services/domain/comment.service'
+import { getService } from '../../container-setup'
+const commentService = getService<any>('commentService')
 
 export const commentRoutes = new Hono()
   .get('/article/:articleId', optionalAuth, async (c) => {
