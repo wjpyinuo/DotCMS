@@ -7,10 +7,10 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { zValidator } from '@hono/zod-validator'
-import { prisma } from '@dotcms/db'
 import { authGuard } from '../middleware/auth'
 import { AppError } from '../utils/errors'
 import { logger } from '../utils/logger'
+import { translationRepository } from '../repositories/translation.repository'
 
 const upsertSchema = z.object({
   contentType: z.enum(['article', 'page']),
@@ -30,12 +30,7 @@ export const translationRoutes = new Hono()
   // 获取内容的所有翻译版本
   .get('/', zValidator('query', querySchema), async (c) => {
     const { contentType, contentId } = c.req.valid('query')
-
-    const translations = await prisma.translation.findMany({
-      where: { contentType, contentId },
-      orderBy: { locale: 'asc' },
-    })
-
+    const translations = await translationRepository.findByContent(contentType, contentId)
     return c.json({ code: 200, data: translations })
   })
 
@@ -44,13 +39,9 @@ export const translationRoutes = new Hono()
     const locale = c.req.param('locale')
     const contentType = c.req.query('contentType') || 'article'
     const contentId = c.req.query('contentId')
-
     if (!contentId) throw AppError.badRequest('缺少 contentId')
 
-    const translation = await prisma.translation.findUnique({
-      where: { contentType_contentId_locale: { contentType, contentId, locale } },
-    })
-
+    const translation = await translationRepository.findByLocale(contentType, contentId, locale)
     return c.json({ code: 200, data: translation })
   })
 
@@ -60,29 +51,14 @@ export const translationRoutes = new Hono()
 
     // 检查原始内容是否存在
     if (body.contentType === 'article') {
-      const article = await prisma.article.findUnique({ where: { id: body.contentId } })
+      const article = await translationRepository.findArticle(body.contentId)
       if (!article) throw AppError.notFound('关联文章不存在')
     } else {
-      const page = await prisma.page.findUnique({ where: { id: body.contentId } })
+      const page = await translationRepository.findPage(body.contentId)
       if (!page) throw AppError.notFound('关联页面不存在')
     }
 
-    const translation = await prisma.translation.upsert({
-      where: { contentType_contentId_locale: { contentType: body.contentType, contentId: body.contentId, locale: body.locale } },
-      create: {
-        contentType: body.contentType,
-        contentId: body.contentId,
-        locale: body.locale,
-        title: body.title || '',
-        content: body.content || '',
-        excerpt: body.excerpt || '',
-      },
-      update: {
-        ...(body.title !== undefined && { title: body.title }),
-        ...(body.content !== undefined && { content: body.content }),
-        ...(body.excerpt !== undefined && { excerpt: body.excerpt }),
-      },
-    })
+    const translation = await translationRepository.upsertTranslation(body)
 
     logger.info(`[Translation] ${body.contentType}:${body.contentId} → ${body.locale}`)
     return c.json({ code: 200, message: '翻译已保存', data: translation })
@@ -93,13 +69,9 @@ export const translationRoutes = new Hono()
     const locale = c.req.param('locale')
     const contentType = c.req.query('contentType') || 'article'
     const contentId = c.req.query('contentId')
-
     if (!contentId) throw AppError.badRequest('缺少 contentId')
 
-    await prisma.translation.delete({
-      where: { contentType_contentId_locale: { contentType, contentId, locale } },
-    })
-
+    await translationRepository.deleteTranslation(contentType, contentId, locale)
     return c.json({ code: 200, message: '翻译已删除' })
   })
 
@@ -108,27 +80,16 @@ export const translationRoutes = new Hono()
     const { contentType, contentId, locale } = c.req.param()
 
     // 优先返回请求语言版本
-    const translation = await prisma.translation.findUnique({
-      where: { contentType_contentId_locale: { contentType, contentId, locale } },
-    })
-
+    const translation = await translationRepository.findByLocale(contentType, contentId, locale)
     if (translation) {
       return c.json({ code: 200, data: { ...translation, source: 'translation' } })
     }
 
     // 回退到原始内容
-    let original: any = null
-    if (contentType === 'article') {
-      original = await prisma.article.findUnique({
-        where: { id: contentId },
-        select: { title: true, content: true, excerpt: true },
-      })
-    } else {
-      original = await prisma.page.findUnique({
-        where: { id: contentId },
-        select: { title: true, content: true },
-      })
-    }
+    const select = { title: true, content: true, excerpt: true }
+    let original = contentType === 'article'
+      ? await translationRepository.findArticle(contentId, select)
+      : await translationRepository.findPage(contentId, { title: true, content: true })
 
     return c.json({
       code: 200,
@@ -139,11 +100,6 @@ export const translationRoutes = new Hono()
   // 获取已翻译语言列表
   .get('/locales/:contentType/:contentId', async (c) => {
     const { contentType, contentId } = c.req.param()
-
-    const translations = await prisma.translation.findMany({
-      where: { contentType, contentId },
-      select: { locale: true, title: true, updatedAt: true },
-    })
-
+    const translations = await translationRepository.findLocales(contentType, contentId)
     return c.json({ code: 200, data: translations })
   })

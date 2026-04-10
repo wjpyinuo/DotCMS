@@ -4,29 +4,69 @@
 import { prisma } from '@dotcms/db'
 
 export class TranslationRepository {
-  async findTranslations(where: Record<string, unknown>, skip: number, take: number) {
-    return prisma.translation.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take })
+  async findByContent(contentType: string, contentId: string) {
+    return prisma.translation.findMany({
+      where: { contentType, contentId },
+      orderBy: { locale: 'asc' },
+    })
   }
 
-  async countTranslations(where: Record<string, unknown>) {
-    return prisma.translation.count({ where })
+  async findByLocale(contentType: string, contentId: string, locale: string) {
+    return prisma.translation.findUnique({
+      where: { contentType_contentId_locale: { contentType, contentId, locale } },
+    })
   }
 
-  async findTranslationById(id: string) {
-    return prisma.translation.findUnique({ where: { id } })
+  async upsertTranslation(data: {
+    contentType: string
+    contentId: string
+    locale: string
+    title?: string
+    content?: string
+    excerpt?: string
+  }) {
+    return prisma.translation.upsert({
+      where: { contentType_contentId_locale: { contentType: data.contentType, contentId: data.contentId, locale: data.locale } },
+      create: {
+        contentType: data.contentType,
+        contentId: data.contentId,
+        locale: data.locale,
+        title: data.title || '',
+        content: data.content || '',
+        excerpt: data.excerpt || '',
+      },
+      update: {
+        ...(data.title !== undefined && { title: data.title }),
+        ...(data.content !== undefined && { content: data.content }),
+        ...(data.excerpt !== undefined && { excerpt: data.excerpt }),
+      },
+    })
   }
 
-  async createTranslation(data: Record<string, unknown>) {
-    return prisma.translation.create({ data })
+  async deleteTranslation(contentType: string, contentId: string, locale: string) {
+    return prisma.translation.delete({
+      where: { contentType_contentId_locale: { contentType, contentId, locale } },
+    })
   }
 
-  async updateTranslation(id: string, data: Record<string, unknown>) {
-    return prisma.translation.update({ where: { id }, data })
+  async findLocales(contentType: string, contentId: string) {
+    return prisma.translation.findMany({
+      where: { contentType, contentId },
+      select: { locale: true, title: true, updatedAt: true },
+    })
   }
 
-  async deleteTranslation(id: string) {
-    return prisma.translation.delete({ where: { id } })
+  // ---- 关联内容校验 ----
+
+  async findArticle(id: string, select?: Record<string, boolean>) {
+    return prisma.article.findUnique({ where: { id }, select })
   }
+
+  async findPage(id: string, select?: Record<string, boolean>) {
+    return prisma.page.findUnique({ where: { id }, select })
+  }
+
+  // ---- 词汇表 ----
 
   async findGlossary(where: Record<string, unknown>) {
     return prisma.glossary.findMany({ where, orderBy: { createdAt: 'desc' } })
