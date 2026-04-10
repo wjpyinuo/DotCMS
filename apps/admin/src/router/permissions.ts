@@ -36,6 +36,7 @@ export const MENU_CONFIG: MenuItem[] = [
       { key: 'categories', label: 'menu.categories', path: '/categories', permissions: ['category:*'] },
       { key: 'pages', label: 'menu.pages', path: '/pages', permissions: ['page:*'] },
       { key: 'media', label: 'menu.media', path: '/media', permissions: ['media:*'] },
+      { key: 'content-models', label: 'menu.content_models', path: '/content-models', permissions: ['config:*'] },
     ],
   },
   {
