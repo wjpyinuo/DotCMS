@@ -42,7 +42,14 @@ export const categoryRoutes = new Hono()
     }
   )
 
-function buildTree(items: any[], parentId: string | null = null): any[] {
+interface CategoryNode {
+  id: string
+  parentId: string | null
+  children: CategoryNode[]
+  [key: string]: unknown
+}
+
+function buildTree(items: CategoryNode[], parentId: string | null = null): CategoryNode[] {
   return items
     .filter(item => item.parentId === parentId)
     .map(item => ({ ...item, children: buildTree(items, item.id) }))

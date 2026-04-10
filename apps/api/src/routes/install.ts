@@ -1,4 +1,5 @@
-import { prisma } from '@dotcms/db'
+import { prisma, PrismaClient } from '@dotcms/db'
+
 /**
  * DotCMS v4 安装向导 v2
  *
@@ -258,7 +259,7 @@ async function testDatabase(): Promise<{
 /**
  * 写入安装审计日志（尽力而为，失败不阻断安装）
  */
-async function writeInstallLog(prisma: any, username: string, ip: string) {
+async function writeInstallLog(prisma: PrismaClient, username: string, ip: string) {
   try {
     await prisma.operationLog.create({
       data: {
@@ -390,7 +391,7 @@ export const installRoutes = new Hono()
     try {
       const hashedPassword = await bcrypt.hash(body.password, 12)
 
-      await prisma.$transaction(async (tx: any) => {
+      await prisma.$transaction(async (tx) => {
         // 6a. 创建角色（upsert 防止与 seed 冲突）
         const adminRole = await tx.role.upsert({
           where: { slug: 'super-admin' },
