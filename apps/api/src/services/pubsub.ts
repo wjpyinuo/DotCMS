@@ -1,154 +1,200 @@
 /**
- * Redis Pub/Sub 多实例消息同步
+ * Redis Pub/Sub — 跨实例消息广播
  *
- * 解决 WebSocket 多实例部署时消息不互通的问题：
- * - 实例启动时订阅 Redis 频道
- * - 广播消息通过 Redis Pub/Sub 分发到所有实例
- * - 支持频道级广播和用户级推送
- * - 自动重连 + 连接状态管理
+ * 用途：
+ *   - WebSocket 消息跨实例广播（用户 A 在实例 1，用户 B 在实例 2）
+ *   - 缓存失效事件跨实例通知
+ *   - 分布式锁/Leader 选举
+ *
+ * 使用方式：
+ *   import { pubsub } from './pubsub'
+ *   pubsub.subscribe('ws:broadcast', (msg) => { ... })
+ *   pubsub.publish('ws:broadcast', { type: 'notify', ... })
  */
 import { logger } from '../utils/logger'
 
 type MessageHandler = (data: Record<string, unknown>) => void
 
+const CHANNELS = {
+  WS_BROADCAST: 'dotcms:ws:broadcast',
+  WS_USER: 'dotcms:ws:user:',         // + userId
+  CACHE_INVALIDATE: 'dotcms:cache:invalidate',
+} as const
+
 interface PubSubMessage {
-  type: 'broadcast' | 'user' | 'all'
-  channel?: string
-  userId?: string
-  data: unknown
-  sourceInstanceId: string
+  channel: string
+  data: Record<string, unknown>
+  instanceId: string
+  timestamp: number
 }
 
 class RedisPubSub {
-  private pubClient: unknown = null
-  private subClient: unknown = null
-  private instanceId: string
+  private pub: unknown = null
+  private sub: unknown = null
   private handlers = new Map<string, Set<MessageHandler>>()
+  private instanceId: string
   private connected = false
 
   constructor() {
-    this.instanceId = `inst-${process.pid}-${Date.now().toString(36)}`
+    this.instanceId = `${process.pid}-${Math.random().toString(36).slice(2, 8)}`
   }
 
-  async connect() {
-    const redisUrl = process.env.REDIS_URL
+  /**
+   * 初始化 Redis pub/sub 连接
+   * 无 Redis 时降级为单实例模式（所有消息本地处理）
+   */
+  async init(redisUrl?: string): Promise<void> {
     if (!redisUrl) {
-      logger.warn('[PubSub] REDIS_URL 未配置，多实例同步不可用')
+      logger.info('[PubSub] 未配置 REDIS_URL，单实例模式')
       return
     }
 
     try {
-      const Redis = (await import('ioredis')).default
-      this.pubClient = new Redis(redisUrl, { maxRetriesPerRequest: 3 })
-      this.subClient = new Redis(redisUrl, { maxRetriesPerRequest: 3 })
+      const { default: IORedis } = await import('ioredis')
 
-      const sub = this.subClient as InstanceType<typeof Redis>
-      const pub = this.pubClient as InstanceType<typeof Redis>
+      // Publisher 和 Subscriber 必须是独立连接
+      this.pub = new IORedis(redisUrl, { maxRetriesPerRequest: 3, enableReadyCheck: true })
+      this.sub = new IORedis(redisUrl, { maxRetriesPerRequest: 3, enableReadyCheck: true })
 
-      // 订阅内部频道
-      await sub.subscribe('dotcms:ws:broadcast', 'dotcms:ws:user', 'dotcms:ws:all')
+      const subClient = this.sub as {
+        subscribe(...channels: string[]): Promise<void>
+        on(event: string, cb: (channel: string, message: string) => void): void
+      }
+      const pubClient = this.pub as {
+        publish(channel: string, message: string): Promise<number>
+      }
 
-      sub.on('message', (channel: string, message: string) => {
+      // 订阅所有已注册的频道
+      subClient.on('message', (channel: string, raw: string) => {
         try {
-          const msg: PubSubMessage = JSON.parse(message)
-          // 忽略自己发的消息
-          if (msg.sourceInstanceId === this.instanceId) return
-          this.dispatchMessage(msg)
+          const msg: PubSubMessage = JSON.parse(raw)
+          // 忽略自己发出的消息（避免重复处理）
+          if (msg.instanceId === this.instanceId) return
+          this.dispatchLocal(channel, msg.data)
         } catch (err) {
           logger.error(`[PubSub] 消息解析失败: ${(err as Error).message}`)
         }
       })
 
-      sub.on('error', (err: Error) => {
-        logger.error(`[PubSub] 订阅连接错误: ${err.message}`)
-        this.connected = false
-      })
-
-      sub.on('connect', () => {
-        this.connected = true
-        logger.info('[PubSub] Redis Pub/Sub 已连接')
-      })
-
-      // pub 客户端错误处理
-      pub.on('error', (err: Error) => {
-        logger.error(`[PubSub] 发布连接错误: ${err.message}`)
-      })
-
       this.connected = true
-      logger.info(`[PubSub] 多实例同步已启动 (instance: ${this.instanceId})`)
+      logger.info(`[PubSub] 已连接 Redis（实例: ${this.instanceId}）`)
     } catch (err) {
-      logger.error(`[PubSub] 连接失败: ${(err as Error).message}`)
-    }
-  }
-
-  private dispatchMessage(msg: PubSubMessage) {
-    switch (msg.type) {
-      case 'broadcast':
-        if (msg.channel) {
-          const handlers = this.handlers.get(`channel:${msg.channel}`)
-          if (handlers) handlers.forEach(h => h(msg.data as Record<string, unknown>))
-        }
-        break
-      case 'user':
-        if (msg.userId) {
-          const handlers = this.handlers.get(`user:${msg.userId}`)
-          if (handlers) handlers.forEach(h => h(msg.data as Record<string, unknown>))
-        }
-        break
-      case 'all':
-        const allHandlers = this.handlers.get('all')
-        if (allHandlers) allHandlers.forEach(h => h(msg.data as Record<string, unknown>))
-        break
+      logger.warn('[PubSub] Redis 连接失败，降级为单实例模式:', err)
     }
   }
 
   /**
-   * 注册消息处理器
+   * 发布消息（所有实例 + 本地都会收到）
    */
-  on(key: string, handler: MessageHandler) {
-    if (!this.handlers.has(key)) this.handlers.set(key, new Set())
-    this.handlers.get(key)!.add(handler)
+  async publish(channel: string, data: Record<string, unknown>): Promise<void> {
+    const msg: PubSubMessage = {
+      channel,
+      data,
+      instanceId: this.instanceId,
+      timestamp: Date.now(),
+    }
+
+    // 本地立即处理
+    this.dispatchLocal(channel, data)
+
+    // Redis 广播给其他实例
+    if (this.connected && this.pub) {
+      try {
+        await (this.pub as { publish(ch: string, msg: string): Promise<number> })
+          .publish(channel, JSON.stringify(msg))
+      } catch (err) {
+        logger.error(`[PubSub] 发布失败: ${(err as Error).message}`)
+      }
+    }
   }
 
   /**
-   * 广播到频道（通过 Redis 分发到所有实例）
+   * 订阅频道
    */
-  async broadcast(channel: string, data: unknown) {
-    if (!this.connected || !this.pubClient) return
-    const msg: PubSubMessage = { type: 'broadcast', channel, data, sourceInstanceId: this.instanceId }
-    const pub = this.pubClient as { publish(channel: string, message: string): Promise<number> }
-    await pub.publish('dotcms:ws:broadcast', JSON.stringify(msg))
+  async subscribe(channel: string, handler: MessageHandler): Promise<void> {
+    if (!this.handlers.has(channel)) {
+      this.handlers.set(channel, new Set())
+
+      // 如果 Redis 已连接，订阅该频道
+      if (this.connected && this.sub) {
+        try {
+          await (this.sub as { subscribe(...ch: string[]): Promise<void> }).subscribe(channel)
+        } catch (err) {
+          logger.error(`[PubSub] 订阅失败 ${channel}: ${(err as Error).message}`)
+        }
+      }
+    }
+    this.handlers.get(channel)!.add(handler)
   }
 
   /**
-   * 推送给指定用户（通过 Redis 分发到所有实例）
+   * 取消订阅
    */
-  async sendToUser(userId: string, data: unknown) {
-    if (!this.connected || !this.pubClient) return
-    const msg: PubSubMessage = { type: 'user', userId, data, sourceInstanceId: this.instanceId }
-    const pub = this.pubClient as { publish(channel: string, message: string): Promise<number> }
-    await pub.publish('dotcms:ws:user', JSON.stringify(msg))
+  async unsubscribe(channel: string, handler?: MessageHandler): Promise<void> {
+    const handlers = this.handlers.get(channel)
+    if (!handlers) return
+
+    if (handler) {
+      handlers.delete(handler)
+      if (handlers.size === 0) this.handlers.delete(channel)
+    } else {
+      this.handlers.delete(channel)
+    }
+
+    // 如果没有本地监听者了，取消 Redis 订阅
+    if (!this.handlers.has(channel) && this.connected && this.sub) {
+      try {
+        await (this.sub as { unsubscribe(...ch: string[]): Promise<void> }).unsubscribe(channel)
+      } catch { /* ignore */ }
+    }
   }
 
   /**
-   * 全局广播
+   * 本地分发（不经过 Redis）
    */
-  async broadcastAll(data: unknown) {
-    if (!this.connected || !this.pubClient) return
-    const msg: PubSubMessage = { type: 'all', data, sourceInstanceId: this.instanceId }
-    const pub = this.pubClient as { publish(channel: string, message: string): Promise<number> }
-    await pub.publish('dotcms:ws:all', JSON.stringify(msg))
+  private dispatchLocal(channel: string, data: Record<string, unknown>): void {
+    const handlers = this.handlers.get(channel)
+    if (!handlers) return
+    for (const handler of handlers) {
+      try {
+        handler(data)
+      } catch (err) {
+        logger.error(`[PubSub] Handler 错误 ${channel}: ${(err as Error).message}`)
+      }
+    }
   }
 
-  async disconnect() {
-    if (this.subClient) await (this.subClient as { quit(): Promise<void> }).quit()
-    if (this.pubClient) await (this.pubClient as { quit(): Promise<void> }).quit()
+  /**
+   * 向指定用户发布（跨实例推送）
+   */
+  async publishToUser(userId: string, data: Record<string, unknown>): Promise<void> {
+    await this.publish(`${CHANNELS.WS_USER}${userId}`, data)
+  }
+
+  /**
+   * 订阅指定用户的消息
+   */
+  async subscribeUser(userId: string, handler: MessageHandler): Promise<void> {
+    await this.subscribe(`${CHANNELS.WS_USER}${userId}`, handler)
+  }
+
+  /**
+   * 优雅关闭
+   */
+  async close(): Promise<void> {
+    if (this.pub) {
+      try { await (this.pub as { quit(): Promise<string> }).quit() } catch { /* ignore */ }
+    }
+    if (this.sub) {
+      try { await (this.sub as { quit(): Promise<string> }).quit() } catch { /* ignore */ }
+    }
     this.connected = false
-    logger.info('[PubSub] 已断开')
+    this.handlers.clear()
   }
 
   get isConnected() { return this.connected }
-  get id() { return this.instanceId }
+  get currentInstanceId() { return this.instanceId }
 }
 
 export const pubsub = new RedisPubSub()
+export { CHANNELS }

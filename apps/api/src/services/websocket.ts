@@ -10,6 +10,7 @@ import { WebSocketServer as WSS, WebSocket } from 'ws'
 import type { IncomingMessage } from 'node:http'
 import jwt from 'jsonwebtoken'
 import { logger } from '../utils/logger'
+import { pubsub, CHANNELS } from './pubsub'
 
 const AUTH_TIMEOUT_MS = 5000
 
@@ -40,6 +41,53 @@ class WebSocketService {
   init(server: import('node:http').Server) {
     this.wss = new WSS({ server, path: '/ws' })
     this.wss.on('connection', (ws, req) => this.handleConnection(ws, req))
+
+    // 跨实例：订阅 Redis 广播频道
+    this.initCrossInstance()
+  }
+
+  /**
+   * 初始化跨实例消息接收
+   * 其他实例广播的消息通过 Redis Pub/Sub 到达本实例
+   */
+  private async initCrossInstance() {
+    await pubsub.init(process.env.REDIS_URL)
+
+    // 接收全局广播
+    await pubsub.subscribe(CHANNELS.WS_BROADCAST, (data) => {
+      const { channel, payload } = data as { channel?: string; payload: unknown }
+      if (channel) {
+        this.broadcastLocal(channel as string, payload)
+      } else {
+        this.broadcastAllLocal(payload)
+      }
+    })
+
+    // 接收用户级推送
+    // 动态订阅：当用户连接时订阅，断开时取消
+    logger.info(`[WS] 跨实例 Pub/Sub 已就绪（实例: ${pubsub.currentInstanceId}）`)
+  }
+
+  /**
+   * 用户上线时订阅其跨实例频道
+   */
+  private async subscribeUserChannel(userId: string) {
+    await pubsub.subscribeUser(userId, (data) => {
+      this.sendToUserLocal(userId, (data as { payload: unknown }).payload)
+    })
+  }
+
+  /**
+   * 用户离线时检查是否还有本地连接，否则取消订阅
+   */
+  private async unsubscribeUserChannel(userId: string) {
+    const hasLocalClients = [...this.clients.values()].some(
+      (c) => c.userId === userId && c.authenticated,
+    )
+    if (!hasLocalClients) {
+      await pubsub.unsubscribe(`dotcms:ws:user:${userId}`)
+    }
+  }
   }
 
   private handleConnection(ws: WebSocket, _req: IncomingMessage) {
@@ -217,8 +265,16 @@ class WebSocketService {
     }
   }
 
-  /** 向指定用户推送 */
+  /** 向指定用户推送（跨实例） */
   sendToUser(userId: string, data: unknown) {
+    // 本地推送
+    this.sendToUserLocal(userId, data)
+    // 跨实例推送
+    pubsub.publishToUser(userId, { payload: data }).catch(() => {})
+  }
+
+  /** 仅本地向指定用户推送 */
+  private sendToUserLocal(userId: string, data: unknown) {
     for (const [, client] of this.clients) {
       if (client.userId === userId && client.ws.readyState === WebSocket.OPEN) {
         client.ws.send(JSON.stringify(data))
@@ -226,8 +282,16 @@ class WebSocketService {
     }
   }
 
-  /** 向频道广播 */
+  /** 向频道广播（跨实例） */
   broadcast(channel: string, data: unknown) {
+    // 本地广播
+    this.broadcastLocal(channel, data)
+    // 跨实例广播
+    pubsub.publish(CHANNELS.WS_BROADCAST, { channel, payload: data }).catch(() => {})
+  }
+
+  /** 仅本地向频道广播 */
+  private broadcastLocal(channel: string, data: unknown) {
     for (const [, client] of this.clients) {
       if (client.channels.has(channel) && client.ws.readyState === WebSocket.OPEN) {
         client.ws.send(JSON.stringify({ ...data, channel }))
@@ -235,8 +299,14 @@ class WebSocketService {
     }
   }
 
-  /** 全局广播 */
+  /** 全局广播（跨实例） */
   broadcastAll(data: unknown) {
+    this.broadcastAllLocal(data)
+    pubsub.publish(CHANNELS.WS_BROADCAST, { payload: data }).catch(() => {})
+  }
+
+  /** 仅本地全局广播 */
+  private broadcastAllLocal(data: unknown) {
     for (const [, client] of this.clients) {
       if (client.ws.readyState === WebSocket.OPEN) {
         client.ws.send(JSON.stringify(data))
