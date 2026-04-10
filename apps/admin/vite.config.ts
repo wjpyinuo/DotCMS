@@ -43,7 +43,8 @@ export default defineConfig({
     sourcemap: false,
     minify: 'esbuild',
     target: 'es2022',
-    chunkSizeWarningLimit: 1000,
+    chunkSizeWarningLimit: 800,
+    cssCodeSplit: true,
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -52,13 +53,17 @@ export default defineConfig({
             if (id.includes('vue/') || id.includes('vue-router') || id.includes('pinia')) {
               return 'vue-vendor'
             }
-            // Ant Design（按组件自动 tree-shake，此处只分包）
+            // Ant Design 图标（独立分包，按需加载）
+            if (id.includes('@ant-design/icons-vue')) {
+              return 'antd-icons'
+            }
+            // Ant Design 组件（按组件自动 tree-shake）
             if (id.includes('ant-design-vue')) {
               return 'antd-vendor'
             }
-            // ECharts 懒加载
-            if (id.includes('echarts')) {
-              return 'echarts-vendor'
+            // 国际化
+            if (id.includes('vue-i18n')) {
+              return 'i18n-vendor'
             }
             // 其他第三方
             return 'vendor'
