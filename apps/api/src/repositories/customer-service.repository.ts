@@ -4,28 +4,39 @@
 import { prisma } from '@dotcms/db'
 
 export class CustomerServiceRepository {
-  async findMany(where: Record<string, unknown>, skip: number, take: number) {
-    return prisma.customerService.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take })
+  // Session
+  async createSession(data: { visitorName: string; visitorIp: string; userId?: string }) {
+    return prisma.customerServiceSession.create({ data })
   }
 
-  async count(where: Record<string, unknown>) {
-    return prisma.customerService.count({ where })
+  async findSessionById(id: string) {
+    return prisma.customerServiceSession.findUnique({ where: { id } })
   }
 
-  async findById(id: string) {
-    return prisma.customerService.findUnique({ where: { id } })
+  async closeSession(id: string) {
+    return prisma.customerServiceSession.update({ where: { id }, data: { status: 2, closedAt: new Date() } })
   }
 
-  async create(data: Record<string, unknown>) {
-    return prisma.customerService.create({ data })
+  async findSessions(where: Record<string, unknown>, skip: number, take: number) {
+    return prisma.customerServiceSession.findMany({
+      where, orderBy: { createdAt: 'desc' }, skip, take,
+      include: { _count: { select: { messages: true } } },
+    })
   }
 
-  async update(id: string, data: Record<string, unknown>) {
-    return prisma.customerService.update({ where: { id }, data })
+  async countSessions(where: Record<string, unknown>) {
+    return prisma.customerServiceSession.count({ where })
   }
 
-  async delete(id: string) {
-    return prisma.customerService.delete({ where: { id } })
+  // Message
+  async createMessage(data: { sessionId: string; sender: string; content: string; msgType: string }) {
+    return prisma.customerServiceMessage.create({ data })
+  }
+
+  async findMessages(sessionId: string, take: number) {
+    return prisma.customerServiceMessage.findMany({
+      where: { sessionId }, orderBy: { createdAt: 'asc' }, take,
+    })
   }
 }
 

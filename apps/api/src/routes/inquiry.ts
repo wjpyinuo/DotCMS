@@ -1,9 +1,9 @@
-import { prisma } from '@dotcms/db'
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { authGuard, optionalAuth, requirePermission } from '../middleware/auth'
 import { AppError } from '../utils/errors'
+import { inquiryRepository } from '../repositories/inquiry.repository'
 
 export const inquiryRoutes = new Hono()
   .post('/', optionalAuth, zValidator('json', z.object({
@@ -12,7 +12,7 @@ export const inquiryRoutes = new Hono()
   })), async (c) => {
     const user = c.get('user')
     const body = c.req.valid('json')
-    const inquiry = await prisma.inquiry.create({ data: { ...body, userId: user?.id } })
+    const inquiry = await inquiryRepository.create({ ...body, userId: user?.id })
     return c.json({ code: 201, message: '提交成功', data: inquiry }, 201)
   })
   .get('/', authGuard, requirePermission('inquiry:manage'), async (c) => {
@@ -21,22 +21,22 @@ export const inquiryRoutes = new Hono()
     const where: Record<string, unknown> = {}
     if (status !== undefined) where.status = status
     const [items, total] = await Promise.all([
-      prisma.inquiry.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * 20, take: 20 }),
-      prisma.inquiry.count({ where }),
+      inquiryRepository.findMany(where, (page - 1) * 20, 20),
+      inquiryRepository.count(where),
     ])
     return c.json({ code: 200, data: { items, pagination: { page, pageSize: 20, total, totalPages: Math.ceil(total / 20) } } })
   })
   .get('/my', authGuard, async (c) => {
     const user = c.get('user')
-    const items = await prisma.inquiry.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' } })
+    const items = await inquiryRepository.findMany({ userId: user.id }, 0, 100)
     return c.json({ code: 200, data: items })
   })
   .put('/:id/reply', authGuard, requirePermission('inquiry:manage'), async (c) => {
     const { reply } = await c.req.json()
-    const inquiry = await prisma.inquiry.update({ where: { id: c.req.param('id') }, data: { reply, repliedAt: new Date(), status: 1 } })
+    const inquiry = await inquiryRepository.update(c.req.param('id'), { reply, repliedAt: new Date(), status: 1 })
     return c.json({ code: 200, message: '回复成功', data: inquiry })
   })
   .delete('/:id', authGuard, requirePermission('inquiry:manage'), async (c) => {
-    await prisma.inquiry.delete({ where: { id: c.req.param('id') } })
+    await inquiryRepository.delete(c.req.param('id'))
     return c.json({ code: 200, message: '删除成功' })
   })
