@@ -10,6 +10,11 @@ export default defineConfig({
       provider: "v8",
       include: ["src/**/*.ts"],
       exclude: ["src/index.ts", "src/utils/logger.ts"],
+      thresholds: {
+        lines: 40,
+        branches: 30,
+        functions: 35,
+      },
     },
   },
   resolve: {
