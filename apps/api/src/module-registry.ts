@@ -147,11 +147,20 @@ export function discoverRouteModules(routesDir: string): Array<{ file: string; e
     // 读取文件内容查找 *Routes 导出
     try {
       const content = fs.readFileSync(file, 'utf-8')
-      const exportMatches = content.matchAll(/export\s+(?:const|function)\s+(\w+Routes)\b/g)
-      for (const match of exportMatches) {
+      // 匹配 export const/function xxxRoutes 和 export { xxxRoutes, ... }
+      const routesNames = new Set<string>()
+      for (const m of content.matchAll(/export\s+(?:const|function)\s+(\w+Routes)\b/g)) {
+        routesNames.add(m[1])
+      }
+      for (const m of content.matchAll(/export\s*\{([^}]+)\}/g)) {
+        for (const name of m[1].matchAll(/(\w+Routes)/g)) {
+          routesNames.add(name[1])
+        }
+      }
+      for (const exportName of routesNames) {
         results.push({
           file: relPath.replace(/\.(ts|js)$/, '').replace(/\\/g, '/'),
-          exportName: match[1],
+          exportName,
         })
       }
     } catch { /* 跳过读取失败的文件 */ }

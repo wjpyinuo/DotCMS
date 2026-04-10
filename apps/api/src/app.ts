@@ -189,9 +189,11 @@ if (process.env.NODE_ENV !== 'production' && process.env.AUTO_REGISTER !== '1') 
     const routesDir = path.resolve(__dirname, 'routes')
     const discovered = discoverRouteModules(routesDir)
     const registeredPaths = new Set(apiV1Routes.map(r => r.path))
+    // 单独注册的路由不算遗漏
+    const explicitlyRegistered = new Set(['health', 'install', 'rss'])
     const missed = discovered.filter(d => {
       const expectedPath = deriveMountPath(d.exportName)
-      return !registeredPaths.has(expectedPath)
+      return !registeredPaths.has(expectedPath) && !explicitlyRegistered.has(expectedPath)
     })
     if (missed.length > 0) {
       logger.warn(`[App] ⚠ 发现 ${missed.length} 个未注册的路由文件:`)
