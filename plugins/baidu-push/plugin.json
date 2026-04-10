@@ -1,0 +1,8 @@
+{
+  "name": "百度推送",
+  "slug": "baidu-push",
+  "version": "1.0.0",
+  "main": "index.ts",
+  "description": "文章发布自动推送 URL 到百度搜索资源平台",
+  "hooks": ["article.create", "article.update"]
+}
