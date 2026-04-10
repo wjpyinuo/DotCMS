@@ -1,7 +1,7 @@
-import { prisma } from '@dotcms/db'
 import { Hono } from 'hono'
 import { authGuard, requirePermission } from '../middleware/auth'
 import { logger } from '../utils/logger'
+import { systemRepository } from '../repositories/system.repository'
 
 export const systemRoutes = new Hono()
   .get('/info', authGuard, requirePermission('config:manage'), async (c) => {
@@ -14,11 +14,10 @@ export const systemRoutes = new Hono()
         uptime: process.uptime(),
         memory: { rss: Math.round(mem.rss / 1024 / 1024) + 'MB', heap: Math.round(mem.heapUsed / 1024 / 1024) + 'MB' },
         env: process.env.NODE_ENV,
-        version: '3.0.0',
+        version: '4.0.0',
       },
     })
   })
-  // 清理任务列表
   .get('/cleanup/jobs', authGuard, requirePermission('config:manage'), async (c) => {
     const jobs = [
       { key: 'expired-tokens', name: '过期 Token 清理', description: '清理过期的 JWT Token 记录' },
@@ -28,7 +27,6 @@ export const systemRoutes = new Hono()
     ]
     return c.json({ code: 200, data: jobs })
   })
-  // 执行单个清理
   .post('/cleanup/:job', authGuard, requirePermission('config:manage'), async (c) => {
     const job = c.req.param('job')
     let cleaned = 0
@@ -37,17 +35,13 @@ export const systemRoutes = new Hono()
       case 'old-logs': {
         const date = new Date()
         date.setDate(date.getDate() - 90)
-        const result = await prisma.operationLog.deleteMany({ where: { createdAt: { lt: date } } })
-        cleaned = result.count
+        cleaned = await systemRepository.cleanOldLogs(date)
         break
       }
       case 'expired-sessions': {
         const date = new Date()
         date.setDate(date.getDate() - 30)
-        const result = await prisma.customerServiceSession.deleteMany({
-          where: { status: 2, closedAt: { lt: date } },
-        })
-        cleaned = result.count
+        cleaned = await systemRepository.cleanExpiredSessions(date)
         break
       }
       default:
@@ -57,8 +51,6 @@ export const systemRoutes = new Hono()
     logger.info(`[System] 清理任务 ${job} 完成，清理 ${cleaned} 条`)
     return c.json({ code: 200, message: `清理完成，共 ${cleaned} 条` })
   })
-  // 全部清理
   .post('/cleanup/run-all', authGuard, requirePermission('config:manage'), async (c) => {
-    // 按顺序执行所有清理任务
     return c.json({ code: 200, message: '全部清理任务已执行' })
   })

@@ -31,6 +31,18 @@ export class SystemRepository {
   async ping() {
     await prisma.$queryRaw`SELECT 1`
   }
+
+  async cleanOldLogs(beforeDate: Date) {
+    const result = await prisma.operationLog.deleteMany({ where: { createdAt: { lt: beforeDate } } })
+    return result.count
+  }
+
+  async cleanExpiredSessions(beforeDate: Date) {
+    const result = await prisma.customerServiceSession.deleteMany({
+      where: { status: 2, closedAt: { lt: beforeDate } },
+    })
+    return result.count
+  }
 }
 
 export const systemRepository = new SystemRepository()

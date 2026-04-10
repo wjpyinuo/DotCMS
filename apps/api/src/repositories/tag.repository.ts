@@ -16,7 +16,7 @@ export class TagRepository {
     return prisma.tag.findUnique({ where: { name } })
   }
 
-  async create(data: { name: string }) {
+  async create(data: { name: string; slug?: string; color?: string }) {
     return prisma.tag.create({ data })
   }
 
