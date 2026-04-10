@@ -154,6 +154,32 @@ function getRecommendedPlugins(): PluginRegistryEntry[] {
       downloads: 312,
       updatedAt: '2026-03-28T00:00:00Z',
     },
+    {
+      slug: 'email-marketing',
+      name: '邮件营销',
+      version: '1.0.0',
+      description: '订阅用户邮件群发与模板管理',
+      author: 'DotCMS Community',
+      homepage: 'https://github.com/wjpyinuo/DotCMS',
+      source: 'registry',
+      installed: false,
+      active: false,
+      downloads: 64,
+      updatedAt: '2026-04-05T00:00:00Z',
+    },
+    {
+      slug: 'image-compress',
+      name: '图片压缩',
+      version: '1.0.0',
+      description: '上传图片自动压缩优化，节省存储和带宽',
+      author: 'DotCMS Community',
+      homepage: 'https://github.com/wjpyinuo/DotCMS',
+      source: 'registry',
+      installed: false,
+      active: false,
+      downloads: 198,
+      updatedAt: '2026-03-25T00:00:00Z',
+    },
   ]
 }
 
