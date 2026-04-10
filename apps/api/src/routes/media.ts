@@ -140,7 +140,7 @@ export const mediaRoutes = new Hono()
     const pageSize = Math.min(Number(c.req.query('pageSize') ?? 20), 100)
     const type = c.req.query('type') // image, video, doc
 
-    const where: any = {}
+    const where: Record<string, unknown> = {}
     if (type) {
       where.mimeType = type === 'image' ? { startsWith: 'image/' } : { not: { startsWith: 'image/' } }
     }

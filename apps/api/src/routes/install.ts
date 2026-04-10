@@ -246,8 +246,8 @@ async function testDatabase(): Promise<{
       connected: true, schemaReady: true, latency,
       message: `数据库连接正常，Schema 就绪 (${latency}ms)`,
     }
-  } catch (err: any) {
-    const msg = err.message || String(err)
+  } catch (err: unknown) {
+    const msg = (err as Error).message || String(err)
     if (msg.includes('ECONNREFUSED')) return { connected: false, schemaReady: false, message: '数据库连接被拒绝，请检查地址和端口' }
     if (msg.includes('Access denied')) return { connected: false, schemaReady: false, message: '数据库认证失败，请检查用户名和密码' }
     if (msg.includes('Unknown database')) return { connected: false, schemaReady: false, message: '数据库不存在，请先创建数据库' }
@@ -557,7 +557,7 @@ export const installRoutes = new Hono()
           ],
         },
       })
-    } catch (err: any) {
+    } catch (err: unknown) {
       logger.error('[Install] 安装失败:', err)
 
       // 完整回滚
@@ -566,7 +566,7 @@ export const installRoutes = new Hono()
       if (err.code === 'P2002') {
         throw AppError.conflict('用户名已存在')
       }
-      throw AppError.internal(`安装失败: ${err.message}`)
+      throw AppError.internal(`安装失败: ${(err as Error).message}`)
     }
   })
 

@@ -28,7 +28,7 @@ export const searchRoutes = new Hono()
       const { prisma } = await import('@dotcms/db')
       const { q, page, limit, categoryId } = params
 
-      const where: any = {
+      const where: Record<string, unknown> = {
         status: 1,
         deletedAt: null,
         OR: [

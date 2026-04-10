@@ -10,7 +10,7 @@
  */
 import { logger } from '../utils/logger'
 
-type EventHandler = (data: any, ctx?: any) => Promise<any>
+type EventHandler = (data: Record<string, unknown>, ctx?: Record<string, unknown>) => Promise<Record<string, unknown> | void>
 
 interface HookEntry {
   id: string
@@ -21,7 +21,7 @@ interface HookEntry {
 }
 
 interface EmitResult {
-  data: any
+  data: Record<string, unknown>
   /** 执行失败的监听器 ID */
   failed: string[]
   /** 被自动禁用的监听器 ID */
@@ -71,7 +71,7 @@ class EventBus {
     if (hooks) this.listeners.set(event, hooks.filter(h => h.id !== id))
   }
 
-  async emit(event: string, data: any, ctx?: any): Promise<EmitResult> {
+  async emit(event: string, data: Record<string, unknown>, ctx?: Record<string, unknown>): Promise<EmitResult> {
     let result = { ...data }
     const failed: string[] = []
     const disabled: string[] = []
@@ -131,7 +131,7 @@ class EventBus {
   /**
    * 持久化事件到 Redis（仅关键事件）
    */
-  private async persistEvent(event: string, data: any) {
+  private async persistEvent(event: string, data: Record<string, unknown>) {
     const redis = await getRedis()
     if (!redis) return
     const record = JSON.stringify({ event, data, timestamp: Date.now() })
@@ -143,10 +143,10 @@ class EventBus {
   /**
    * 从 Redis 恢复未处理的关键事件（进程重启后调用）
    */
-  async recoverPersistentEvents(): Promise<Array<{ event: string; data: any; timestamp: number }>> {
+  async recoverPersistentEvents(): Promise<Array<{ event: string; data: Record<string, unknown>; timestamp: number }>> {
     const redis = await getRedis()
     if (!redis) return []
-    const recovered: Array<{ event: string; data: any; timestamp: number }> = []
+    const recovered: Array<{ event: string; data: Record<string, unknown>; timestamp: number }> = []
     for (const event of PERSISTENT_EVENTS) {
       const records = await redis.lrange(`${PERSIST_PREFIX}${event}`, 0, -1)
       for (const raw of records) {

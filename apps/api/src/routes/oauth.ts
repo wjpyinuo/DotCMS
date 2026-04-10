@@ -104,7 +104,7 @@ function githubConfig(): OAuthConfig | null {
         body: JSON.stringify({ client_id: clientId, client_secret: clientSecret, code, redirect_uri: redirectUri }),
       })
       if (!res.ok) throw new Error(`GitHub token exchange failed: ${res.status}`)
-      const data = await res.json() as any
+      const data = await res.json() as unknown
       if (data.error) throw new Error(`GitHub OAuth error: ${data.error_description || data.error}`)
       return { accessToken: data.access_token }
     },
@@ -114,11 +114,11 @@ function githubConfig(): OAuthConfig | null {
         fetch('https://api.github.com/user/emails', { headers: { Authorization: `Bearer ${accessToken}`, 'User-Agent': 'DotCMS' } }),
       ])
       if (!userRes.ok) throw new Error(`GitHub user info failed: ${userRes.status}`)
-      const user = await userRes.json() as any
+      const user = await userRes.json() as unknown
       let email = user.email || ''
       if (!email && emailRes.ok) {
-        const emails = await emailRes.json() as any[]
-        const primary = emails.find((e: any) => e.primary && e.verified)
+        const emails = await emailRes.json() as unknown[]
+        const primary = emails.find((e: Record<string, unknown>) => e.primary && e.verified)
         email = primary?.email || emails[0]?.email || ''
       }
       return {
@@ -150,7 +150,7 @@ function googleConfig(): OAuthConfig | null {
         body: new URLSearchParams({ code, client_id: clientId, client_secret: clientSecret, redirect_uri: redirectUri, grant_type: 'authorization_code' }),
       })
       if (!res.ok) throw new Error(`Google token exchange failed: ${res.status}`)
-      const data = await res.json() as any
+      const data = await res.json() as unknown
       if (data.error) throw new Error(`Google OAuth error: ${data.error_description || data.error}`)
       return { accessToken: data.access_token }
     },
@@ -159,7 +159,7 @@ function googleConfig(): OAuthConfig | null {
         headers: { Authorization: `Bearer ${accessToken}` },
       })
       if (!res.ok) throw new Error(`Google user info failed: ${res.status}`)
-      const user = await res.json() as any
+      const user = await res.json() as unknown
       return {
         providerId: String(user.id),
         nickname: user.name || user.given_name || '',
@@ -186,7 +186,7 @@ function wechatConfig(): OAuthConfig | null {
       const url = `https://api.weixin.qq.com/sns/oauth2/access_token?appid=${clientId}&secret=${clientSecret}&code=${code}&grant_type=authorization_code`
       const res = await fetch(url)
       if (!res.ok) throw new Error(`WeChat token exchange failed: ${res.status}`)
-      const data = await res.json() as any
+      const data = await res.json() as unknown
       if (data.errcode) throw new Error(`WeChat OAuth error: ${data.errmsg || data.errcode}`)
       return { accessToken: data.access_token }
     },
@@ -336,12 +336,12 @@ export const oauthRoutes = new Hono()
         // 重新请求一次以获取完整信息
         const tokenUrl = `https://api.weixin.qq.com/sns/oauth2/access_token?appid=${config.clientId}&secret=${config.clientSecret}&code=${code}&grant_type=authorization_code`
         const tokenRes = await fetch(tokenUrl)
-        const tokenData = await tokenRes.json() as any
+        const tokenData = await tokenRes.json() as unknown
         if (tokenData.errcode) throw new Error(`WeChat error: ${tokenData.errmsg}`)
 
         const userInfoUrl = `https://api.weixin.qq.com/sns/userinfo?access_token=${tokenData.access_token}&openid=${tokenData.openid}&lang=zh_CN`
         const userRes = await fetch(userInfoUrl)
-        const userData = await userRes.json() as any
+        const userData = await userRes.json() as unknown
         if (userData.errcode) throw new Error(`WeChat userInfo error: ${userData.errmsg}`)
 
         userInfo = {
@@ -375,8 +375,8 @@ export const oauthRoutes = new Hono()
       logger.info(`[OAuth] ${provider} 登录成功: ${user.username} (${user.id})`)
 
       return c.redirect(`${siteUrl}/login?oauth=success`)
-    } catch (err: any) {
-      logger.error(`[OAuth] ${provider} callback 异常:`, err.message)
+    } catch (err: unknown) {
+      logger.error(`[OAuth] ${provider} callback 异常:`, (err as Error).message)
       return c.redirect(`${siteUrl}/login?error=oauth_failed`)
     }
   })

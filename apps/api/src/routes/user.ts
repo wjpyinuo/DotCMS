@@ -38,7 +38,7 @@ export const userRoutes = new Hono()
   .get('/', authGuard, requirePermission('user:read'), async (c) => {
     const page = Number(c.req.query('page') ?? 1)
     const keyword = c.req.query('keyword')
-    const where: any = {}
+    const where: Record<string, unknown> = {}
     if (keyword) where.OR = [{ username: { contains: keyword } }, { nickname: { contains: keyword } }]
 
     const [items, total] = await Promise.all([

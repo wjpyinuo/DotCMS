@@ -34,8 +34,8 @@ export const healthRoutes = new Hono()
       const start = Date.now()
       await prisma.$queryRaw`SELECT 1`
       checks.db = { status: 'ok', latency: Date.now() - start }
-    } catch (err: any) {
-      checks.db = { status: 'error', error: err.message }
+    } catch (err: unknown) {
+      checks.db = { status: 'error', error: (err as Error).message }
       allHealthy = false
     }
 
@@ -46,8 +46,8 @@ export const healthRoutes = new Hono()
         const start = Date.now()
         await redis.ping()
         checks.redis = { status: 'ok', latency: Date.now() - start }
-      } catch (err: any) {
-        checks.redis = { status: 'error', error: err.message }
+      } catch (err: unknown) {
+        checks.redis = { status: 'error', error: (err as Error).message }
         allHealthy = false
       }
     } else {
@@ -62,8 +62,8 @@ export const healthRoutes = new Hono()
         status: 'ok',
         ...(stats ? { pending: stats.pending, processing: stats.processing, deadLetter: stats.deadLetter } : {}),
       }
-    } catch (err: any) {
-      checks.queue = { status: 'error', error: err.message }
+    } catch (err: unknown) {
+      checks.queue = { status: 'error', error: (err as Error).message }
     }
 
     return c.json({

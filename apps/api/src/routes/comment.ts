@@ -10,7 +10,7 @@ export const commentRoutes = new Hono()
     const { articleId } = c.req.param()
     const page = Number(c.req.query('page') ?? 1)
     const pageSize = 20
-    const where: any = { articleId, status: 1 }
+    const where: Record<string, unknown> = { articleId, status: 1 }
 
     const [items, total] = await Promise.all([
       prisma.comment.findMany({
@@ -35,7 +35,7 @@ export const commentRoutes = new Hono()
   .get('/', authGuard, requirePermission('comment:manage'), async (c) => {
     const page = Number(c.req.query('page') ?? 1)
     const status = c.req.query('status') ? Number(c.req.query('status')) : undefined
-    const where: any = {}
+    const where: Record<string, unknown> = {}
     if (status !== undefined) where.status = status
 
     const [items, total] = await Promise.all([

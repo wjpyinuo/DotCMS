@@ -9,7 +9,7 @@ import { sanitizeHtml, sanitizeText } from '../utils/sanitize'
 export const pageRoutes = new Hono()
   .get('/', optionalAuth, zValidator('query', paginationSchema), async (c) => {
     const { page, pageSize } = c.req.valid('query')
-    const where: any = { status: 1 }
+    const where: Record<string, unknown> = { status: 1 }
 
     const [items, total] = await Promise.all([
       prisma.page.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),

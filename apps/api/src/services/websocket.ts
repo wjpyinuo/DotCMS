@@ -114,7 +114,7 @@ class WebSocketService {
       const secret = process.env.JWT_SECRET
       if (!secret) throw new Error('JWT_SECRET 未设置')
 
-      const decoded = jwt.verify(token, secret, { issuer: 'dotcms' }) as any
+      const decoded = jwt.verify(token, secret, { issuer: 'dotcms' }) as JwtPayload
 
       if (decoded.type !== 'access') {
         client.ws.send(JSON.stringify({ type: 'auth', success: false, message: '请使用 Access Token' }))
@@ -187,7 +187,7 @@ class WebSocketService {
   /**
    * 处理已认证用户的业务消息
    */
-  private async handleMessage(client: WSClient, msg: any) {
+  private async handleMessage(client: WSClient, msg: Record<string, unknown>) {
     switch (msg.type) {
       case 'subscribe':
         if (msg.channel && typeof msg.channel === 'string') {
@@ -218,7 +218,7 @@ class WebSocketService {
   }
 
   /** 向指定用户推送 */
-  sendToUser(userId: string, data: any) {
+  sendToUser(userId: string, data: unknown) {
     for (const [, client] of this.clients) {
       if (client.userId === userId && client.ws.readyState === WebSocket.OPEN) {
         client.ws.send(JSON.stringify(data))
@@ -227,7 +227,7 @@ class WebSocketService {
   }
 
   /** 向频道广播 */
-  broadcast(channel: string, data: any) {
+  broadcast(channel: string, data: unknown) {
     for (const [, client] of this.clients) {
       if (client.channels.has(channel) && client.ws.readyState === WebSocket.OPEN) {
         client.ws.send(JSON.stringify({ ...data, channel }))
@@ -236,7 +236,7 @@ class WebSocketService {
   }
 
   /** 全局广播 */
-  broadcastAll(data: any) {
+  broadcastAll(data: unknown) {
     for (const [, client] of this.clients) {
       if (client.ws.readyState === WebSocket.OPEN) {
         client.ws.send(JSON.stringify(data))

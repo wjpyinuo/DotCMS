@@ -27,7 +27,7 @@ export const pluginRoutes = new Hono()
   .delete('/:id', authGuard, requirePermission('plugin:manage'), async (c) => {
     try {
       await prisma.plugin.delete({ where: { id: c.req.param('id') } })
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err?.code !== 'P2025') {
         logger.error('[Plugin] 删除失败:', err)
         throw err
@@ -66,7 +66,7 @@ export const pluginRoutes = new Hono()
         signal: AbortSignal.timeout(10000),
       })
       return c.json({ code: 200, message: `测试成功 (HTTP ${res.status})` })
-    } catch (err: any) {
-      return c.json({ code: 500, message: `测试失败: ${err.message}` }, 500)
+    } catch (err: unknown) {
+      return c.json({ code: 500, message: `测试失败: ${(err as Error).message}` }, 500)
     }
   })

@@ -40,7 +40,7 @@ export const customerServiceRoutes = new Hono()
   .get('/sessions', authGuard, requirePermission('cs:manage'), async (c) => {
     const page = Number(c.req.query('page') ?? 1)
     const status = c.req.query('status') ? Number(c.req.query('status')) : undefined
-    const where: any = {}
+    const where: Record<string, unknown> = {}
     if (status !== undefined) where.status = status
     const [items, total] = await Promise.all([
       prisma.customerServiceSession.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * 20, take: 20, include: { _count: { select: { messages: true } } } }),
