@@ -1,0 +1,31 @@
+/* Corporate Theme — 企业官网风格 */
+
+:root {
+  --theme-primary: #0f766e;
+  --theme-primary-hover: #0d9488;
+  --theme-accent: #f97316;
+  --theme-bg: #ffffff;
+  --theme-bg-alt: #f0fdfa;
+  --theme-text: #0f172a;
+  --theme-text-muted: #64748b;
+  --theme-border: #e2e8f0;
+  --theme-radius: 0.5rem;
+  --theme-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  --theme-font: 'Noto Sans', system-ui, sans-serif;
+}
+
+body { font-family:var(--theme-font); color:var(--theme-text); background:var(--theme-bg); }
+a { color:var(--theme-primary); text-decoration:none; }
+a:hover { color:var(--theme-primary-hover); }
+
+.theme-card { background:#fff; border:1px solid var(--theme-border); border-radius:var(--theme-radius); box-shadow:var(--theme-shadow); transition:box-shadow 0.2s,transform 0.2s; }
+.theme-card:hover { box-shadow:0 8px 25px rgba(0,0,0,0.1); transform:translateY(-2px); }
+
+.theme-btn { display:inline-flex; align-items:center; padding:0.75rem 2rem; background:var(--theme-primary); color:#fff; border-radius:var(--theme-radius); font-weight:600; font-size:0.9rem; text-decoration:none; letter-spacing:0.02em; }
+.theme-btn:hover { background:var(--theme-primary-hover); color:#fff; }
+.theme-btn-outline { background:transparent; color:var(--theme-primary); border:2px solid var(--theme-primary); }
+.theme-btn-outline:hover { background:var(--theme-primary); color:#fff; }
+
+.theme-hero { background:linear-gradient(135deg,#0f766e,#134e4a); color:#fff; }
+.theme-badge { display:inline-block; padding:0.25rem 0.75rem; background:var(--theme-bg-alt); color:var(--theme-primary); border-radius:9999px; font-size:0.75rem; font-weight:600; }
+.theme-divider { border:none; border-top:2px solid var(--theme-border); margin:2rem 0; }
