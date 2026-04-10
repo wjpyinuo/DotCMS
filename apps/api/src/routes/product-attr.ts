@@ -1,29 +1,29 @@
-import { prisma } from '@dotcms/db'
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { authGuard, requirePermission } from '../middleware/auth'
+import { productAttrRepository } from '../repositories/product-attr.repository'
 
 export const productAttrRoutes = new Hono()
   .get('/', async (c) => {
-    const attrs = await prisma.productAttribute.findMany({ orderBy: { sortOrder: 'asc' } })
+    const attrs = await productAttrRepository.findMany({})
     return c.json({ code: 200, data: attrs })
   })
   .post('/', authGuard, requirePermission('product:manage'),
     zValidator('json', z.object({ name: z.string().min(1), type: z.string().default('text'), options: z.array(z.string()).optional(), sortOrder: z.number().default(0) })),
     async (c) => {
       const body = c.req.valid('json')
-      const attr = await prisma.productAttribute.create({ data: { ...body, options: JSON.stringify(body.options ?? []) } })
+      const attr = await productAttrRepository.create({ ...body, options: JSON.stringify(body.options ?? []) })
       return c.json({ code: 201, message: '创建成功', data: attr }, 201)
     }
   )
   .put('/:id', authGuard, requirePermission('product:manage'), async (c) => {
     const body = await c.req.json()
     if (body.options) body.options = JSON.stringify(body.options)
-    const attr = await prisma.productAttribute.update({ where: { id: c.req.param('id') }, data: body })
+    const attr = await productAttrRepository.update(c.req.param('id'), body)
     return c.json({ code: 200, message: '更新成功', data: attr })
   })
   .delete('/:id', authGuard, requirePermission('product:manage'), async (c) => {
-    await prisma.productAttribute.delete({ where: { id: c.req.param('id') } })
+    await productAttrRepository.delete(c.req.param('id'))
     return c.json({ code: 200, message: '删除成功' })
   })
