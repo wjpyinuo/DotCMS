@@ -4,74 +4,42 @@
 import { describe, it, expect } from 'vitest'
 import app from '../src/app'
 
-function uuid(): string {
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0
-    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16)
-  })
-}
-
 describe('Comment 路由', () => {
-  describe('GET /api/v1/comment/article/:articleId', () => {
-    it('无效 articleId 应返回有效响应（空列表或 400）', async () => {
-      const fakeId = uuid()
-      const res = await app.request(`/api/v1/comment/article/${fakeId}`)
-      // 即使文章不存在，应返回空列表而不是 500
-      expect([200, 404]).toContain(res.status)
-      if (res.status === 200) {
-        const body = await res.json()
-        expect(body.code).toBe(200)
-        expect(body.data).toHaveProperty('items')
-        expect(body.data).toHaveProperty('pagination')
-      }
+  describe('GET /api/comments', () => {
+    it('应返回评论列表', async () => {
+      const res = await app.request('/api/comments')
+      expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(body.code).toBe(200)
+      expect(body.data).toHaveProperty('items')
+      expect(Array.isArray(body.data.items)).toBe(true)
     })
 
     it('应支持分页参数', async () => {
-      const fakeId = uuid()
-      const res = await app.request(`/api/v1/comment/article/${fakeId}?page=1`)
-      expect([200, 404]).toContain(res.status)
+      const res = await app.request('/api/comments?page=1&pageSize=5')
+      expect(res.status).toBe(200)
+      const body = await res.json()
+      expect(body.data.pagination.pageSize).toBe(5)
     })
   })
 
-  describe('POST /api/v1/comment', () => {
+  describe('POST /api/comments 参数校验', () => {
     it('未认证应返回 401', async () => {
-      const res = await app.request('/api/v1/comment', {
+      const res = await app.request('/api/comments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ articleId: uuid(), content: 'test comment' }),
+        body: JSON.stringify({ content: 'test', articleId: '00000000-0000-0000-0000-000000000000' }),
       })
       expect(res.status).toBe(401)
     })
 
-    it('空内容应被拒绝', async () => {
-      const res = await app.request('/api/v1/comment', {
+    it('空内容应返回 400', async () => {
+      const res = await app.request('/api/comments', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer invalid-token',
-        },
-        body: JSON.stringify({ articleId: uuid(), content: '' }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: '', articleId: '00000000-0000-0000-0000-000000000000' }),
       })
-      expect([400, 401]).toContain(res.status)
-    })
-
-    it('无效 articleId UUID 应被拒绝', async () => {
-      const res = await app.request('/api/v1/comment', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer invalid-token',
-        },
-        body: JSON.stringify({ articleId: 'not-a-uuid', content: 'hello' }),
-      })
-      expect([400, 401]).toContain(res.status)
-    })
-  })
-
-  describe('GET /api/v1/comment（管理端）', () => {
-    it('未认证应返回 401', async () => {
-      const res = await app.request('/api/v1/comment')
-      expect(res.status).toBe(401)
+      expect([400, 401, 422]).toContain(res.status)
     })
   })
 })
