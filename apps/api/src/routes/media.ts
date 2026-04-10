@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { authGuard, requirePermission } from '../middleware/auth'
 import { logger } from '../utils/logger'
 import { AppError } from '../utils/errors'
+import { getStorageDriver, generateSafeFilename } from '../services/storage'
 
 // ==================== 上传安全配置 ====================
 
@@ -175,11 +176,10 @@ export const mediaRoutes = new Hono()
     // 安全校验
     const { safeName } = validateUpload(file, buffer)
 
-    // 保存文件
-    const uploadDir = UPLOAD_DIR()
-    await fs.mkdir(uploadDir, { recursive: true })
-    const filePath = safePath(safeName)
-    await fs.writeFile(filePath, buffer)
+    // 保存文件（支持本地/S3/OSS）
+    const storage = getStorageDriver()
+    const safeFilename = generateSafeFilename(safeName)
+    const fileUrl = await storage.upload(safeFilename, buffer, file.type)
 
     // 获取图片尺寸（仅限图片类型）
     let width: number | null = null
@@ -195,11 +195,11 @@ export const mediaRoutes = new Hono()
 
     const media = await prisma.media.create({
       data: {
-        filename: safeName,
+        filename: safeFilename,
         originalName: file.name,
         mimeType: file.type,
         size: buffer.length,
-        url: `/uploads/${safeName}`,
+        url: fileUrl,
         width,
         height,
         uploaderId: user.id,
@@ -214,12 +214,10 @@ export const mediaRoutes = new Hono()
     const media = await prisma.media.findUnique({ where: { id } })
     if (!media) throw AppError.notFound('文件不存在')
 
-    // 删除物理文件（安全路径 + 文件可能已不存在）
-    const filePath = safePath(media.filename)
-    await fs.unlink(filePath).catch((err) => {
-      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
-        logger.warn(`[Media] 文件删除失败: ${filePath}`, err)
-      }
+    // 删除文件（支持本地/S3/OSS）
+    const storage = getStorageDriver()
+    await storage.delete(media.url).catch((err) => {
+      logger.warn(`[Media] 文件删除失败: ${media.url}`, err)
     })
 
     await prisma.media.delete({ where: { id } })
