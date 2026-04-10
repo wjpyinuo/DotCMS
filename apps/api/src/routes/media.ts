@@ -1,4 +1,3 @@
-import { prisma } from '@dotcms/db'
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
@@ -6,6 +5,7 @@ import { authGuard, requirePermission } from '../middleware/auth'
 import { logger } from '../utils/logger'
 import { AppError } from '../utils/errors'
 import { getStorageDriver, generateSafeFilename } from '../services/storage'
+import { mediaRepository } from '../repositories/media.repository'
 
 // ==================== 上传安全配置 ====================
 
@@ -146,13 +146,8 @@ export const mediaRoutes = new Hono()
     }
 
     const [items, total] = await Promise.all([
-      prisma.media.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-      prisma.media.count({ where }),
+      mediaRepository.findMany(where, (page - 1) * pageSize, pageSize),
+      mediaRepository.count(where),
     ])
 
     return c.json({
@@ -193,17 +188,15 @@ export const mediaRoutes = new Hono()
       } catch { /* 忽略 */ }
     }
 
-    const media = await prisma.media.create({
-      data: {
-        filename: safeFilename,
-        originalName: file.name,
-        mimeType: file.type,
-        size: buffer.length,
-        url: fileUrl,
-        width,
-        height,
-        uploaderId: user.id,
-      },
+    const media = await mediaRepository.create({
+      filename: safeFilename,
+      originalName: file.name,
+      mimeType: file.type,
+      size: buffer.length,
+      url: fileUrl,
+      width,
+      height,
+      uploaderId: user.id,
     })
 
     return c.json({ code: 201, message: '上传成功', data: media }, 201)
@@ -211,15 +204,14 @@ export const mediaRoutes = new Hono()
 
   .delete('/:id', authGuard, requirePermission('media:delete'), async (c) => {
     const id = c.req.param('id')
-    const media = await prisma.media.findUnique({ where: { id } })
+    const media = await mediaRepository.findById(id)
     if (!media) throw AppError.notFound('文件不存在')
 
-    // 删除文件（支持本地/S3/OSS）
     const storage = getStorageDriver()
     await storage.delete(media.url).catch((err) => {
       logger.warn(`[Media] 文件删除失败: ${media.url}`, err)
     })
 
-    await prisma.media.delete({ where: { id } })
+    await mediaRepository.delete(id)
     return c.json({ code: 200, message: '删除成功' })
   })

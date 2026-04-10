@@ -5,27 +5,31 @@ import { prisma } from '@dotcms/db'
 
 export class SkuRepository {
   async findMany(where: Record<string, unknown>, skip: number, take: number) {
-    return prisma.sku.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take })
+    return prisma.productSku.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take })
   }
 
   async count(where: Record<string, unknown>) {
-    return prisma.sku.count({ where })
+    return prisma.productSku.count({ where })
   }
 
   async findById(id: string) {
-    return prisma.sku.findUnique({ where: { id } })
+    return prisma.productSku.findUnique({ where: { id } })
   }
 
   async create(data: Record<string, unknown>) {
-    return prisma.sku.create({ data })
+    return prisma.productSku.create({ data })
   }
 
   async update(id: string, data: Record<string, unknown>) {
-    return prisma.sku.update({ where: { id }, data })
+    return prisma.productSku.update({ where: { id }, data })
   }
 
   async delete(id: string) {
-    return prisma.sku.delete({ where: { id } })
+    return prisma.productSku.delete({ where: { id } })
+  }
+
+  async deleteByArticleId(articleId: string) {
+    return prisma.productSku.deleteMany({ where: { articleId } })
   }
 }
 

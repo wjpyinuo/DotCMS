@@ -1,12 +1,12 @@
-import { prisma } from '@dotcms/db'
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { authGuard, requirePermission } from '../middleware/auth'
+import { skuRepository } from '../repositories/sku.repository'
 
 export const skuRoutes = new Hono()
   .get('/article/:articleId', async (c) => {
-    const skus = await prisma.productSku.findMany({ where: { articleId: c.req.param('articleId'), isActive: true } })
+    const skus = await skuRepository.findMany({ articleId: c.req.param('articleId'), isActive: true }, 0, 100)
     return c.json({ code: 200, data: skus })
   })
   .put('/article/:articleId', authGuard, requirePermission('product:manage'),
@@ -14,17 +14,19 @@ export const skuRoutes = new Hono()
     async (c) => {
       const articleId = c.req.param('articleId')
       const skus = c.req.valid('json')
-      await prisma.productSku.deleteMany({ where: { articleId } })
-      const created = await Promise.all(skus.map(sku => prisma.productSku.create({ data: { ...sku, articleId, attrs: JSON.stringify(sku.attrs) } })))
+      await skuRepository.deleteByArticleId(articleId)
+      const created = await Promise.all(skus.map(sku =>
+        skuRepository.create({ ...sku, articleId, attrs: JSON.stringify(sku.attrs) })
+      ))
       return c.json({ code: 200, message: 'SKU 已更新', data: created })
     }
   )
   .put('/:id/stock', authGuard, requirePermission('product:manage'), async (c) => {
     const { stock } = await c.req.json()
-    const sku = await prisma.productSku.update({ where: { id: c.req.param('id') }, data: { stock } })
+    const sku = await skuRepository.update(c.req.param('id'), { stock })
     return c.json({ code: 200, message: '库存已更新', data: sku })
   })
   .delete('/:id', authGuard, requirePermission('product:manage'), async (c) => {
-    await prisma.productSku.delete({ where: { id: c.req.param('id') } })
+    await skuRepository.delete(c.req.param('id'))
     return c.json({ code: 200, message: '删除成功' })
   })
