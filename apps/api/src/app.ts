@@ -106,10 +106,12 @@ app.use('*', otelMiddleware()) // [2.5] OTel：分布式追踪（需在 Sentry �
 app.use('*', requestId()) // [3] 请求 ID：后续中间件/logger 依赖 c.get('requestId')
 app.use('*', tenantMiddleware()) // [3.5] 租户解析：注入 tenantId 到上下文
 app.use('*', async (c, next) => {
-  // [4] 日志上下文：绑定 requestId + IP 到 AsyncLocalStorage
+  // [4] 日志上下文：绑定 requestId + traceId + spanId + IP 到 AsyncLocalStorage
   const reqId = c.get('requestId') || c.req.header('x-request-id') || ''
+  const traceId = c.get('traceId') || ''
+  const spanId = c.get('spanId') || ''
   const ip = c.req.header('x-forwarded-for') || c.req.header('x-real-ip') || ''
-  logContext.run({ requestId: reqId, ip }, () => next())
+  logContext.run({ requestId: reqId, traceId, spanId, ip }, () => next())
 })
 app.use(
   '*', // [5] 安全头：在响应前写入 CSP/HSTS/X-Frame 等

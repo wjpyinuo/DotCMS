@@ -15,6 +15,8 @@ interface LogContext {
   requestId?: string
   userId?: string
   ip?: string
+  traceId?: string
+  spanId?: string
 }
 
 export const logContext = new AsyncLocalStorage<LogContext>()
@@ -66,11 +68,14 @@ const baseLogger = createLogger()
 
 /**
  * 注入请求上下文的 logger 包装
+ * 自动注入 requestId + traceId + spanId + userId + ip
  */
 function withContext() {
   const ctx = logContext.getStore() ?? {}
   return baseLogger.child({
     ...(ctx.requestId && { requestId: ctx.requestId.slice(0, 8) }),
+    ...(ctx.traceId && { traceId: ctx.traceId.slice(0, 16) }),
+    ...(ctx.spanId && { spanId: ctx.spanId.slice(0, 8) }),
     ...(ctx.userId && { userId: ctx.userId }),
     ...(ctx.ip && { ip: ctx.ip }),
   })
