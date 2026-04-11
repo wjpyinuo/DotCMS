@@ -225,7 +225,6 @@ jobs:
           exit-code: '1'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
-        continue-on-error: true
       - name: Scan Admin image
         uses: aquasecurity/trivy-action@master
         with:
@@ -234,7 +233,6 @@ jobs:
           exit-code: '1'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
-        continue-on-error: true
       - name: Scan Web image
         uses: aquasecurity/trivy-action@master
         with:
@@ -243,7 +241,6 @@ jobs:
           exit-code: '1'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
-        continue-on-error: true
 
   staging-deploy:
     runs-on: ubuntu-latest
