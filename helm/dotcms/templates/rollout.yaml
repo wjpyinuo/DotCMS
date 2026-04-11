@@ -1,0 +1,95 @@
+# Argo Rollouts 金丝雀发布配置
+#
+# 安装 Argo Rollouts:
+#   kubectl create namespace argo-rollouts
+#   kubectl apply -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/latest/download/install.yaml
+#
+# 部署方式:
+#   kubectl apply -f helm/dotcms/templates/rollout.yaml
+#   kubectl argo rollouts get rollout dotcms-api
+#   kubectl argo rollouts promote dotcms-api
+
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: {{ .Release.Name }}-api-canary
+spec:
+  replicas: {{ .Values.api.replicas }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}-api
+  strategy:
+    canary:
+      # 金丝雀步骤：逐步放量
+      steps:
+        - setWeight: 5       # 5% 流量到新版本
+        - pause: { duration: 60s }
+        - setWeight: 20      # 20%
+        - pause: { duration: 120s }
+        - setWeight: 50      # 50%
+        - pause: { duration: 120s }
+        - setWeight: 80      # 80%
+        - pause: { duration: 60s }
+        # 100% → 自动完成
+      # 自动回滚：健康检查失败
+      analysis:
+        templates:
+          - templateName: success-rate
+        startingStep: 1
+        args:
+          - name: service-name
+            value: {{ .Release.Name }}-api
+      # 流量分割（需 Istio/Nginx）
+      trafficRouting:
+        nginx:
+          stableIngress: {{ .Release.Name }}-ingress
+          additionalIngressAnnotations:
+            canary-by-header: X-Canary
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}-api
+    spec:
+      containers:
+        - name: api
+          image: "{{ .Values.api.image.repository }}:{{ .Values.api.image.tag }}"
+          ports:
+            - containerPort: 3000
+          env:
+            - name: NODE_ENV
+              value: {{ .Values.env.NODE_ENV }}
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: success-rate
+spec:
+  args:
+    - name: service-name
+  metrics:
+    - name: success-rate
+      interval: 30s
+      successCondition: result[0] >= 0.99
+      failureLimit: 3
+      provider:
+        prometheus:
+          address: http://prometheus:9090
+          query: |
+            sum(rate(http_requests_total{service="{{ .Release.Name }}-api",status=~"2.."}[2m]))
+            /
+            sum(rate(http_requests_total{service="{{ .Release.Name }}-api"}[2m]))
