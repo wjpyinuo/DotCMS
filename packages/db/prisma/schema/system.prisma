@@ -234,3 +234,21 @@ model Plugin {
 
   @@map("plugins")
 }
+
+// 归档表：180 天前的操作日志自动迁移到此表
+model OperationLogArchive {
+  id        String   @id @default(uuid()) @db.VarChar(36)
+  userId    String?  @db.VarChar(36)
+  module    String   @db.VarChar(50)
+  action    String   @db.VarChar(50)
+  detail    String   @default("") @db.Text
+  ip        String   @default("") @db.VarChar(50)
+  userAgent String   @default("") @db.VarChar(500)
+  createdAt DateTime @default(now())
+  archivedAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([module])
+  @@index([archivedAt])
+  @@map("operation_logs_archive")
+}

@@ -161,3 +161,22 @@ model LotteryRecord {
   @@index([userId])
   @@map("lottery_records")
 }
+
+// 归档表：90 天前的抽奖记录自动迁移到此表
+model LotteryDrawArchive {
+  id         String   @id @default(uuid()) @db.VarChar(36)
+  activityId String   @db.VarChar(36)
+  userId     String   @db.VarChar(36)
+  drawCount  Int      @default(1)
+  prizeId    String?  @db.VarChar(36)
+  prizeName  String   @default("") @db.VarChar(100)
+  isWin      Boolean  @default(false)
+  ip         String   @default("") @db.VarChar(50)
+  createdAt  DateTime @default(now())
+  archivedAt DateTime @default(now())
+
+  @@index([activityId, userId])
+  @@index([userId])
+  @@index([archivedAt])
+  @@map("lottery_draws_archive")
+}

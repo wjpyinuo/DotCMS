@@ -13,12 +13,21 @@ export function startCleanupScheduler() {
   cleanupTimer = setInterval(async () => {
     try {
 
-      // 清理 90 天前的操作日志
+      // 归档 90 天前的操作日志（先复制到归档表，再删除）
       const logDate = new Date()
       logDate.setDate(logDate.getDate() - 90)
-      const logs = await prisma.operationLog.deleteMany({ where: { createdAt: { lt: logDate } } })
-      if (logs.count > 0) logger.info(`[Jobs] 清理旧日志: ${logs.count} 条`)
-
+      // 1. 归档到 operation_logs_archive
+      const oldLogs = await prisma.operationLog.findMany({ where: { createdAt: { lt: logDate } }, take: 10000 })
+      if (oldLogs.length > 0) {
+        await prisma.operationLogArchive.createMany({
+          data: oldLogs.map(l => ({ ...l, id: undefined, archivedAt: new Date() })),
+          skipDuplicates: true,
+        })
+        // 2. 删除已归档的记录
+        const deleted = await prisma.operationLog.deleteMany({ where: { id: { in: oldLogs.map(l => l.id) } } })
+        logger.info(`[Jobs] 归档旧日志: ${deleted.count} 条`)
+      }
+      
       // 清理 30 天前已关闭的客服会话
       const sessionDate = new Date()
       sessionDate.setDate(sessionDate.getDate() - 30)
@@ -27,6 +36,19 @@ export function startCleanupScheduler() {
       })
       if (sessions.count > 0) logger.info(`[Jobs] 清理旧会话: ${sessions.count} 条`)
 
+
+      // 归档 30 天前的抽奖记录
+      const drawDate = new Date()
+      drawDate.setDate(drawDate.getDate() - 30)
+      const oldDraws = await prisma.lotteryDraw.findMany({ where: { createdAt: { lt: drawDate } }, take: 10000 })
+      if (oldDraws.length > 0) {
+        await prisma.lotteryDrawArchive.createMany({
+          data: oldDraws.map(d => ({ ...d, id: undefined, archivedAt: new Date() })),
+          skipDuplicates: true,
+        })
+        const drawDeleted = await prisma.lotteryDraw.deleteMany({ where: { id: { in: oldDraws.map(d => d.id) } } })
+        logger.info(`[Jobs] 归档旧抽奖记录: ${drawDeleted.count} 条`)
+      }
       logger.debug('[Jobs] 定时清理完成')
     } catch (err) {
       logger.error('[Jobs] 清理任务失败:', err)
