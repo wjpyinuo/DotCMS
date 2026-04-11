@@ -51,10 +51,14 @@ COPY --from=builder /app/packages/db/prisma ./packages/db/prisma/
 
 RUN mkdir -p /app/uploads && chown -R api:api /app
 
+COPY apps/api/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
 USER api
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
   CMD wget -qO- http://localhost:3000/health || exit 1
 
-CMD ["node", "apps/api/dist/index.js"]
+ENTRYPOINT ["docker-entrypoint.sh"]
+CMD ["apps/api/dist/index.js"]
