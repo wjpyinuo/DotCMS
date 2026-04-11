@@ -1,6 +1,8 @@
 // 内容管理领域
 model Article {
   id           String    @id @default(dbgenerated("")) @db.VarChar(26)
+  tenantId     String    @default("") @db.VarChar(26)
+  tenant       Tenant?   @relation(fields: [tenantId], references: [id])
   title        String    @db.VarChar(200)
   slug         String    @unique @db.VarChar(200)
   excerpt      String    @default("") @db.Text
@@ -29,14 +31,13 @@ model Article {
 
   @@index([status])
   @@index([deletedAt])
+  @@index([tenantId])
   @@index([categoryId])
   @@index([authorId])
   @@index([slug])
   @@index([isTop, isRecommend])
   @@index([publishedAt])
-  // 复合索引：覆盖「已发布文章列表」查询 (WHERE deletedAt IS NULL AND status = 1 ORDER BY isTop DESC, publishedAt DESC)
   @@index([deletedAt, status, isTop, publishedAt])
-  // 复合索引：覆盖「按分类查询已发布文章」
   @@index([deletedAt, status, categoryId, createdAt])
   @@map("articles")
 }

@@ -34,6 +34,7 @@ import { httpCache } from './middleware/cache'
 import { sanitizeInput } from './middleware/sanitize'
 import { apiVersionMiddleware } from './middleware/api-version'
 import { auditLog } from './middleware/audit'
+import { tenantMiddleware, createTenantPrismaMiddleware } from './middleware/tenant'
 
 // ====== 服务 ======
 import { validateEnv } from './config/env'
@@ -99,6 +100,7 @@ container.registerInstance(Tokens.logger, logger)
 app.use('*', timing()) // [1] 计时：必须最先，后面中间件的耗时才准确
 app.use('*', sentryMiddleware()) // [2] Sentry：捕获后续所有异常
 app.use('*', requestId()) // [3] 请求 ID：后续中间件/logger 依赖 c.get('requestId')
+app.use('*', tenantMiddleware()) // [3.5] 租户解析：注入 tenantId 到上下文
 app.use('*', async (c, next) => {
   // [4] 日志上下文：绑定 requestId + IP 到 AsyncLocalStorage
   const reqId = c.get('requestId') || c.req.header('x-request-id') || ''

@@ -1,0 +1,25 @@
+// 多租户支持
+model Tenant {
+  id          String   @id @default(dbgenerated("")) @db.VarChar(26)
+  name        String   @db.VarChar(100)
+  slug        String   @unique @db.VarChar(50)
+  domain      String?  @unique @db.VarChar(200)
+  logo        String   @default("") @db.VarChar(500)
+  status      Int      @default(1)    // 0=disabled, 1=active
+  plan        String   @default("free") @db.VarChar(20) // free/pro/enterprise
+  maxUsers    Int      @default(5)
+  maxStorage  Int      @default(1073741824) // 1GB in bytes
+  settings    String   @default("{}") @db.Text // JSON
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  users   User[]
+  articles Article[]
+
+  @@index([slug])
+  @@index([domain])
+  @@index([status])
+  @@index([deletedAt])
+  @@map("tenants")
+}

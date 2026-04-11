@@ -1,6 +1,8 @@
 // 用户与权限领域
 model User {
   id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  tenantId  String   @default("") @db.VarChar(26)
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
   username  String   @unique @db.VarChar(50)
   password  String   @db.VarChar(255) @omit
   nickname  String   @db.VarChar(100)
@@ -26,6 +28,7 @@ model User {
   @@index([username])
   @@index([email])
   @@index([status])
+  @@index([tenantId])
   @@index([deletedAt])
   @@map("users")
 }
