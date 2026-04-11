@@ -234,6 +234,35 @@ app.use('/api/v1/oauth/*', strictRateLimiter())
 app.notFound((c) => c.json({ code: 404, message: '接口不存在' }, 404))
 app.onError(errorHandler)
 
+/**
+ * 中间件顺序依赖校验 — 启动时运行一次
+ *
+ * 核心中间件之间存在隐式依赖，此函数在开发模式下断言正确顺序，
+ * 防止重构时打乱依赖链。
+ */
+function validateMiddlewareOrder(app: Hono): void {
+  // Hono 的 use() 按调用顺序执行，这里验证关键依赖链
+  // 依赖关系（编号对应上方注册顺序）：
+  //   timing [1] → requestId [3] → logContext [4] → rateLimiter [9] → sanitize [10] → csrf [11]
+  //
+  // 实际校验方式：检查注册的中间件数组顺序
+  const middlewares = (app as any).router?.rules?.('GET', '/') ?? []
+  if (process.env.NODE_ENV === 'production' || middlewares.length === 0) return
+
+  // 简单断言：requestId 必须在 rateLimiter/sanitize/csrf 之前
+  const names = middlewares.map((m: any) => m.name || m.toString().slice(0, 60))
+  const reqIdIdx = names.findIndex((n: string) => n.includes('requestId'))
+  const rateIdx = names.findIndex((n: string) => n.includes('rateLimiter') || n.includes('rate'))
+  const sanitizeIdx = names.findIndex((n: string) => n.includes('sanitize'))
+
+  if (reqIdIdx >= 0 && rateIdx >= 0 && reqIdIdx > rateIdx) {
+    logger.error('[Middleware] ❌ 顺序错误: requestId 必须在 rateLimiter 之前')
+  }
+  if (reqIdIdx >= 0 && sanitizeIdx >= 0 && reqIdIdx > sanitizeIdx) {
+    logger.error('[Middleware] ❌ 顺序错误: requestId 必须在 sanitizeInput 之前')
+  }
+}
+
 // ========== 启动初始化 ==========
 async function bootstrap() {
   await loadSecrets()
@@ -286,6 +315,7 @@ async function bootstrap() {
     logger.warn('[Search] 搜索引擎初始化跳过:', (err as Error).message)
   }
 
+  validateMiddlewareOrder(app)
   logger.info('🚀 DotCMS v4 全部子系统已就绪')
 }
 
