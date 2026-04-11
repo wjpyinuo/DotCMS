@@ -21,6 +21,7 @@
     "db:seed": "pnpm --filter @dotcms/db seed",
     "db:studio": "pnpm --filter @dotcms/db studio",
     "admin:build": "pnpm --filter @dotcms/admin build",
+    "staging:verify": "bash scripts/staging-verify.sh",
     "docker:build": "docker compose build",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
