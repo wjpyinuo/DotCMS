@@ -22,6 +22,9 @@ const __dirname = path.dirname(__filename)
 // ====== Sentry ======
 import { initSentry, sentryMiddleware } from './services/sentry'
 
+// ====== OpenTelemetry ======
+import { otelMiddleware } from './services/otel'
+
 // ====== 手动注册路由（非标准路径或需特殊处理的） ======
 import { healthRoutes } from './routes/health'
 import { installRoutes } from './routes/install'
@@ -99,6 +102,7 @@ container.registerInstance(Tokens.logger, logger)
 // -- 全局中间件（所有请求） --
 app.use('*', timing()) // [1] 计时：必须最先，后面中间件的耗时才准确
 app.use('*', sentryMiddleware()) // [2] Sentry：捕获后续所有异常
+app.use('*', otelMiddleware()) // [2.5] OTel：分布式追踪（需在 Sentry 后，requestId 前）
 app.use('*', requestId()) // [3] 请求 ID：后续中间件/logger 依赖 c.get('requestId')
 app.use('*', tenantMiddleware()) // [3.5] 租户解析：注入 tenantId 到上下文
 app.use('*', async (c, next) => {
