@@ -36,6 +36,24 @@ mysql:
   enabled: true
   image: mysql:8.4
   storage: 10Gi
+  replication:
+    enabled: false
+    master:
+      serverId: 1
+      storage: 10Gi
+    slave:
+      replicas: 2
+      serverIdBase: 2
+      storage: 10Gi
+    replUser: repl
+  proxysql:
+    enabled: false
+    image: proxysql/proxysql:2.6
+    writePort: 6033
+    readPort: 6034
+    resources:
+      limits:
+        memory: 128Mi
   resources:
     limits:
       memory: 512Mi

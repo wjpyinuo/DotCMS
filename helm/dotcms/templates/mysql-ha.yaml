@@ -1,0 +1,283 @@
+{{- if and .Values.mysql.enabled .Values.mysql.replication.enabled }}
+# ========== MySQL Master StatefulSet ==========
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-mysql-master
+  labels:
+    app: mysql-master
+    release: {{ .Release.Name }}
+    role: master
+spec:
+  serviceName: {{ .Release.Name }}-mysql-master
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mysql-master
+      release: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app: mysql-master
+        release: {{ .Release.Name }}
+        role: master
+    spec:
+      containers:
+        - name: mysql
+          image: {{ .Values.mysql.image }}
+          ports:
+            - containerPort: 3306
+              name: mysql
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-secrets
+                  key: MYSQL_ROOT_PASSWORD
+            - name: MYSQL_DATABASE
+              value: cms
+            - name: MYSQL_USER
+              value: dotcms
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-secrets
+                  key: MYSQL_PASSWORD
+          command:
+            - bash
+            - -c
+            - |
+              cat > /etc/mysql/conf.d/master.cnf <<EOF
+              [mysqld]
+              server-id={{ .Values.mysql.replication.master.serverId }}
+              log-bin=mysql-bin
+              binlog-format=ROW
+              gtid-mode=ON
+              enforce-gtid-consistency=ON
+              character-set-server=utf8mb4
+              collation-server=utf8mb4_unicode_ci
+              EOF
+              docker-entrypoint.sh mysqld
+          volumeMounts:
+            - name: mysql-data
+              mountPath: /var/lib/mysql
+          resources:
+            {{- toYaml .Values.mysql.resources | nindent 12 }}
+          livenessProbe:
+            exec:
+              command: ["mysqladmin", "ping", "-h", "localhost"]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            exec:
+              command: ["mysqladmin", "ping", "-h", "localhost"]
+            initialDelaySeconds: 10
+            periodSeconds: 5
+  volumeClaimTemplates:
+    - metadata:
+        name: mysql-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.mysql.replication.master.storage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-mysql-master
+  labels:
+    app: mysql-master
+    role: master
+spec:
+  ports:
+    - port: 3306
+      targetPort: mysql
+  selector:
+    app: mysql-master
+    release: {{ .Release.Name }}
+  clusterIP: None
+---
+# ========== MySQL Slave StatefulSet ==========
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-mysql-slave
+  labels:
+    app: mysql-slave
+    release: {{ .Release.Name }}
+    role: slave
+spec:
+  serviceName: {{ .Release.Name }}-mysql-slave
+  replicas: {{ .Values.mysql.replication.slave.replicas }}
+  selector:
+    matchLabels:
+      app: mysql-slave
+      release: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app: mysql-slave
+        release: {{ .Release.Name }}
+        role: slave
+    spec:
+      initContainers:
+        - name: wait-for-master
+          image: {{ .Values.mysql.image }}
+          command:
+            - bash
+            - -c
+            - |
+              until mysql -h {{ .Release.Name }}-mysql-master -u root -p"$MYSQL_ROOT_PASSWORD" -e "SELECT 1" 2>/dev/null; do
+                echo "Waiting for master..."
+                sleep 5
+              done
+              echo "Master is ready"
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-secrets
+                  key: MYSQL_ROOT_PASSWORD
+      containers:
+        - name: mysql
+          image: {{ .Values.mysql.image }}
+          ports:
+            - containerPort: 3306
+              name: mysql
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-secrets
+                  key: MYSQL_ROOT_PASSWORD
+            - name: MASTER_HOST
+              value: {{ .Release.Name }}-mysql-master
+            - name: REPL_USER
+              value: {{ .Values.mysql.replication.replUser }}
+          command:
+            - bash
+            - -c
+            - |
+              # 动态获取 server-id（基于 pod 序号）
+              SERVER_ID=$(({{ .Values.mysql.replication.slave.serverIdBase }} + ${HOSTNAME##*-}))
+              cat > /etc/mysql/conf.d/slave.cnf <<EOF
+              [mysqld]
+              server-id=${SERVER_ID}
+              gtid-mode=ON
+              enforce-gtid-consistency=ON
+              read-only=ON
+              super-read-only=ON
+              character-set-server=utf8mb4
+              collation-server=utf8mb4_unicode_ci
+              EOF
+              # 启动 MySQL
+              docker-entrypoint.sh mysqld &
+              MYSQL_PID=$!
+              # 等待 MySQL 就绪
+              until mysql -h localhost -u root -p"$MYSQL_ROOT_PASSWORD" -e "SELECT 1" 2>/dev/null; do
+                sleep 2
+              done
+              # 配置复制
+              mysql -h localhost -u root -p"$MYSQL_ROOT_PASSWORD" <<EOSQL
+              STOP SLAVE;
+              CHANGE MASTER TO
+                MASTER_HOST='${MASTER_HOST}',
+                MASTER_USER='${REPL_USER}',
+                MASTER_PASSWORD='$(cat /run/secrets/mysql_repl_password 2>/dev/null || echo "${MYSQL_ROOT_PASSWORD}")',
+                MASTER_AUTO_POSITION=1;
+              START SLAVE;
+              EOSQL
+              echo "Replication configured for server-id=${SERVER_ID}"
+              wait ${MYSQL_PID}
+          volumeMounts:
+            - name: mysql-data
+              mountPath: /var/lib/mysql
+          resources:
+            {{- toYaml .Values.mysql.resources | nindent 12 }}
+          livenessProbe:
+            exec:
+              command: ["mysqladmin", "ping", "-h", "localhost"]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            exec:
+              command: ["mysqladmin", "ping", "-h", "localhost"]
+            initialDelaySeconds: 10
+            periodSeconds: 5
+  volumeClaimTemplates:
+    - metadata:
+        name: mysql-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.mysql.replication.slave.storage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-mysql-slave
+  labels:
+    app: mysql-slave
+    role: slave
+spec:
+  ports:
+    - port: 3306
+      targetPort: mysql
+  selector:
+    app: mysql-slave
+    release: {{ .Release.Name }}
+  clusterIP: None
+{{- end }}
+---
+{{- if and .Values.mysql.enabled .Values.mysql.proxysql.enabled }}
+# ========== ProxySQL ==========
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-proxysql
+  labels:
+    app: proxysql
+    release: {{ .Release.Name }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: proxysql
+      release: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app: proxysql
+        release: {{ .Release.Name }}
+    spec:
+      containers:
+        - name: proxysql
+          image: {{ .Values.mysql.proxysql.image }}
+          ports:
+            - containerPort: {{ .Values.mysql.proxysql.writePort }}
+              name: mysql-write
+            - containerPort: {{ .Values.mysql.proxysql.readPort }}
+              name: mysql-read
+            - containerPort: 6032
+              name: admin
+          resources:
+            {{- toYaml .Values.mysql.proxysql.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-proxysql
+spec:
+  ports:
+    - port: {{ .Values.mysql.proxysql.writePort }}
+      targetPort: mysql-write
+      name: write
+    - port: {{ .Values.mysql.proxysql.readPort }}
+      targetPort: mysql-read
+      name: read
+  selector:
+    app: proxysql
+    release: {{ .Release.Name }}
+{{- end }}
