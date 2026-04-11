@@ -32,7 +32,7 @@ vi.mock('@dotcms/db', () => {
     form: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
     formSubmission: { findMany: vi.fn(), create: vi.fn(), count: vi.fn() },
     media: { findMany: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(), count: vi.fn() },
-    config: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn() },
+    config: { findFirst: vi.fn(), findMany: vi.fn(), upsert: vi.fn() },
     operationLog: { findMany: vi.fn(), create: vi.fn(), count: vi.fn() },
     navigation: { findMany: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
     lotteryActivity: { findMany: vi.fn(), create: vi.fn() },

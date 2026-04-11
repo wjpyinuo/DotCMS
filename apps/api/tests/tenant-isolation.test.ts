@@ -24,7 +24,7 @@ function createTestTenantMiddleware(currentTenantId: string) {
   return async (params: any, next: any) => {
     if (!tenantModels.includes(params.model)) return next(params)
 
-    if (['findMany', 'findFirst', 'findUnique', 'count', 'aggregate', 'groupBy'].includes(params.action)) {
+    if (['findMany', 'findFirst', 'findFirst', 'count', 'aggregate', 'groupBy'].includes(params.action)) {
       params.args = params.args || {}
       params.args.where = { ...params.args.where, tenantId: currentTenantId }
     }
@@ -161,9 +161,9 @@ describe('多租户数据隔离', () => {
       expect(categories[0].id).toBe(categoryIdB)
     })
 
-    it('租户A查询 findUnique 也自动注入 tenantId', async () => {
+    it('租户A查询 findFirst 也自动注入 tenantId', async () => {
       // 用租户B的 ID 在租户A上下文中查询 → 应该查不到
-      const article = await prismaA.article.findUnique({
+      const article = await prismaA.article.findFirst({
         where: { id: articleIdB },
       })
       expect(article).toBeNull()
@@ -204,7 +204,7 @@ describe('多租户数据隔离', () => {
       expect(result.count).toBe(0) // 0 行受影响
 
       // 验证租户B的文章未被修改
-      const articleB = await prismaB.article.findUnique({
+      const articleB = await prismaB.article.findFirst({
         where: { id: articleIdB },
       })
       expect(articleB?.title).toBe('租户B的文章')
@@ -217,7 +217,7 @@ describe('多租户数据隔离', () => {
       expect(result.count).toBe(0)
 
       // 验证租户B的文章仍在
-      const articleB = await prismaB.article.findUnique({
+      const articleB = await prismaB.article.findFirst({
         where: { id: articleIdB },
       })
       expect(articleB).not.toBeNull()

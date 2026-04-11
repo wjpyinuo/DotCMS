@@ -10,7 +10,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const prismaMock = {
   article: {
     create: vi.fn(),
-    findUnique: vi.fn(),
+    findFirst: vi.fn(),
     findMany: vi.fn(),
     count: vi.fn(),
     update: vi.fn(),
@@ -75,9 +75,7 @@ describe('ArticleService 集成测试', () => {
     })
 
     it('标题为空时抛出验证错误', async () => {
-      await expect(
-        articleService.create({ title: '', content: '<p>test</p>' }, 'user-1'),
-      ).rejects.toThrow()
+      await expect(articleService.create({ title: '', content: '<p>test</p>' }, 'user-1')).rejects.toThrow()
     })
 
     it('带标签创建文章', async () => {
@@ -164,7 +162,7 @@ describe('ArticleService 集成测试', () => {
     })
 
     it('获取单篇文章', async () => {
-      prismaMock.article.findUnique.mockResolvedValue(mockArticle)
+      prismaMock.article.findFirst.mockResolvedValue(mockArticle)
 
       const result = await articleService.getById('01HQX7Y8Z9A0B1C2D3E4F5G6H7')
 
@@ -173,7 +171,7 @@ describe('ArticleService 集成测试', () => {
     })
 
     it('文章不存在时抛出 404', async () => {
-      prismaMock.article.findUnique.mockResolvedValue(null)
+      prismaMock.article.findFirst.mockResolvedValue(null)
 
       await expect(articleService.getById('non-existent')).rejects.toThrow(AppError)
     })
@@ -181,7 +179,7 @@ describe('ArticleService 集成测试', () => {
 
   describe('更新文章', () => {
     it('成功更新文章标题', async () => {
-      prismaMock.article.findUnique.mockResolvedValue(mockArticle)
+      prismaMock.article.findFirst.mockResolvedValue(mockArticle)
       prismaMock.article.update.mockResolvedValue({ ...mockArticle, title: '新标题' })
       prismaMock.articleTag.deleteMany.mockResolvedValue({ count: 0 })
       prismaMock.articleTag.createMany.mockResolvedValue({ count: 0 })
@@ -193,7 +191,7 @@ describe('ArticleService 集成测试', () => {
     })
 
     it('文章不存在时更新失败', async () => {
-      prismaMock.article.findUnique.mockResolvedValue(null)
+      prismaMock.article.findFirst.mockResolvedValue(null)
 
       await expect(articleService.update('non-existent', { title: 'x' })).rejects.toThrow(AppError)
     })
@@ -201,7 +199,7 @@ describe('ArticleService 集成测试', () => {
 
   describe('软删除与恢复', () => {
     it('软删除文章', async () => {
-      prismaMock.article.findUnique.mockResolvedValue(mockArticle)
+      prismaMock.article.findFirst.mockResolvedValue(mockArticle)
       prismaMock.article.update.mockResolvedValue({ ...mockArticle, deletedAt: new Date() })
 
       await articleService.softDelete('01HQX7Y8Z9A0B1C2D3E4F5G6H7')
@@ -214,7 +212,7 @@ describe('ArticleService 集成测试', () => {
     })
 
     it('恢复已删除文章', async () => {
-      prismaMock.article.findUnique.mockResolvedValue({ ...mockArticle, deletedAt: new Date() })
+      prismaMock.article.findFirst.mockResolvedValue({ ...mockArticle, deletedAt: new Date() })
       prismaMock.article.update.mockResolvedValue({ ...mockArticle, deletedAt: null })
 
       await articleService.restore('01HQX7Y8Z9A0B1C2D3E4F5G6H7')
