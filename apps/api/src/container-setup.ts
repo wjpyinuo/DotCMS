@@ -219,10 +219,39 @@ export function setupContainer(): void {
  *
  * 用法：
  *   import { getService } from '../../container-setup'
- *   const articleService = getService('articleService')
+ *   const articleService = getService('articleService')  // 自动推断类型
  */
-export function getService<T>(token: ServiceToken): T {
-  return container.resolve<T>(Tokens[token])
+/** 服务令牌 → 实例类型映射（类型安全） */
+export interface ServiceMap {
+  articleService: typeof articleService
+  authService: typeof authService
+  categoryService: typeof categoryService
+  commentService: typeof commentService
+  configService: typeof configService
+  customerServiceSvc: typeof customerServiceSvc
+  customModelService: typeof customModelService
+  dashboardService: typeof dashboardService
+  formService: typeof formService
+  inquiryService: typeof inquiryService
+  linkService: typeof linkService
+  logService: typeof logService
+  lotteryService: typeof lotteryService
+  mediaService: typeof mediaService
+  memberService: typeof memberService
+  navigationService: typeof navigationService
+  pageService: typeof pageService
+  productAttrService: typeof productAttrService
+  revisionService: typeof revisionService
+  roleService: typeof roleService
+  seoService: typeof seoService
+  skuService: typeof skuService
+  systemService: typeof systemService
+  tagService: typeof tagService
+  [key: string]: unknown
+}
+
+export function getService<K extends ServiceToken>(token: K): ServiceMap[K] {
+  return container.resolve<ServiceMap[K]>(Tokens[token])
 }
 
 /**

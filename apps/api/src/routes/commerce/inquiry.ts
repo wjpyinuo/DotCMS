@@ -3,7 +3,7 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { authGuard, optionalAuth, requirePermission } from '../middleware/auth'
 import { getService } from '../../container-setup'
-const inquiryService = getService<any>('inquiryService')
+const inquiryService = getService('inquiryService')
 
 export const inquiryRoutes = new Hono()
   .post('/', optionalAuth, zValidator('json', z.object({

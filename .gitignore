@@ -49,3 +49,6 @@ ANALYSIS-*.md
 FIX-REPORT-*.md
 FIXLOG.md
 .stryker-tmp/
+
+# Prisma generated client (rebuild with pnpm db:generate)
+packages/db/prisma/generated/

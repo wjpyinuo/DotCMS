@@ -3,7 +3,7 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { authGuard, requirePermission } from '../middleware/auth'
 import { getService } from '../../container-setup'
-const linkService = getService<any>('linkService')
+const linkService = getService('linkService')
 
 export const linkRoutes = new Hono()
   .get('/', async (c) => {

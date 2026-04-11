@@ -3,7 +3,7 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { authGuard, requirePermission } from '../middleware/auth'
 import { getService } from '../../container-setup'
-const formService = getService<any>('formService')
+const formService = getService('formService')
 
 export const formRoutes = new Hono()
   .get('/', authGuard, requirePermission('form:manage'), async (c) => {

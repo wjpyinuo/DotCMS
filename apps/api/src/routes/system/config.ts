@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { authGuard, requirePermission } from '../middleware/auth'
 import { getService } from '../../container-setup'
-const configService = getService<any>('configService')
+const configService = getService('configService')
 
 export const configRoutes = new Hono()
   .get('/', authGuard, async (c) => {

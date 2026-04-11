@@ -8,7 +8,7 @@ import { zValidator } from '@hono/zod-validator'
 import { createArticleSchema, updateArticleSchema, articleQuerySchema, uuidParamSchema } from '@dotcms/shared/schemas'
 import { authGuard, optionalAuth, requirePermission } from '../../middleware/auth'
 import { getService } from '../../container-setup'
-const articleService = getService<any>('articleService')
+const articleService = getService('articleService')
 import type { ApiResponse, PaginatedResponse, Article } from '@dotcms/shared'
 import { z } from 'zod'
 

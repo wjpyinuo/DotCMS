@@ -11,7 +11,7 @@ import { authGuard, getSecret } from "../middleware/auth"
 import { setAuthCookies, clearAuthCookies, getCookie, generateDeviceFingerprint } from "../services/auth-cookies"
 import { strictRateLimiter } from "../middleware/rate-limit"
 import { getService } from '../../container-setup'
-const authService = getService<any>('authService')
+const authService = getService('authService')
 import { AppError } from "../utils/errors"
 import type { ApiResponse, LoginResponse } from "@dotcms/shared"
 

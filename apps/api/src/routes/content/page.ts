@@ -3,7 +3,7 @@ import { zValidator } from '@hono/zod-validator'
 import { createPageSchema, uuidParamSchema, paginationSchema } from '@dotcms/shared/schemas'
 import { authGuard, optionalAuth, requirePermission } from '../middleware/auth'
 import { getService } from '../../container-setup'
-const pageService = getService<any>('pageService')
+const pageService = getService('pageService')
 
 export const pageRoutes = new Hono()
   .get('/', optionalAuth, zValidator('query', paginationSchema), async (c) => {
