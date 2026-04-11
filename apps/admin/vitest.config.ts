@@ -11,6 +11,11 @@ export default defineConfig({
       reporter: ['text', 'lcov'],
       include: ['src/**/*.vue', 'src/**/*.ts'],
       exclude: ['src/**/*.d.ts', 'src/main.ts'],
+      thresholds: {
+        lines: 70,
+        branches: 70,
+        functions: 70,
+      },
     },
   },
 })

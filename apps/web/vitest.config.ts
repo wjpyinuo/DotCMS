@@ -7,6 +7,11 @@ export default defineConfig({
     include: ['**/*.{test,spec}.{ts,tsx}'],
     coverage: {
       reporter: ['text', 'lcov'],
+      thresholds: {
+        lines: 70,
+        branches: 70,
+        functions: 70,
+      },
     },
   },
 })
