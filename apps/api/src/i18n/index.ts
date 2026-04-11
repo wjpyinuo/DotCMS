@@ -21,9 +21,16 @@ const EN_US: Record<string, string> = {
   'common.success': 'Success', 'common.error': 'Error', 'common.not_found': 'Not found',
   'common.unauthorized': 'Unauthorized', 'common.forbidden': 'Forbidden',
   'common.server_error': 'Internal server error', 'common.too_many_requests': 'Too many requests',
-  'auth.login_success': 'Login successful', 'auth.login_failed': 'Invalid credentials',
-  'article.created': 'Article created', 'article.deleted': 'Article deleted',
-  'page.not_found': 'Page not found',
+  'auth.login_success': 'Login successful', 'auth.login_failed': 'Invalid username or password',
+  'auth.register_success': 'Registration successful', 'auth.register_disabled': 'Registration is disabled',
+  'auth.user_exists': 'Username or email already exists', 'auth.token_expired': 'Token expired',
+  'article.created': 'Article created', 'article.updated': 'Article updated',
+  'article.deleted': 'Article deleted', 'article.not_found': 'Article not found',
+  'category.created': 'Category created', 'category.deleted': 'Category deleted',
+  'member.checkin_success': 'Check-in successful', 'member.checkin_done': 'Already checked in today',
+  'inquiry.created': 'Inquiry submitted', 'comment.created': 'Comment submitted',
+  'media.uploaded': 'Upload successful', 'config.saved': 'Configuration saved',
+  'page.not_found': 'Page not found', 'domain.unauthorized': 'Domain not authorized',
 }
 
 const LANGUAGES: Record<string, Record<string, string>> = { 'zh-CN': ZH_CN, 'en-US': EN_US }
