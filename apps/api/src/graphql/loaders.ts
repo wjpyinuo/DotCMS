@@ -189,6 +189,54 @@ export function createLoaders() {
     categoryArticleCount: categoryArticleCountLoader,
     productCategory: productCategoryLoader,
     productSkus: productSkusLoader,
+
+    // ---- 新增: 评论回复 DataLoader ----
+    commentReplies: new DataLoader<string, { id: string; nickname: string; content: string; status: number; createdAt: Date }[]>(
+      async (parentIds) => {
+        const replies = await prisma.comment.findMany({
+          where: { parentId: { in: [...parentIds] }, status: 1 },
+          orderBy: { createdAt: 'asc' },
+        })
+        const grouped = new Map<string, typeof replies>()
+        for (const reply of replies) {
+          const key = reply.parentId ?? ''
+          if (!grouped.has(key)) grouped.set(key, [])
+          grouped.get(key)!.push(reply)
+        }
+        return parentIds.map((id) => grouped.get(id) ?? [])
+      },
+      { cache: true },
+    ),
+
+    // ---- 新增: 客服消息 DataLoader ----
+    sessionMessages: new DataLoader<string, { id: string; sender: string; content: string; createdAt: Date }[]>(
+      async (sessionIds) => {
+        const messages = await prisma.customerServiceMessage.findMany({
+          where: { sessionId: { in: [...sessionIds] } },
+          orderBy: { createdAt: 'asc' },
+        })
+        const grouped = new Map<string, typeof messages>()
+        for (const msg of messages) {
+          if (!grouped.has(msg.sessionId)) grouped.set(msg.sessionId, [])
+          grouped.get(msg.sessionId)!.push(msg)
+        }
+        return sessionIds.map((id) => grouped.get(id) ?? [])
+      },
+      { cache: true },
+    ),
+
+    // ---- 新增: 文章作者批量加载 (带完整信息) ----
+    articleFullAuthor: new DataLoader<string, { id: string; nickname: string; avatar: string; username: string } | null>(
+      async (ids) => {
+        const users = await prisma.user.findMany({
+          where: { id: { in: [...ids] } },
+          select: { id: true, nickname: true, avatar: true, username: true },
+        })
+        const map = new Map(users.map((u) => [u.id, u]))
+        return ids.map((id) => map.get(id) ?? null)
+      },
+      { cache: true },
+    ),
   }
 }
 
