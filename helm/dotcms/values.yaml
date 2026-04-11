@@ -1,0 +1,83 @@
+# DotCMS Helm Values
+replicaCount: 1
+
+api:
+  image:
+    repository: ghcr.io/wjpyinuo/dotcms-api
+    tag: latest
+  replicas: 2
+  resources:
+    requests:
+      memory: 256Mi
+      cpu: 250m
+    limits:
+      memory: 512Mi
+      cpu: "1"
+
+web:
+  image:
+    repository: ghcr.io/wjpyinuo/dotcms-web
+    tag: latest
+  replicas: 1
+  resources:
+    limits:
+      memory: 256Mi
+
+admin:
+  image:
+    repository: ghcr.io/wjpyinuo/dotcms-admin
+    tag: latest
+  replicas: 1
+  resources:
+    limits:
+      memory: 128Mi
+
+mysql:
+  enabled: true
+  image: mysql:8.4
+  storage: 10Gi
+  resources:
+    limits:
+      memory: 512Mi
+
+redis:
+  enabled: true
+  image: redis:7-alpine
+  sentinel:
+    enabled: true
+    replicas: 3
+  resources:
+    limits:
+      memory: 192Mi
+
+meilisearch:
+  enabled: true
+  image: getmeili/meilisearch:v1.13
+  storage: 5Gi
+  resources:
+    limits:
+      memory: 256Mi
+
+ingress:
+  enabled: true
+  className: nginx
+  host: dotcms.example.com
+  tls:
+    enabled: true
+    secretName: dotcms-tls
+
+secrets:
+  mysqlRootPassword: ""
+  mysqlPassword: ""
+  redisPassword: ""
+  jwtSecret: ""
+
+env:
+  NODE_ENV: production
+  MEILI_MASTER_KEY: dotcms-search-key
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPU: 70
