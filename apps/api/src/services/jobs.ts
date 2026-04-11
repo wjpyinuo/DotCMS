@@ -1,5 +1,5 @@
 import { syncViewCounts } from './views-sync'
-import { prisma } from '@dotcms/db'
+import { prisma } from '../utils/prisma-client'
 /**
  * 定时清理调度器
  */

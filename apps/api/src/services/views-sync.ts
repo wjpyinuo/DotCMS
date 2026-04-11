@@ -2,7 +2,7 @@
  * 浏览量定时同步 — Redis buffer → MySQL
  * 每 5 分钟批量将 Redis 中的浏览量增量写回 article.viewCount
  */
-import { prisma } from '@dotcms/db'
+import { prisma } from '../utils/prisma-client'
 import { getRedisClient } from './cache'
 import { logger } from '../utils/logger'
 

@@ -6,7 +6,7 @@
  *
  * 路由: POST /api/v1/workflow/submit, POST /api/v1/workflow/approve, POST /api/v1/workflow/reject
  */
-import { prisma } from '@dotcms/db'
+import { prisma } from '../utils/prisma-client'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { zValidator } from '@hono/zod-validator'

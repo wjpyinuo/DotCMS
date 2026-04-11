@@ -6,7 +6,7 @@
  */
 import { Hono } from 'hono'
 import { authGuard, requirePermission } from '../middleware/auth'
-import { prisma } from '@dotcms/db'
+import { prisma } from '../utils/prisma-client'
 import { logger } from '../utils/logger'
 import { AppError } from '../utils/errors'
 

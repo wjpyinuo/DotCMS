@@ -10,7 +10,7 @@
  */
 import { Hono } from 'hono'
 import { buildSchema, graphql, type GraphQLSchema } from 'graphql'
-import { prisma } from '@dotcms/db'
+import { prisma } from '../utils/prisma-client'
 import { logger } from '../utils/logger'
 
 // ========== Schema 定义 ==========

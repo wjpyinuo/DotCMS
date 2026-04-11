@@ -14,7 +14,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { zValidator } from '@hono/zod-validator'
-import { prisma } from '@dotcms/db'
+import { prisma } from '../utils/prisma-client'
 import { authGuard, requirePermission } from '../middleware/auth'
 import { getLoadedPlugins, loadPlugins } from './plugin-loader'
 import { logger } from '../utils/logger'

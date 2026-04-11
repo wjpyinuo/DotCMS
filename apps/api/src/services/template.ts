@@ -1,4 +1,4 @@
-import { prisma } from '@dotcms/db'
+import { prisma } from '../utils/prisma-client'
 /**
  * SEO 辅助路由 — Sitemap + Robots.txt
  */
