@@ -97,7 +97,9 @@ function defaultKeyGenerator(c: Context): string {
     if (user?.id) {
       return `uid:${user.id}:${ip}`
     }
-  } catch { /* 未认证，降级 */ }
+  } catch {
+    /* 未认证，降级 */
+  }
 
   const ua = c.req.header('user-agent') || ''
   // UA 哈希取前 16 字符做区分
@@ -111,7 +113,9 @@ function getRedis(): RedisClient | null {
   try {
     const redis = getRedisClient()
     if (redis && redis.status === 'ready') return redis
-  } catch { /* Redis 未初始化或不可用 */ }
+  } catch {
+    /* Redis 未初始化或不可用 */
+  }
   return null
 }
 
@@ -179,6 +183,26 @@ export function rateLimiter(opts: RateLimitOptions = { windowMs: 15 * 60 * 1000,
     c.header('X-RateLimit-Remaining', String(opts.max - entry.count))
     await next()
   }
+}
+
+/**
+ * 租户级限流 — 防止单个租户耗尽共享资源
+ * 按 tenantId 分桶，每租户每分钟最多 N 次请求
+ *
+ * 与全局 rateLimiter 叠加使用：
+ *   - 全局限流：防止单 IP 攻击
+ *   - 租户限流：防止租户间互相影响
+ */
+export function tenantRateLimiter(maxPerMinute = 200) {
+  return rateLimiter({
+    windowMs: 60 * 1000,
+    max: maxPerMinute,
+    prefix: 'tenant',
+    keyGenerator: (c: Context) => {
+      const tenantId = (c.get as any)('tenantId') || 'default'
+      return `tenant:${tenantId}`
+    },
+  })
 }
 
 /**

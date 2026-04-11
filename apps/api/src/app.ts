@@ -31,7 +31,7 @@ import { installRoutes } from './routes/install'
 
 // ====== 中间件 ======
 import { errorHandler } from './middleware/error'
-import { rateLimiter, strictRateLimiter } from './middleware/rate-limit'
+import { rateLimiter, strictRateLimiter, tenantRateLimiter } from './middleware/rate-limit'
 import { csrfGuard, csrfTokenEndpoint } from './middleware/csrf'
 import { httpCache } from './middleware/cache'
 import { sanitizeInput } from './middleware/sanitize'
@@ -194,6 +194,7 @@ app.use('*', async (c, next) => {
 })
 
 app.use('/api/*', rateLimiter()) // [9]  限流：最先拦截过量请求（依赖 requestId+IP）
+app.use('/api/*', tenantRateLimiter()) // [9.5] 租户限流：防止租户间互相影响
 app.use('/api/*', sanitizeInput) // [10] XSS 检测：query/header 参数检测
 app.use('/api/*', csrfGuard()) // [11] CSRF：状态变更请求必须携带有效 token
 app.use('/api/*', httpCache()) // [12] 缓存：设置 ETag/Cache-Control 头

@@ -58,8 +58,18 @@ function audit(entry: Omit<AuditEntry, 'timestamp'>) {
   if (auditLog.length > MAX_AUDIT_ENTRIES) auditLog.shift()
 
   // 输出到结构化日志
-  const level = entry.event === 'error' || entry.event === 'timeout' || entry.event === 'memory_exceeded' || entry.event === 'blocked_module' ? 'warn' : 'info'
-  logger[level](`[Sandbox:${entry.plugin}] ${entry.event}`, { detail: entry.detail, durationMs: entry.durationMs, heapUsed: entry.heapUsed })
+  const level =
+    entry.event === 'error' ||
+    entry.event === 'timeout' ||
+    entry.event === 'memory_exceeded' ||
+    entry.event === 'blocked_module'
+      ? 'warn'
+      : 'info'
+  logger[level](`[Sandbox:${entry.plugin}] ${entry.event}`, {
+    detail: entry.detail,
+    durationMs: entry.durationMs,
+    heapUsed: entry.heapUsed,
+  })
 }
 
 /** 获取审计日志（最近 N 条） */
@@ -69,6 +79,21 @@ export function getAuditLog(count = 100): AuditEntry[] {
 
 /**
  * 创建安全的 VM 沙箱上下文
+ *
+ * ⚠️ node:vm 安全限制说明：
+ * node:vm 不是安全边界。攻击者可能通过以下方式逃逸：
+ *   - constructor.constructor('return this')() 获取主进程 global
+ *   - __proto__ 链条访问
+ *   - Proxy 陷阱
+ *
+ * 当前防御：
+ *   - 白名单模块策略（不暴露危险模块）
+ *   - 超时控制
+ *   - 内存监控
+ *   - 原型冻结（冻结 Object.prototype 等关键原型）
+ *
+ * 如果插件来源不可信，建议升级到 Worker Threads 进程隔离。
+ * 参见: https://nodejs.org/api/vm.html#vm-executing-javascript
  */
 export function createSandboxContext(pluginDir: string, extraModules?: Record<string, unknown>): vm.Context {
   const modules = { ...SAFE_MODULES, ...extraModules }
@@ -76,7 +101,20 @@ export function createSandboxContext(pluginDir: string, extraModules?: Record<st
 
   const sandboxRequire = (id: string) => {
     // 检查是否为禁止模块
-    const blockedPatterns = ['child_process', 'fs', 'net', 'http', 'https', 'dgram', 'tls', 'dns', 'os', 'cluster', 'vm', 'worker_threads']
+    const blockedPatterns = [
+      'child_process',
+      'fs',
+      'net',
+      'http',
+      'https',
+      'dgram',
+      'tls',
+      'dns',
+      'os',
+      'cluster',
+      'vm',
+      'worker_threads',
+    ]
     if (blockedPatterns.some((p) => id.includes(p))) {
       audit({ plugin: pluginName, event: 'blocked_module', detail: `尝试加载禁止模块: ${id}` })
       throw new Error(`[Sandbox] 模块 "${id}" 被安全策略禁止`)
@@ -107,9 +145,34 @@ export function createSandboxContext(pluginDir: string, extraModules?: Record<st
     JSON,
     Math,
     Date,
-    Array, Object, String, Number, Boolean, RegExp, Error, Map, Set,
+    Array,
+    Object,
+    String,
+    Number,
+    Boolean,
+    RegExp,
+    Error,
+    Map,
+    Set,
     // 不暴露: process, global, globalThis, __dirname, __filename, Buffer, fetch, XMLHttpRequest
   })
+
+  // 原型冻结：防止 constructor.constructor 逃逸
+  try {
+    vm.runInContext(
+      `
+      try { Object.freeze(Object.prototype) } catch(e) {}
+      try { Object.freeze(Function.prototype) } catch(e) {}
+      try { Object.freeze(Array.prototype) } catch(e) {}
+      try { Object.freeze(String.prototype) } catch(e) {}
+    `,
+      ctx,
+    )
+  } catch {
+    // 冻结失败不影响运行（仅降级保护）
+  }
+
+  return ctx
 }
 
 /**
@@ -134,7 +197,13 @@ export function executeInSandbox(code: string, pluginDir: string, opts: SandboxO
     // 内存检查：如果进程堆内存超过阈值，发出警告
     const maxHeap = opts.maxHeapSize ?? DEFAULT_MAX_HEAP
     if (heapUsed > maxHeap) {
-      audit({ plugin: pluginName, event: 'memory_exceeded', detail: `heapUsed=${heapUsed} > max=${maxHeap}`, durationMs, heapUsed })
+      audit({
+        plugin: pluginName,
+        event: 'memory_exceeded',
+        detail: `heapUsed=${heapUsed} > max=${maxHeap}`,
+        durationMs,
+        heapUsed,
+      })
       logger.warn(`[Sandbox:${pluginName}] 内存超限: ${(heapUsed / 1024 / 1024).toFixed(1)}MB`)
     }
 
