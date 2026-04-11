@@ -49,7 +49,7 @@ import { metricsRoutes, recordRequest } from './services/metrics'
 import { graphqlRoutes } from './services/graphql'
 
 // ====== DI 容器 ======
-import { container, setupContainer, Tokens } from './container-setup'
+import { container, setupContainer, createRequestScope, Tokens } from './container-setup'
 import { prisma } from '@dotcms/db'
 
 // ====== 路由注册 ======
@@ -173,6 +173,17 @@ app.use('/api/*', async (c, next) => {
 })
 
 // ========== API 级中间件（/api/*）==========
+// ========== 请求级 DI 作用域 ==========
+app.use('*', async (c, next) => {
+  const scope = createRequestScope()
+  c.set('scope', scope)
+  try {
+    await next()
+  } finally {
+    scope.clearScope()
+  }
+})
+
 app.use('/api/*', rateLimiter()) // [9]  限流：最先拦截过量请求（依赖 requestId+IP）
 app.use('/api/*', sanitizeInput) // [10] XSS 检测：query/header 参数检测
 app.use('/api/*', csrfGuard()) // [11] CSRF：状态变更请求必须携带有效 token
