@@ -23,6 +23,7 @@
     "admin:build": "pnpm --filter @dotcms/admin build",
     "staging:verify": "bash scripts/staging-verify.sh",
     "deps:check": "bash scripts/check-deps.sh",
+    "trivy:local": "bash scripts/trivy-local.sh",
     "docker:build": "docker compose build",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
