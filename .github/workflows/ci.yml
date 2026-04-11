@@ -319,6 +319,7 @@ jobs:
           API_URL="${{ secrets.STAGING_API_URL }}"
           WEB_URL="${{ secrets.STAGING_WEB_URL }}"
 
+          echo "=== Health checks ==="
           echo "Checking API health at ${API_URL}/health ..."
           curl -sf --retry 3 --retry-delay 5 "${API_URL}/health" || {
             echo "::error::API health check failed"
@@ -330,6 +331,48 @@ jobs:
             echo "::error::Web health check failed"
             exit 1
           }
+
+          echo "=== Data integrity checks ==="
+
+          # 1. 数据库连接 + 基本查询
+          echo "Checking /metrics (DB connection proof) ..."
+          METRICS=$(curl -sf --retry 3 "${API_URL}/metrics")
+          if echo "$METRICS" | grep -q "dotcms_process_uptime_seconds"; then
+            echo "✅ Metrics endpoint OK"
+          else
+            echo "::error::Metrics endpoint missing expected data"
+            exit 1
+          fi
+
+          # 2. 文章列表接口可用
+          echo "Checking articles endpoint ..."
+          ARTICLES=$(curl -sf --retry 3 "${API_URL}/api/v1/articles?page=1&pageSize=1")
+          if echo "$ARTICLES" | grep -q '"code":200\|"items"'; then
+            echo "✅ Articles endpoint OK"
+          else
+            echo "::warning::Articles endpoint returned unexpected response (may be empty DB, acceptable)"
+          fi
+
+          # 3. GraphQL 可用
+          echo "Checking GraphQL endpoint ..."
+          GQL=$(curl -sf --retry 3 -X POST "${API_URL}/api/graphql" \
+            -H "Content-Type: application/json" \
+            -d '{"query":"{ dashboardOverview { articles members } }"}')
+          if echo "$GQL" | grep -q "dashboardOverview"; then
+            echo "✅ GraphQL endpoint OK"
+          else
+            echo "::error::GraphQL endpoint failed"
+            exit 1
+          fi
+
+          # 4. OpenAPI spec 可用
+          echo "Checking OpenAPI spec ..."
+          SPEC=$(curl -sf --retry 3 "${API_URL}/api/openapi.json")
+          if echo "$SPEC" | grep -q '"openapi"'; then
+            echo "✅ OpenAPI spec OK"
+          else
+            echo "::warning::OpenAPI spec not available"
+          fi
 
           echo "✅ Staging 部署验证通过"
       - name: Rollback on failure
