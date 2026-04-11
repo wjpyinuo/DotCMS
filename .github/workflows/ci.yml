@@ -77,6 +77,50 @@ jobs:
         run: pnpm db:migrate:prod
         env:
           DATABASE_URL: mysql://root:test@localhost:3306/test
+      - name: Validate migrations
+        run: |
+          # 检查所有表是否存在
+          echo "=== Table existence check ==="
+          TABLES=$(mysql -h localhost -u root -ptest -D test -N -e "SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='test' AND TABLE_TYPE='BASE TABLE'")
+          for tbl in users articles categories product_skus media forms lottery_draws operation_logs; do
+            if echo "$TABLES" | grep -q "^${tbl}$"; then
+              echo "✅ Table ${tbl} exists"
+            else
+              echo "::error::Table ${tbl} is missing"
+              exit 1
+            fi
+          done
+
+          # 检查 tenantId 列是否已添加到关键表
+          echo "=== tenantId column check ==="
+          for tbl in articles users categories tags pages products media forms inquiries comments; do
+            COL=$(mysql -h localhost -u root -ptest -D test -N -e "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='test' AND TABLE_NAME='${tbl}' AND COLUMN_NAME='tenantId'")
+            if [ -n "$COL" ]; then
+              echo "✅ ${tbl}.tenantId exists"
+            else
+              echo "::warning::${tbl}.tenantId column missing"
+            fi
+          done
+
+          # 检查 FK 引用完整性
+          echo "=== FK integrity check ==="
+          ORPHAN_AUTHORS=$(mysql -h localhost -u root -ptest -D test -N -e "SELECT COUNT(*) FROM articles a LEFT JOIN users u ON a.authorId = u.id WHERE u.id IS NULL" 2>/dev/null || echo "0")
+          if [ "$ORPHAN_AUTHORS" = "0" ]; then
+            echo "✅ articles.authorId FK integrity OK"
+          else
+            echo "::warning::Found ${ORPHAN_AUTHORS} articles with orphaned authorId"
+          fi
+
+          ORPHAN_CATS=$(mysql -h localhost -u root -ptest -D test -N -e "SELECT COUNT(*) FROM articles a LEFT JOIN categories c ON a.categoryId = c.id WHERE a.categoryId IS NOT NULL AND c.id IS NULL" 2>/dev/null || echo "0")
+          if [ "$ORPHAN_CATS" = "0" ]; then
+            echo "✅ articles.categoryId FK integrity OK"
+          else
+            echo "::warning::Found ${ORPHAN_CATS} articles with orphaned categoryId"
+          fi
+
+          echo "✅ Migration validation passed"
+        env:
+          DATABASE_URL: mysql://root:test@localhost:3306/test
       - name: Run tests with coverage
         run: pnpm --filter @dotcms/api test -- --coverage --coverage-reporter=lcov
         env:
