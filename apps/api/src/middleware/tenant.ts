@@ -103,8 +103,53 @@ export function createTenantPrismaMiddleware() {
       return next(params)
     }
 
-    // 支持租户隔离的模型列表
-    const tenantModels = ['Article', 'User', 'Product', 'Category', 'Media', 'Form', 'Inquiry', 'Comment']
+    // 支持租户隔离的模型列表（与 schema 中含 tenantId 的模型一致）
+    const tenantModels = [
+      // user.prisma
+      'User',
+      'Role',
+      'Permission',
+      'RolePermission',
+      'OAuthAccount',
+      // content.prisma
+      'Article',
+      'Category',
+      'Tag',
+      'Page',
+      'ArticleRevision',
+      'ContentRelation',
+      'Comment',
+      'Favorite',
+      'Translation',
+      // commerce.prisma
+      'ProductSku',
+      'ProductAttribute',
+      'Inquiry',
+      'Message',
+      'PointLog',
+      'LotteryActivity',
+      'LotteryPrize',
+      'LotteryDraw',
+      'LotteryRecord',
+      'LotteryDrawArchive',
+      // system.prisma
+      'Media',
+      'Navigation',
+      'Redirect',
+      'SystemConfig',
+      'OperationLog',
+      'Link',
+      'Form',
+      'FormSubmission',
+      'CustomerServiceSession',
+      'CustomerServiceMessage',
+      'Webhook',
+      'ContentModel',
+      'ContentModelField',
+      'ContentEntry',
+      'Plugin',
+      'OperationLogArchive',
+    ]
 
     if (tenantModels.includes(params.model)) {
       // 查询操作：自动追加 tenantId

@@ -1,5 +1,7 @@
 // 产品与商务领域
 model ProductSku {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id        String  @id @db.VarChar(26)
   articleId String  @db.VarChar(26)
   article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
@@ -13,9 +15,12 @@ model ProductSku {
 
   @@index([articleId])
   @@map("product_skus")
+  @@index([tenantId])
 }
 
 model ProductAttribute {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id        String   @id @db.VarChar(26)
   name      String   @db.VarChar(50)
   type      String   @default("text") @db.VarChar(20)
@@ -25,9 +30,12 @@ model ProductAttribute {
   updatedAt DateTime @updatedAt
 
   @@map("product_attributes")
+  @@index([tenantId])
 }
 
 model Inquiry {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id        String   @id @db.VarChar(26)
   userId    String?  @db.VarChar(26)
   user      User?    @relation(fields: [userId], references: [id])
@@ -49,10 +57,13 @@ model Inquiry {
   @@index([status, createdAt])
   @@index([deletedAt])
   @@map("inquiries")
+  @@index([tenantId])
 }
 
 // 会员系统
 model Message {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id        String   @id @db.VarChar(26)
   userId    String   @db.VarChar(26)
   user      User     @relation(fields: [userId], references: [id])
@@ -64,9 +75,12 @@ model Message {
 
   @@index([userId, isRead])
   @@map("messages")
+  @@index([tenantId])
 }
 
 model PointLog {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id        String   @id @db.VarChar(26)
   userId    String   @db.VarChar(26)
   amount    Int
@@ -75,10 +89,13 @@ model PointLog {
 
   @@index([userId])
   @@map("point_logs")
+  @@index([tenantId])
 }
 
 // 抽奖系统
 model LotteryActivity {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id          String   @id @db.VarChar(26)
   name        String   @db.VarChar(200)
   description String   @default("") @db.Text
@@ -101,9 +118,12 @@ model LotteryActivity {
   @@index([status])
   @@index([deletedAt])
   @@map("lottery_activities")
+  @@index([tenantId])
 }
 
 model LotteryPrize {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id          String   @id @db.VarChar(26)
   activityId  String   @db.VarChar(26)
   activity    LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
@@ -125,9 +145,12 @@ model LotteryPrize {
 
   @@index([activityId])
   @@map("lottery_prizes")
+  @@index([tenantId])
 }
 
 model LotteryDraw {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id         String   @id @db.VarChar(26)
   activityId String   @db.VarChar(26)
   activity   LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
@@ -142,9 +165,12 @@ model LotteryDraw {
   @@index([activityId, userId])
   @@index([userId])
   @@map("lottery_draws")
+  @@index([tenantId])
 }
 
 model LotteryRecord {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id         String   @id @db.VarChar(26)
   activityId String   @db.VarChar(26)
   activity   LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
@@ -160,10 +186,13 @@ model LotteryRecord {
   @@index([activityId, status])
   @@index([userId])
   @@map("lottery_records")
+  @@index([tenantId])
 }
 
 // 归档表：90 天前的抽奖记录自动迁移到此表
 model LotteryDrawArchive {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id         String   @id @db.VarChar(26)
   activityId String   @db.VarChar(26)
   userId     String   @db.VarChar(26)
@@ -179,4 +208,5 @@ model LotteryDrawArchive {
   @@index([userId])
   @@index([archivedAt])
   @@map("lottery_draws_archive")
+  @@index([tenantId])
 }

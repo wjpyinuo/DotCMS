@@ -34,6 +34,8 @@ model User {
 }
 
 model Role {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id          String   @id @db.VarChar(26)
   name        String   @unique @db.VarChar(50)
   slug        String   @unique @db.VarChar(50)
@@ -45,10 +47,13 @@ model Role {
   rolePermissions RolePermission[]
 
   @@map("roles")
+  @@index([tenantId])
 }
 
 /// 权限定义（S4: RBAC 关系表）
 model Permission {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id        String @id @db.VarChar(26)
   resource  String @db.VarChar(50)  // "article", "user", "system"
   action    String @db.VarChar(20)  // "read", "write", "delete"
@@ -59,10 +64,13 @@ model Permission {
 
   @@unique([resource, action])
   @@map("permissions")
+  @@index([tenantId])
 }
 
 /// 角色-权限关联（S4: RBAC 关系表）
 model RolePermission {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id           String     @id @db.VarChar(26)
   roleId       String     @db.VarChar(26)
   role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
@@ -74,9 +82,12 @@ model RolePermission {
   @@index([roleId])
   @@index([permissionId])
   @@map("role_permissions")
+  @@index([tenantId])
 }
 
 model OAuthAccount {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id            String   @id @db.VarChar(26)
   userId        String   @db.VarChar(26)
   user          User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -88,4 +99,5 @@ model OAuthAccount {
   @@unique([provider, providerId])
   @@index([userId])
   @@map("oauth_accounts")
+  @@index([tenantId])
 }

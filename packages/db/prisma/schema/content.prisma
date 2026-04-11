@@ -43,6 +43,8 @@ model Article {
 }
 
 model Category {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id          String     @id @db.VarChar(26)
   name        String     @db.VarChar(100)
   slug        String     @unique @db.VarChar(100)
@@ -67,9 +69,12 @@ model Category {
   @@index([path])
   @@index([deletedAt])
   @@map("categories")
+  @@index([tenantId])
 }
 
 model Tag {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id        String   @id @db.VarChar(26)
   name      String   @unique @db.VarChar(50)
   slug      String   @unique @db.VarChar(50)
@@ -79,9 +84,12 @@ model Tag {
   articles Article[]
 
   @@map("tags")
+  @@index([tenantId])
 }
 
 model Page {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id          String   @id @db.VarChar(26)
   title       String   @db.VarChar(200)
   slug        String   @unique @db.VarChar(200)
@@ -100,9 +108,12 @@ model Page {
   @@index([slug])
   @@index([deletedAt])
   @@map("pages")
+  @@index([tenantId])
 }
 
 model ArticleRevision {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id        String   @id @db.VarChar(26)
   articleId String   @db.VarChar(26)
   version   Int
@@ -115,9 +126,12 @@ model ArticleRevision {
   @@unique([articleId, version])
   @@index([articleId])
   @@map("article_revisions")
+  @@index([tenantId])
 }
 
 model ContentRelation {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id           String   @id @db.VarChar(26)
   sourceType   String   @db.VarChar(50)
   sourceId     String   @db.VarChar(26)
@@ -130,9 +144,12 @@ model ContentRelation {
   @@index([sourceType, sourceId])
   @@index([targetType, targetId])
   @@map("content_relations")
+  @@index([tenantId])
 }
 
 model Comment {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id        String   @id @db.VarChar(26)
   articleId String   @db.VarChar(26)
   article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
@@ -151,9 +168,12 @@ model Comment {
   @@index([articleId, status, createdAt])
   @@index([deletedAt])
   @@map("comments")
+  @@index([tenantId])
 }
 
 model Favorite {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id        String   @id @db.VarChar(26)
   userId    String   @db.VarChar(26)
   user      User     @relation(fields: [userId], references: [id])
@@ -165,9 +185,12 @@ model Favorite {
   @@index([userId])
   @@index([articleId])
   @@map("favorites")
+  @@index([tenantId])
 }
 
 model Translation {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
   id          String   @id @db.VarChar(26)
   contentType String   @db.VarChar(50)
   contentId   String   @db.VarChar(26)
@@ -181,4 +204,5 @@ model Translation {
   @@unique([contentType, contentId, locale])
   @@index([contentType, contentId])
   @@map("translations")
+  @@index([tenantId])
 }
