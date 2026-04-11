@@ -217,6 +217,26 @@ app.route('/', templateRoutes())
 import { rssRoutes } from './services/rss'
 app.route('/api/v1/rss', rssRoutes)
 
+// CDN Cache Purge (需认证 + config:* 权限)
+app.post('/api/v1/cdn/purge', async (c) => {
+  const { tags, urls, all } = await c.req.json().catch(() => ({}))
+  const { purgeByTags, purgeByUrls, purgeAll } = await import('./services/cdn-purge')
+
+  if (all) {
+    await purgeAll()
+    return c.json({ code: 200, message: '已清除全部 CDN 缓存' })
+  }
+  if (tags?.length) {
+    await purgeByTags(tags)
+    return c.json({ code: 200, message: `已按标签清除缓存: ${tags.join(', ')}` })
+  }
+  if (urls?.length) {
+    await purgeByUrls(urls)
+    return c.json({ code: 200, message: `已按 URL 清除 ${urls.length} 条缓存` })
+  }
+  return c.json({ code: 400, message: '请提供 tags、urls 或 all 参数' }, 400)
+})
+
 // ========== API v1 路由注册（统一显式注册） ==========
 const API_V1_PREFIX = '/api/v1'
 
@@ -310,6 +330,9 @@ async function bootstrap() {
   eventBus.on(HookEvents.ARTICLE_DELETE, 'cache-clear', async (data: Record<string, unknown>) => {
     const { getCache } = await import('./services/cache')
     await getCache().delete('sitemap')
+    // CDN 缓存自动 purge
+    const { purgeByTags, ENTITY_CACHE_TAGS } = await import('./services/cdn-purge')
+    await purgeByTags(ENTITY_CACHE_TAGS['Article']).catch(() => {})
     return data
   })
 
