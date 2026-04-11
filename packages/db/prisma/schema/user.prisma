@@ -1,13 +1,13 @@
 // 用户与权限领域
 model User {
-  id        String   @id @default(uuid()) @db.VarChar(36)
+  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
   username  String   @unique @db.VarChar(50)
   password  String   @db.VarChar(255) @omit
   nickname  String   @db.VarChar(100)
   email     String   @default("") @db.VarChar(255) @unique
   phone     String   @default("") @db.VarChar(20)
   avatar    String   @default("") @db.VarChar(500)
-  roleId    String   @db.VarChar(36)
+  roleId    String   @db.VarChar(26)
   role      Role     @relation(fields: [roleId], references: [id])
   status             Int      @default(1)
   twoFactorEnabled   Boolean  @default(false)
@@ -31,7 +31,7 @@ model User {
 }
 
 model Role {
-  id          String   @id @default(uuid()) @db.VarChar(36)
+  id          String   @id @default(dbgenerated("")) @db.VarChar(26)
   name        String   @unique @db.VarChar(50)
   slug        String   @unique @db.VarChar(50)
   isSystem    Boolean  @default(false)
@@ -46,7 +46,7 @@ model Role {
 
 /// 权限定义（S4: RBAC 关系表）
 model Permission {
-  id        String @id @default(uuid()) @db.VarChar(36)
+  id        String @id @default(dbgenerated("")) @db.VarChar(26)
   resource  String @db.VarChar(50)  // "article", "user", "system"
   action    String @db.VarChar(20)  // "read", "write", "delete"
   label     String @default("") @db.VarChar(100)  // 人类可读标签
@@ -60,10 +60,10 @@ model Permission {
 
 /// 角色-权限关联（S4: RBAC 关系表）
 model RolePermission {
-  id           String     @id @default(uuid()) @db.VarChar(36)
-  roleId       String     @db.VarChar(36)
+  id           String     @id @default(dbgenerated("")) @db.VarChar(26)
+  roleId       String     @db.VarChar(26)
   role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
-  permissionId String     @db.VarChar(36)
+  permissionId String     @db.VarChar(26)
   permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
   createdAt    DateTime   @default(now())
 
@@ -74,8 +74,8 @@ model RolePermission {
 }
 
 model OAuthAccount {
-  id            String   @id @default(uuid()) @db.VarChar(36)
-  userId        String   @db.VarChar(36)
+  id            String   @id @default(dbgenerated("")) @db.VarChar(26)
+  userId        String   @db.VarChar(26)
   user          User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
   provider      String   @db.VarChar(20)
   providerId    String   @db.VarChar(100)

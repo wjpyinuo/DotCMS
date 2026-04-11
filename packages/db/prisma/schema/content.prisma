@@ -1,14 +1,14 @@
 // 内容管理领域
 model Article {
-  id           String    @id @default(uuid()) @db.VarChar(36)
+  id           String    @id @default(dbgenerated("")) @db.VarChar(26)
   title        String    @db.VarChar(200)
   slug         String    @unique @db.VarChar(200)
   excerpt      String    @default("") @db.Text
   content      String    @db.LongText
   cover        String    @default("") @db.VarChar(500)
-  categoryId   String?   @db.VarChar(36)
+  categoryId   String?   @db.VarChar(26)
   category     Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  authorId     String    @db.VarChar(36)
+  authorId     String    @db.VarChar(26)
   author       User      @relation(fields: [authorId], references: [id])
   status       Int       @default(0)
   isTop        Boolean   @default(false)
@@ -42,10 +42,10 @@ model Article {
 }
 
 model Category {
-  id          String     @id @default(uuid()) @db.VarChar(36)
+  id          String     @id @default(dbgenerated("")) @db.VarChar(26)
   name        String     @db.VarChar(100)
   slug        String     @unique @db.VarChar(100)
-  parentId    String?    @db.VarChar(36)
+  parentId    String?    @db.VarChar(26)
   path        String     @default("") @db.VarChar(500)
   depth       Int        @default(0)
   type        String     @default("article") @db.VarChar(20)
@@ -69,7 +69,7 @@ model Category {
 }
 
 model Tag {
-  id        String   @id @default(uuid()) @db.VarChar(36)
+  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
   name      String   @unique @db.VarChar(50)
   slug      String   @unique @db.VarChar(50)
   color     String   @default("") @db.VarChar(20)
@@ -81,7 +81,7 @@ model Tag {
 }
 
 model Page {
-  id          String   @id @default(uuid()) @db.VarChar(36)
+  id          String   @id @default(dbgenerated("")) @db.VarChar(26)
   title       String   @db.VarChar(200)
   slug        String   @unique @db.VarChar(200)
   content     String   @db.LongText
@@ -102,13 +102,13 @@ model Page {
 }
 
 model ArticleRevision {
-  id        String   @id @default(uuid()) @db.VarChar(36)
-  articleId String   @db.VarChar(36)
+  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  articleId String   @db.VarChar(26)
   version   Int
   title     String   @db.VarChar(200)
   content   String   @db.LongText
   excerpt   String   @default("") @db.Text
-  authorId  String   @db.VarChar(36)
+  authorId  String   @db.VarChar(26)
   createdAt DateTime @default(now())
 
   @@unique([articleId, version])
@@ -117,11 +117,11 @@ model ArticleRevision {
 }
 
 model ContentRelation {
-  id           String   @id @default(uuid()) @db.VarChar(36)
+  id           String   @id @default(dbgenerated("")) @db.VarChar(26)
   sourceType   String   @db.VarChar(50)
-  sourceId     String   @db.VarChar(36)
+  sourceId     String   @db.VarChar(26)
   targetType   String   @db.VarChar(50)
-  targetId     String   @db.VarChar(36)
+  targetId     String   @db.VarChar(26)
   relationType String   @default("related") @db.VarChar(50)
   sortOrder    Int      @default(0)
   createdAt    DateTime @default(now())
@@ -132,12 +132,12 @@ model ContentRelation {
 }
 
 model Comment {
-  id        String   @id @default(uuid()) @db.VarChar(36)
-  articleId String   @db.VarChar(36)
+  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  articleId String   @db.VarChar(26)
   article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
-  userId    String   @db.VarChar(36)
+  userId    String   @db.VarChar(26)
   user      User     @relation(fields: [userId], references: [id])
-  parentId  String?  @db.VarChar(36)
+  parentId  String?  @db.VarChar(26)
   content   String   @db.Text
   status    Int      @default(0)
   deletedAt DateTime?
@@ -153,10 +153,10 @@ model Comment {
 }
 
 model Favorite {
-  id        String   @id @default(uuid()) @db.VarChar(36)
-  userId    String   @db.VarChar(36)
+  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  userId    String   @db.VarChar(26)
   user      User     @relation(fields: [userId], references: [id])
-  articleId String   @db.VarChar(36)
+  articleId String   @db.VarChar(26)
   article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
@@ -167,9 +167,9 @@ model Favorite {
 }
 
 model Translation {
-  id          String   @id @default(uuid()) @db.VarChar(36)
+  id          String   @id @default(dbgenerated("")) @db.VarChar(26)
   contentType String   @db.VarChar(50)
-  contentId   String   @db.VarChar(36)
+  contentId   String   @db.VarChar(26)
   locale      String   @db.VarChar(10)
   title       String   @default("") @db.VarChar(500)
   content     String   @default("") @db.LongText

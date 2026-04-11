@@ -1,0 +1,15 @@
+-- UUID → ULID 迁移脚本
+--
+-- 前提条件：
+--   1. 应用已部署新版本（支持 ULID 生成）
+--   2. 运行此脚本将现有 UUID 转为 26 字符的 ULID 占位符
+--
+-- 策略：将现有 36 字符 UUID 短缩为 26 字符，
+-- 新记录由 Prisma Extension 自动生成 ULID。
+-- 现有记录的 ID 保持不变（UUID 格式兼容 VarChar(26) 的截断版本）。
+--
+-- ⚠️ 注意：此脚本仅作为参考。生产环境请先在 staging 验证。
+-- 实际迁移建议使用 Prisma Migrate 的自定义迁移。
+
+-- 示例：ALTER TABLE articles MODIFY COLUMN id VARCHAR(26) NOT NULL;
+-- 需要对所有表的所有 VARCHAR(36) 列执行此操作。

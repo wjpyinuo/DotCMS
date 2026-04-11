@@ -1,7 +1,7 @@
 // 产品与商务领域
 model ProductSku {
-  id        String  @id @default(uuid()) @db.VarChar(36)
-  articleId String  @db.VarChar(36)
+  id        String  @id @default(dbgenerated("")) @db.VarChar(26)
+  articleId String  @db.VarChar(26)
   article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
   name      String  @default("") @db.VarChar(200)
   price     Decimal @default(0) @db.Decimal(10, 2)
@@ -16,7 +16,7 @@ model ProductSku {
 }
 
 model ProductAttribute {
-  id        String   @id @default(uuid()) @db.VarChar(36)
+  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
   name      String   @db.VarChar(50)
   type      String   @default("text") @db.VarChar(20)
   options   Json     @default("[]")
@@ -28,15 +28,15 @@ model ProductAttribute {
 }
 
 model Inquiry {
-  id        String   @id @default(uuid()) @db.VarChar(36)
-  userId    String?  @db.VarChar(36)
+  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  userId    String?  @db.VarChar(26)
   user      User?    @relation(fields: [userId], references: [id])
   name      String   @db.VarChar(100)
   phone     String   @db.VarChar(20)
   email     String   @default("") @db.VarChar(255)
   company   String   @default("") @db.VarChar(200)
   content   String   @db.Text
-  articleId String?  @db.VarChar(36)
+  articleId String?  @db.VarChar(26)
   status    Int      @default(0)
   reply     String   @default("") @db.Text
   repliedAt DateTime?
@@ -53,8 +53,8 @@ model Inquiry {
 
 // 会员系统
 model Message {
-  id        String   @id @default(uuid()) @db.VarChar(36)
-  userId    String   @db.VarChar(36)
+  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  userId    String   @db.VarChar(26)
   user      User     @relation(fields: [userId], references: [id])
   title     String   @db.VarChar(200)
   content   String   @db.Text
@@ -67,8 +67,8 @@ model Message {
 }
 
 model PointLog {
-  id        String   @id @default(uuid()) @db.VarChar(36)
-  userId    String   @db.VarChar(36)
+  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  userId    String   @db.VarChar(26)
   amount    Int
   reason    String   @db.VarChar(200)
   createdAt DateTime @default(now())
@@ -79,7 +79,7 @@ model PointLog {
 
 // 抽奖系统
 model LotteryActivity {
-  id          String   @id @default(uuid()) @db.VarChar(36)
+  id          String   @id @default(dbgenerated("")) @db.VarChar(26)
   name        String   @db.VarChar(200)
   description String   @default("") @db.Text
   type        String   @default("wheel") @db.VarChar(20)
@@ -104,8 +104,8 @@ model LotteryActivity {
 }
 
 model LotteryPrize {
-  id          String   @id @default(uuid()) @db.VarChar(36)
-  activityId  String   @db.VarChar(36)
+  id          String   @id @default(dbgenerated("")) @db.VarChar(26)
+  activityId  String   @db.VarChar(26)
   activity    LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
   name        String   @db.VarChar(100)
   image       String   @default("") @db.VarChar(500)
@@ -128,12 +128,12 @@ model LotteryPrize {
 }
 
 model LotteryDraw {
-  id         String   @id @default(uuid()) @db.VarChar(36)
-  activityId String   @db.VarChar(36)
+  id         String   @id @default(dbgenerated("")) @db.VarChar(26)
+  activityId String   @db.VarChar(26)
   activity   LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
-  userId     String   @db.VarChar(36)
+  userId     String   @db.VarChar(26)
   drawCount  Int      @default(1)
-  prizeId    String?  @db.VarChar(36)
+  prizeId    String?  @db.VarChar(26)
   prizeName  String   @default("") @db.VarChar(100)
   isWin      Boolean  @default(false)
   ip         String   @default("") @db.VarChar(50)
@@ -145,12 +145,12 @@ model LotteryDraw {
 }
 
 model LotteryRecord {
-  id         String   @id @default(uuid()) @db.VarChar(36)
-  activityId String   @db.VarChar(36)
+  id         String   @id @default(dbgenerated("")) @db.VarChar(26)
+  activityId String   @db.VarChar(26)
   activity   LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
-  prizeId    String?  @db.VarChar(36)
+  prizeId    String?  @db.VarChar(26)
   prize      LotteryPrize? @relation(fields: [prizeId], references: [id], onDelete: SetNull)
-  userId     String   @db.VarChar(36)
+  userId     String   @db.VarChar(26)
   prizeName  String   @default("") @db.VarChar(100)
   prizeType  String   @default("") @db.VarChar(20)
   prizeValue String   @default("") @db.VarChar(200)
@@ -164,11 +164,11 @@ model LotteryRecord {
 
 // 归档表：90 天前的抽奖记录自动迁移到此表
 model LotteryDrawArchive {
-  id         String   @id @default(uuid()) @db.VarChar(36)
-  activityId String   @db.VarChar(36)
-  userId     String   @db.VarChar(36)
+  id         String   @id @default(dbgenerated("")) @db.VarChar(26)
+  activityId String   @db.VarChar(26)
+  userId     String   @db.VarChar(26)
   drawCount  Int      @default(1)
-  prizeId    String?  @db.VarChar(36)
+  prizeId    String?  @db.VarChar(26)
   prizeName  String   @default("") @db.VarChar(100)
   isWin      Boolean  @default(false)
   ip         String   @default("") @db.VarChar(50)
