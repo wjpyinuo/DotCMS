@@ -2,6 +2,7 @@
  * Article Repository — 文章数据访问层
  */
 import { prisma } from '@dotcms/db'
+import type { PrismaClient } from '@prisma/client'
 import { BaseRepository, type PaginatedResult, type PaginationParams } from './base.repository'
 
 /** 文章实体（含关联数据） */
@@ -85,6 +86,7 @@ const DETAIL_INCLUDE = {
 } as const
 
 export class ArticleRepository {
+  constructor(protected readonly _prisma: typeof prisma = prisma) {}
   /**
    * 分页查询文章列表
    */
@@ -99,14 +101,14 @@ export class ArticleRepository {
     const skip = (page - 1) * pageSize
 
     const [items, total] = await Promise.all([
-      prisma.article.findMany({
+      this._prisma.article.findMany({
         where,
         orderBy: [{ isTop: 'desc' }, { [sortBy]: sortOrder }],
         skip,
         take: pageSize,
         include: LIST_INCLUDE,
       }),
-      prisma.article.count({ where }),
+      this._prisma.article.count({ where }),
     ])
 
     return { items, total, page, pageSize, totalPages: Math.ceil(total / pageSize) }
@@ -116,7 +118,7 @@ export class ArticleRepository {
    * 查找单篇文章（含关联数据）
    */
   async findById(id: string) {
-    return prisma.article.findUnique({
+    return this._prisma.article.findUnique({
       where: { id },
       include: DETAIL_INCLUDE,
     })
@@ -126,7 +128,7 @@ export class ArticleRepository {
    * 创建文章
    */
   async create(data: ArticleCreateInput) {
-    return prisma.article.create({
+    return this._prisma.article.create({
       data,
       include: LIST_INCLUDE,
     })
@@ -136,7 +138,7 @@ export class ArticleRepository {
    * 更新文章
    */
   async update(id: string, data: ArticleUpdateInput) {
-    return prisma.article.update({
+    return this._prisma.article.update({
       where: { id },
       data,
       include: DETAIL_INCLUDE,
@@ -147,9 +149,9 @@ export class ArticleRepository {
    * 关联标签
    */
   async connectTags(articleId: string, tagIds: string[]) {
-    return prisma.article.update({
+    return this._prisma.article.update({
       where: { id: articleId },
-      data: { tags: { connect: tagIds.map(id => ({ id })) } },
+      data: { tags: { connect: tagIds.map((id) => ({ id })) } },
     })
   }
 
@@ -157,9 +159,9 @@ export class ArticleRepository {
    * 替换标签
    */
   async setTags(articleId: string, tagIds: string[]) {
-    return prisma.article.update({
+    return this._prisma.article.update({
       where: { id: articleId },
-      data: { tags: { set: tagIds.map(id => ({ id })) } },
+      data: { tags: { set: tagIds.map((id) => ({ id })) } },
     })
   }
 
@@ -167,7 +169,7 @@ export class ArticleRepository {
    * 批量更新
    */
   async updateMany(ids: string[], data: Partial<ArticleUpdateInput>) {
-    return prisma.article.updateMany({
+    return this._prisma.article.updateMany({
       where: { id: { in: ids } },
       data,
     })
@@ -177,14 +179,14 @@ export class ArticleRepository {
    * 浏览量 +1（直接写库，降级用）
    */
   async incrementViewCount(id: string) {
-    return prisma.article.update({
+    return this._prisma.article.update({
       where: { id },
       data: { viewCount: { increment: 1 } },
     })
   }
 
   async findAllForExport() {
-    return prisma.article.findMany({
+    return this._prisma.article.findMany({
       include: { category: { select: { name: true } }, author: { select: { nickname: true } } },
     })
   }

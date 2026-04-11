@@ -2,32 +2,41 @@
  * User Repository — 用户数据访问层
  */
 import { prisma } from '@dotcms/db'
+import type { PrismaClient } from '@prisma/client'
 
 export class UserRepository {
+  constructor(protected readonly _prisma: typeof prisma = prisma) {}
   async findById(id: string) {
-    return prisma.user.findUnique({
+    return this._prisma.user.findUnique({
       where: { id },
       select: {
-        id: true, username: true, nickname: true, email: true,
-        phone: true, avatar: true, roleId: true, status: true,
-        createdAt: true, updatedAt: true,
+        id: true,
+        username: true,
+        nickname: true,
+        email: true,
+        phone: true,
+        avatar: true,
+        roleId: true,
+        status: true,
+        createdAt: true,
+        updatedAt: true,
       },
     })
   }
 
   async findByIdForAuth(id: string) {
-    return prisma.user.findUnique({
+    return this._prisma.user.findUnique({
       where: { id },
       select: { id: true, username: true, roleId: true, status: true },
     })
   }
 
   async findByUsername(username: string) {
-    return prisma.user.findUnique({ where: { username } })
+    return this._prisma.user.findUnique({ where: { username } })
   }
 
   async findByUsernameOrEmail(username: string, email?: string) {
-    return prisma.user.findFirst({
+    return this._prisma.user.findFirst({
       where: { OR: [{ username }, ...(email ? [{ email }] : [])] },
     })
   }
@@ -40,19 +49,19 @@ export class UserRepository {
     phone: string
     roleId: string
   }) {
-    return prisma.user.create({ data })
+    return this._prisma.user.create({ data })
   }
 
   async findRoleBySlug(slug: string) {
-    return prisma.role.findUnique({ where: { slug } })
+    return this._prisma.role.findUnique({ where: { slug } })
   }
 
   async createRole(data: { name: string; slug: string; permissions: string }) {
-    return prisma.role.create({ data })
+    return this._prisma.role.create({ data })
   }
 
   async findAllForExport() {
-    return prisma.user.findMany({
+    return this._prisma.user.findMany({
       select: { id: true, username: true, nickname: true, email: true, phone: true, status: true, createdAt: true },
     })
   }

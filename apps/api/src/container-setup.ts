@@ -2,16 +2,18 @@
  * DI 容器注册中心 v2
  *
  * 架构：
- *   - Repository：Scoped 生命周期（每请求一个实例，测试可 mock）
- *   - Service：Scoped 生命周期（每请求一个实例）
- *   - 运行时（prisma/cache/redis/logger）：Singleton（全局唯一）
+ *   - prisma/cache/redis/logger：Singleton（全局唯一）
+ *   - Repository：通过工厂创建，注入 DI prisma（测试可注入 mock）
+ *   - Service：Singleton（保持向后兼容，后续可迁 Scoped）
  *
  * 使用方式：
- *   const scope = container.createScope()
- *   const articleService = scope.resolve<ArticleService>(Tokens.articleService)
- *   // 请求结束后：scope.clearScope()
+ *   // 生产环境 — 从容器获取
+ *   const repo = container.resolve<ArticleRepository>(Tokens.articleRepository)
+ *
+ *   // 测试环境 — 直接注入 mock
+ *   const repo = new ArticleRepository(mockPrisma)
  */
-import { container, type Container, Lifecycle } from './container'
+import { container, type Container } from './container'
 
 // ---- Prisma Client ----
 import { prisma } from '@dotcms/db'
@@ -42,8 +44,62 @@ import { skuService } from './services/domain/sku.service'
 import { systemService } from './services/domain/system.service'
 import { tagService } from './services/domain/tag.service'
 
+// ---- Repository 类（工厂模式）----
+import { ArticleRepository } from './repositories/article.repository'
+import { CategoryRepository } from './repositories/category.repository'
+import { CommentRepository } from './repositories/comment.repository'
+import { ConfigRepository } from './repositories/config.repository'
+import { CustomerServiceRepository } from './repositories/customer-service.repository'
+import { DashboardRepository } from './repositories/dashboard.repository'
+import { FormRepository } from './repositories/form.repository'
+import { InquiryRepository } from './repositories/inquiry.repository'
+import { LinkRepository } from './repositories/link.repository'
+import { MediaRepository } from './repositories/media.repository'
+import { NavigationRepository } from './repositories/navigation.repository'
+import { OAuthRepository } from './repositories/oauth.repository'
+import { PageRepository } from './repositories/page.repository'
+import { PluginRepository } from './repositories/plugin.repository'
+import { ProductAttrRepository } from './repositories/product-attr.repository'
+import { RevisionRepository } from './repositories/revision.repository'
+import { SearchRepository } from './repositories/search.repository'
+import { SeoRepository } from './repositories/seo.repository'
+import { SkuRepository } from './repositories/sku.repository'
+import { SystemRepository } from './repositories/system.repository'
+import { TagRepository } from './repositories/tag.repository'
+import { TranslationRepository } from './repositories/translation.repository'
+import { UserRepository } from './repositories/user.repository'
+
 /** Token 常量 — 避免魔法字符串 */
 export const Tokens = {
+  // 运行时（bootstrap 中注册）
+  prisma: 'prisma',
+  cache: 'cache',
+  redis: 'redis',
+  logger: 'logger',
+  // Repository（工厂注入 prisma）
+  articleRepository: 'articleRepository',
+  categoryRepository: 'categoryRepository',
+  commentRepository: 'commentRepository',
+  configRepository: 'configRepository',
+  customerServiceRepository: 'customerServiceRepository',
+  dashboardRepository: 'dashboardRepository',
+  formRepository: 'formRepository',
+  inquiryRepository: 'inquiryRepository',
+  linkRepository: 'linkRepository',
+  mediaRepository: 'mediaRepository',
+  navigationRepository: 'navigationRepository',
+  oauthRepository: 'oauthRepository',
+  pageRepository: 'pageRepository',
+  pluginRepository: 'pluginRepository',
+  productAttrRepository: 'productAttrRepository',
+  revisionRepository: 'revisionRepository',
+  searchRepository: 'searchRepository',
+  seoRepository: 'seoRepository',
+  skuRepository: 'skuRepository',
+  systemRepository: 'systemRepository',
+  tagRepository: 'tagRepository',
+  translationRepository: 'translationRepository',
+  userRepository: 'userRepository',
   // 领域服务
   articleService: 'articleService',
   authService: 'authService',
@@ -69,28 +125,48 @@ export const Tokens = {
   skuService: 'skuService',
   systemService: 'systemService',
   tagService: 'tagService',
-  // 运行时（bootstrap 中注册）
-  prisma: 'prisma',
-  cache: 'cache',
-  redis: 'redis',
-  logger: 'logger',
 } as const
 
 export type ServiceToken = keyof typeof Tokens
 
 /**
- * 注册全部领域服务到容器
+ * 注册全部依赖到容器
  *
  * 生命周期说明：
  *   - prisma/cache/redis/logger：Singleton（全局共享）
- *   - 领域服务：当前为 Singleton（保持与 v1 行为一致）
- *     后续可逐步迁移到 Scoped 以支持请求级 mock
+ *   - Repository：Singleton 工厂（注入 DI prisma，测试可直接 new XxxRepository(mockPrisma)）
+ *   - 领域服务：Singleton（保持向后兼容）
  */
 export function setupContainer(): void {
-  // 运行时依赖（全局单例）
+  // ===== 运行时依赖（全局单例） =====
   container.registerInstance(Tokens.prisma, prisma)
 
-  // 领域服务（注册为单例，保持向后兼容）
+  // ===== Repository（工厂注入 prisma） =====
+  container.register(Tokens.articleRepository, () => new ArticleRepository(prisma))
+  container.register(Tokens.categoryRepository, () => new CategoryRepository(prisma))
+  container.register(Tokens.commentRepository, () => new CommentRepository(prisma))
+  container.register(Tokens.configRepository, () => new ConfigRepository(prisma))
+  container.register(Tokens.customerServiceRepository, () => new CustomerServiceRepository(prisma))
+  container.register(Tokens.dashboardRepository, () => new DashboardRepository(prisma))
+  container.register(Tokens.formRepository, () => new FormRepository(prisma))
+  container.register(Tokens.inquiryRepository, () => new InquiryRepository(prisma))
+  container.register(Tokens.linkRepository, () => new LinkRepository(prisma))
+  container.register(Tokens.mediaRepository, () => new MediaRepository(prisma))
+  container.register(Tokens.navigationRepository, () => new NavigationRepository(prisma))
+  container.register(Tokens.oauthRepository, () => new OAuthRepository(prisma))
+  container.register(Tokens.pageRepository, () => new PageRepository(prisma))
+  container.register(Tokens.pluginRepository, () => new PluginRepository(prisma))
+  container.register(Tokens.productAttrRepository, () => new ProductAttrRepository(prisma))
+  container.register(Tokens.revisionRepository, () => new RevisionRepository(prisma))
+  container.register(Tokens.searchRepository, () => new SearchRepository(prisma))
+  container.register(Tokens.seoRepository, () => new SeoRepository(prisma))
+  container.register(Tokens.skuRepository, () => new SkuRepository(prisma))
+  container.register(Tokens.systemRepository, () => new SystemRepository(prisma))
+  container.register(Tokens.tagRepository, () => new TagRepository(prisma))
+  container.register(Tokens.translationRepository, () => new TranslationRepository(prisma))
+  container.register(Tokens.userRepository, () => new UserRepository(prisma))
+
+  // ===== 领域服务（注册为单例，保持向后兼容） =====
   container.registerInstance(Tokens.articleService, articleService)
   container.registerInstance(Tokens.authService, authService)
   container.registerInstance(Tokens.categoryService, categoryService)

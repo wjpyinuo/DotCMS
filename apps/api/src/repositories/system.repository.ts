@@ -2,26 +2,28 @@
  * System Repository — 系统信息数据访问层
  */
 import { prisma } from '@dotcms/db'
+import type { PrismaClient } from '@prisma/client'
 
 export class SystemRepository {
+  constructor(protected readonly _prisma: typeof prisma = prisma) {}
   async getArticleCount() {
-    return prisma.article.count()
+    return this._prisma.article.count()
   }
 
   async getUserCount() {
-    return prisma.user.count()
+    return this._prisma.user.count()
   }
 
   async getCommentCount() {
-    return prisma.comment.count()
+    return this._prisma.comment.count()
   }
 
   async getViewCount() {
-    return prisma.articleView.count()
+    return this._prisma.articleView.count()
   }
 
   async getDbSize() {
-    const result = await prisma.$queryRawUnsafe<Array<{ size: string }>>(
+    const result = await this._prisma.$queryRawUnsafe<Array<{ size: string }>>(
       `SELECT ROUND(SUM(data_length + index_length) / 1024 / 1024, 2) AS size
        FROM information_schema.tables WHERE table_schema = DATABASE()`,
     )
@@ -29,16 +31,16 @@ export class SystemRepository {
   }
 
   async ping() {
-    await prisma.$queryRaw`SELECT 1`
+    await this._prisma.$queryRaw`SELECT 1`
   }
 
   async cleanOldLogs(beforeDate: Date) {
-    const result = await prisma.operationLog.deleteMany({ where: { createdAt: { lt: beforeDate } } })
+    const result = await this._prisma.operationLog.deleteMany({ where: { createdAt: { lt: beforeDate } } })
     return result.count
   }
 
   async cleanExpiredSessions(beforeDate: Date) {
-    const result = await prisma.customerServiceSession.deleteMany({
+    const result = await this._prisma.customerServiceSession.deleteMany({
       where: { status: 2, closedAt: { lt: beforeDate } },
     })
     return result.count

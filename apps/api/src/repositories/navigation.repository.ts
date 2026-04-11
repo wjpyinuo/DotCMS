@@ -2,30 +2,32 @@
  * Navigation Repository — 导航数据访问层
  */
 import { prisma } from '@dotcms/db'
+import type { PrismaClient } from '@prisma/client'
 
 export class NavigationRepository {
+  constructor(protected readonly _prisma: typeof prisma = prisma) {}
   async findMany(where: Record<string, unknown>) {
-    return prisma.navigation.findMany({ where, orderBy: { sortOrder: 'asc' } })
+    return this._prisma.navigation.findMany({ where, orderBy: { sortOrder: 'asc' } })
   }
 
   async findById(id: string) {
-    return prisma.navigation.findUnique({ where: { id } })
+    return this._prisma.navigation.findUnique({ where: { id } })
   }
 
   async create(data: Record<string, unknown>) {
-    return prisma.navigation.create({ data })
+    return this._prisma.navigation.create({ data })
   }
 
   async update(id: string, data: Record<string, unknown>) {
-    return prisma.navigation.update({ where: { id }, data })
+    return this._prisma.navigation.update({ where: { id }, data })
   }
 
   async delete(id: string) {
-    return prisma.navigation.delete({ where: { id } })
+    return this._prisma.navigation.delete({ where: { id } })
   }
 
   async updateSort(id: string, sortOrder: number) {
-    return prisma.navigation.update({ where: { id }, data: { sortOrder } })
+    return this._prisma.navigation.update({ where: { id }, data: { sortOrder } })
   }
 }
 
