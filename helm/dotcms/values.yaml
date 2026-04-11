@@ -67,6 +67,11 @@ ingress:
     secretName: dotcms-tls
 
 secrets:
+  # 使用已有 Secret（推荐生产环境使用）：
+  #   existingSecret: my-dotcms-secret
+  # 当 existingSecret 设置时，以下字段被忽略
+  existingSecret: ""
+  # 以下仅在 existingSecret 为空时生效（留空则自动生成随机值）
   mysqlRootPassword: ""
   mysqlPassword: ""
   redisPassword: ""
