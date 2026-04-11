@@ -47,6 +47,7 @@ import { eventBus, HookEvents } from './services/events'
 import { loadPlugins } from './services/plugin-loader'
 import { metricsRoutes, recordRequest } from './services/metrics'
 import { graphqlRoutes } from './services/graphql'
+import { getAuditLog } from './services/plugin-sandbox'
 
 // ====== DI 容器 ======
 import { container, setupContainer, createRequestScope, Tokens } from './container-setup'
@@ -196,6 +197,11 @@ app.get('/api/csrf-token', csrfTokenEndpoint())
 app.get('/api/openapi.json', (c) => c.json(getOpenApiSpec()))
 app.route('/api', openapiRoutes())
 app.route('/', metricsRoutes)
+// 沙箱审计日志（需认证）
+app.get('/api/sandbox/audit', (c) => {
+  const count = Number(c.req.query('count') || 100)
+  return c.json({ data: getAuditLog(Math.min(count, 500)) })
+})
 app.route('/api/graphql', graphqlRoutes)
 app.route('/health', healthRoutes)
 // 生产环境禁用安装向导（除非显式设置 ALLOW_INSTALL=1）
