@@ -17,6 +17,8 @@ services:
       - DB_PORT=3306
       - DB_NAME=cms
       - DB_USER=dotcms
+      - REDIS_SENTINEL_HOSTS=${REDIS_SENTINEL_HOSTS:-redis-sentinel-1:26379,redis-sentinel-2:26379,redis-sentinel-3:26379}
+      - REDIS_SENTINEL_NAME=${REDIS_SENTINEL_NAME:-dotcms-redis}
       - MEILI_URL=http://meilisearch:7700
       - MEILI_MASTER_KEY=${MEILI_MASTER_KEY:-dotcms-search-key}
       - NODE_OPTIONS=--max-old-space-size=384
@@ -119,6 +121,8 @@ services:
       --appendonly yes
       --maxmemory 128mb
       --maxmemory-policy allkeys-lru
+      --masterauth "$(cat /run/secrets/redis_password)"
+      --requirepass "$(cat /run/secrets/redis_password)"
     secrets:
       - redis_password
     healthcheck:
@@ -129,6 +133,85 @@ services:
     deploy:
       resources:
         limits: { memory: 192M }
+    networks: [dotcms-net]
+
+  # Redis Sentinel × 3 — 自动故障转移
+  redis-sentinel-1:
+    image: redis:7-alpine
+    container_name: dotcms-sentinel-1
+    restart: unless-stopped
+    depends_on:
+      redis: { condition: service_healthy }
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        cat > /tmp/sentinel.conf <<EOF
+        sentinel monitor dotcms-redis redis 6379 2
+        sentinel down-after-milliseconds dotcms-redis 5000
+        sentinel failover-timeout dotcms-redis 10000
+        sentinel parallel-syncs dotcms-redis 1
+        sentinel auth-pass dotcms-redis $$(cat /run/secrets/redis_password)
+        EOF
+        redis-sentinel /tmp/sentinel.conf --port 26379
+    secrets:
+      - redis_password
+    healthcheck:
+      test: ['CMD', 'sh', '-c', 'redis-cli -p 26379 ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [dotcms-net]
+
+  redis-sentinel-2:
+    image: redis:7-alpine
+    container_name: dotcms-sentinel-2
+    restart: unless-stopped
+    depends_on:
+      redis: { condition: service_healthy }
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        cat > /tmp/sentinel.conf <<EOF
+        sentinel monitor dotcms-redis redis 6379 2
+        sentinel down-after-milliseconds dotcms-redis 5000
+        sentinel failover-timeout dotcms-redis 10000
+        sentinel parallel-syncs dotcms-redis 1
+        sentinel auth-pass dotcms-redis $$(cat /run/secrets/redis_password)
+        EOF
+        redis-sentinel /tmp/sentinel.conf --port 26379
+    secrets:
+      - redis_password
+    healthcheck:
+      test: ['CMD', 'sh', '-c', 'redis-cli -p 26379 ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks: [dotcms-net]
+
+  redis-sentinel-3:
+    image: redis:7-alpine
+    container_name: dotcms-sentinel-3
+    restart: unless-stopped
+    depends_on:
+      redis: { condition: service_healthy }
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - |
+        cat > /tmp/sentinel.conf <<EOF
+        sentinel monitor dotcms-redis redis 6379 2
+        sentinel down-after-milliseconds dotcms-redis 5000
+        sentinel failover-timeout dotcms-redis 10000
+        sentinel parallel-syncs dotcms-redis 1
+        sentinel auth-pass dotcms-redis $$(cat /run/secrets/redis_password)
+        EOF
+        redis-sentinel /tmp/sentinel.conf --port 26379
+    secrets:
+      - redis_password
+    healthcheck:
+      test: ['CMD', 'sh', '-c', 'redis-cli -p 26379 ping']
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks: [dotcms-net]
 
   meilisearch:

@@ -181,25 +181,52 @@ export async function initCache(): Promise<CacheDriver> {
   if (cacheInstance) return cacheInstance
 
   const redisUrl = process.env.REDIS_URL
-  if (redisUrl) {
-    try {
-      const { default: Redis } = await import('ioredis')
-      const redis = new Redis(redisUrl, {
+  const sentinelHosts = process.env.REDIS_SENTINEL_HOSTS // e.g. "sentinel-1:26379,sentinel-2:26379,sentinel-3:26379"
+  const sentinelName = process.env.REDIS_SENTINEL_NAME || 'dotcms-redis'
+
+  try {
+    const { default: Redis } = await import('ioredis')
+    let redis: InstanceType<typeof Redis>
+
+    if (sentinelHosts) {
+      // Sentinel 模式：自动发现 master + 故障转移
+      const sentinels = sentinelHosts.split(',').map((h) => {
+        const [host, port] = h.trim().split(':')
+        return { host, port: Number(port) || 26379 }
+      })
+      redis = new Redis({
+        sentinels,
+        name: sentinelName,
+        sentinelPassword: process.env.REDIS_PASSWORD,
+        password: process.env.REDIS_PASSWORD,
+        maxRetriesPerRequest: 3,
+        enableReadyCheck: true,
+        retryStrategy: (times: number) => Math.min(times * 200, 5000),
+        sentinelRetryStrategy: (times: number) => Math.min(times * 200, 5000),
+        lazyConnect: false,
+      })
+      logger.info(`[Cache] Redis Sentinel 模式 → ${sentinels.length} sentinel(s), master: ${sentinelName}`)
+    } else if (redisUrl) {
+      // 直连模式（向后兼容）
+      redis = new Redis(redisUrl, {
         maxRetriesPerRequest: 3,
         enableReadyCheck: true,
         retryStrategy: (times: number) => Math.min(times * 200, 5000),
       })
-      await redis.ping()
-      redisClient = redis as unknown as RedisClient
-      cacheInstance = new RedisCache(redis as unknown as RedisClient)
-      logger.info('[Cache] Redis 驱动已连接')
-    } catch (err) {
-      logger.warn('[Cache] Redis 连接失败，降级到内存缓存')
+      logger.info('[Cache] Redis 直连模式')
+    } else {
       cacheInstance = new MemoryCache()
+      logger.info('[Cache] 使用内存缓存（生产环境建议配置 Redis）')
+      return cacheInstance
     }
-  } else {
+
+    await redis.ping()
+    redisClient = redis as unknown as RedisClient
+    cacheInstance = new RedisCache(redis as unknown as RedisClient)
+    logger.info('[Cache] Redis 已连接')
+  } catch (err) {
+    logger.warn({ err }, '[Cache] Redis 连接失败，降级到内存缓存')
     cacheInstance = new MemoryCache()
-    logger.info('[Cache] 使用内存缓存（生产环境建议配置 Redis）')
   }
   return cacheInstance
 }
