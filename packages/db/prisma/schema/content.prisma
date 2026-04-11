@@ -1,6 +1,6 @@
 // 内容管理领域
 model Article {
-  id           String    @id @default(dbgenerated("")) @db.VarChar(26)
+  id           String    @id @db.VarChar(26)
   tenantId     String    @default("") @db.VarChar(26)
   tenant       Tenant?   @relation(fields: [tenantId], references: [id])
   title        String    @db.VarChar(200)
@@ -43,7 +43,7 @@ model Article {
 }
 
 model Category {
-  id          String     @id @default(dbgenerated("")) @db.VarChar(26)
+  id          String     @id @db.VarChar(26)
   name        String     @db.VarChar(100)
   slug        String     @unique @db.VarChar(100)
   parentId    String?    @db.VarChar(26)
@@ -70,7 +70,7 @@ model Category {
 }
 
 model Tag {
-  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String   @id @db.VarChar(26)
   name      String   @unique @db.VarChar(50)
   slug      String   @unique @db.VarChar(50)
   color     String   @default("") @db.VarChar(20)
@@ -82,7 +82,7 @@ model Tag {
 }
 
 model Page {
-  id          String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id          String   @id @db.VarChar(26)
   title       String   @db.VarChar(200)
   slug        String   @unique @db.VarChar(200)
   content     String   @db.LongText
@@ -103,7 +103,7 @@ model Page {
 }
 
 model ArticleRevision {
-  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String   @id @db.VarChar(26)
   articleId String   @db.VarChar(26)
   version   Int
   title     String   @db.VarChar(200)
@@ -118,7 +118,7 @@ model ArticleRevision {
 }
 
 model ContentRelation {
-  id           String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id           String   @id @db.VarChar(26)
   sourceType   String   @db.VarChar(50)
   sourceId     String   @db.VarChar(26)
   targetType   String   @db.VarChar(50)
@@ -133,7 +133,7 @@ model ContentRelation {
 }
 
 model Comment {
-  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String   @id @db.VarChar(26)
   articleId String   @db.VarChar(26)
   article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
   userId    String   @db.VarChar(26)
@@ -154,7 +154,7 @@ model Comment {
 }
 
 model Favorite {
-  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String   @id @db.VarChar(26)
   userId    String   @db.VarChar(26)
   user      User     @relation(fields: [userId], references: [id])
   articleId String   @db.VarChar(26)
@@ -168,7 +168,7 @@ model Favorite {
 }
 
 model Translation {
-  id          String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id          String   @id @db.VarChar(26)
   contentType String   @db.VarChar(50)
   contentId   String   @db.VarChar(26)
   locale      String   @db.VarChar(10)

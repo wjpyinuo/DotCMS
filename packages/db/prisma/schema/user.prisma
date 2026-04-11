@@ -1,6 +1,6 @@
 // 用户与权限领域
 model User {
-  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String   @id @db.VarChar(26)
   tenantId  String   @default("") @db.VarChar(26)
   tenant    Tenant?  @relation(fields: [tenantId], references: [id])
   username  String   @unique @db.VarChar(50)
@@ -34,7 +34,7 @@ model User {
 }
 
 model Role {
-  id          String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id          String   @id @db.VarChar(26)
   name        String   @unique @db.VarChar(50)
   slug        String   @unique @db.VarChar(50)
   isSystem    Boolean  @default(false)
@@ -49,7 +49,7 @@ model Role {
 
 /// 权限定义（S4: RBAC 关系表）
 model Permission {
-  id        String @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String @id @db.VarChar(26)
   resource  String @db.VarChar(50)  // "article", "user", "system"
   action    String @db.VarChar(20)  // "read", "write", "delete"
   label     String @default("") @db.VarChar(100)  // 人类可读标签
@@ -63,7 +63,7 @@ model Permission {
 
 /// 角色-权限关联（S4: RBAC 关系表）
 model RolePermission {
-  id           String     @id @default(dbgenerated("")) @db.VarChar(26)
+  id           String     @id @db.VarChar(26)
   roleId       String     @db.VarChar(26)
   role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
   permissionId String     @db.VarChar(26)
@@ -77,7 +77,7 @@ model RolePermission {
 }
 
 model OAuthAccount {
-  id            String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id            String   @id @db.VarChar(26)
   userId        String   @db.VarChar(26)
   user          User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
   provider      String   @db.VarChar(20)

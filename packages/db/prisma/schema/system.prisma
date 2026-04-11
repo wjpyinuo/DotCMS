@@ -1,6 +1,6 @@
 // 系统与基础设施领域
 model Media {
-  id           String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id           String   @id @db.VarChar(26)
   filename     String   @db.VarChar(255)
   originalName String   @db.VarChar(255)
   mimeType     String   @db.VarChar(100)
@@ -19,7 +19,7 @@ model Media {
 }
 
 model Navigation {
-  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String   @id @db.VarChar(26)
   name      String   @db.VarChar(50)
   location  String   @default("header") @db.VarChar(20)
   items     Json     @default("[]")
@@ -32,7 +32,7 @@ model Navigation {
 }
 
 model Redirect {
-  id         String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id         String   @id @db.VarChar(26)
   source     String   @unique @db.VarChar(500)
   target     String   @db.VarChar(500)
   statusCode Int      @default(301)
@@ -46,7 +46,7 @@ model Redirect {
 }
 
 model SystemConfig {
-  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String   @id @db.VarChar(26)
   key       String   @unique @db.VarChar(100)
   value     String   @db.Text
   group     String   @default("general") @db.VarChar(50)
@@ -58,7 +58,7 @@ model SystemConfig {
 }
 
 model OperationLog {
-  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String   @id @db.VarChar(26)
   userId    String?  @db.VarChar(26)
   module    String   @db.VarChar(50)
   action    String   @db.VarChar(50)
@@ -75,7 +75,7 @@ model OperationLog {
 }
 
 model Link {
-  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String   @id @db.VarChar(26)
   name      String   @db.VarChar(100)
   url       String   @db.VarChar(500)
   logo      String   @default("") @db.VarChar(500)
@@ -91,7 +91,7 @@ model Link {
 
 // 表单系统
 model Form {
-  id          String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id          String   @id @db.VarChar(26)
   name        String   @db.VarChar(200)
   slug        String   @unique @db.VarChar(100)
   description String   @default("") @db.Text
@@ -108,7 +108,7 @@ model Form {
 }
 
 model FormSubmission {
-  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String   @id @db.VarChar(26)
   formId    String   @db.VarChar(26)
   form      Form     @relation(fields: [formId], references: [id], onDelete: Cascade)
   data      Json
@@ -121,7 +121,7 @@ model FormSubmission {
 
 // 在线客服
 model CustomerServiceSession {
-  id          String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id          String   @id @db.VarChar(26)
   visitorName String   @default("") @db.VarChar(100)
   visitorIp   String   @default("") @db.VarChar(50)
   visitorInfo Json     @default("{}")
@@ -144,7 +144,7 @@ model CustomerServiceSession {
 }
 
 model CustomerServiceMessage {
-  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String   @id @db.VarChar(26)
   sessionId String   @db.VarChar(26)
   session   CustomerServiceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   sender    String   @db.VarChar(20)
@@ -159,7 +159,7 @@ model CustomerServiceMessage {
 
 // Webhook
 model Webhook {
-  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String   @id @db.VarChar(26)
   name      String   @db.VarChar(100)
   url       String   @db.VarChar(500)
   secret    String   @default("") @db.VarChar(255)
@@ -175,7 +175,7 @@ model Webhook {
 
 // 自定义内容模型
 model ContentModel {
-  id          String            @id @default(dbgenerated("")) @db.VarChar(26)
+  id          String            @id @db.VarChar(26)
   name        String            @db.VarChar(100)
   slug        String            @unique @db.VarChar(100)
   description String            @default("") @db.Text
@@ -192,7 +192,7 @@ model ContentModel {
 }
 
 model ContentModelField {
-  id        String        @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String        @id @db.VarChar(26)
   modelId   String        @db.VarChar(26)
   model     ContentModel  @relation(fields: [modelId], references: [id], onDelete: Cascade)
   name      String        @db.VarChar(50)
@@ -208,7 +208,7 @@ model ContentModelField {
 }
 
 model ContentEntry {
-  id        String       @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String       @id @db.VarChar(26)
   modelId   String       @db.VarChar(26)
   model     ContentModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
   data      Json
@@ -223,7 +223,7 @@ model ContentEntry {
 
 // 插件
 model Plugin {
-  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String   @id @db.VarChar(26)
   name      String   @db.VarChar(100)
   slug      String   @unique @db.VarChar(100)
   version   String   @default("4.0.0") @db.VarChar(20)
@@ -237,7 +237,7 @@ model Plugin {
 
 // 归档表：180 天前的操作日志自动迁移到此表
 model OperationLogArchive {
-  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String   @id @db.VarChar(26)
   userId    String?  @db.VarChar(26)
   module    String   @db.VarChar(50)
   action    String   @db.VarChar(50)

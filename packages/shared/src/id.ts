@@ -11,11 +11,11 @@
  *   - 后 80 位为随机数 → 无碰撞
  *   - 比 UUID 短 10 字符，URL 友好
  *
- * 使用方式：
- *   // 新模型推荐
- *   id String @id @default(dbgenerated("''")) @db.VarChar(26)
- *   // 创建时
- *   prisma.newModel.create({ data: { id: generateUlid(), ... } })
+ * 使用方式（Prisma Extension 自动注入，无需手动指定）：
+ *   model NewTable {
+ *     id        String  @id @db.VarChar(26)
+ *     createdAt DateTime @default(now())
+ *   }
  *
  *   // 现有模型保持
  *   id String @id @default(uuid()) @db.VarChar(36)

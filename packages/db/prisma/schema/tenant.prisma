@@ -1,6 +1,6 @@
 // 多租户支持
 model Tenant {
-  id          String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id          String   @id @db.VarChar(26)
   name        String   @db.VarChar(100)
   slug        String   @unique @db.VarChar(50)
   domain      String?  @unique @db.VarChar(200)

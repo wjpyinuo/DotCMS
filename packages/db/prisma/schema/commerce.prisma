@@ -1,6 +1,6 @@
 // 产品与商务领域
 model ProductSku {
-  id        String  @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String  @id @db.VarChar(26)
   articleId String  @db.VarChar(26)
   article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
   name      String  @default("") @db.VarChar(200)
@@ -16,7 +16,7 @@ model ProductSku {
 }
 
 model ProductAttribute {
-  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String   @id @db.VarChar(26)
   name      String   @db.VarChar(50)
   type      String   @default("text") @db.VarChar(20)
   options   Json     @default("[]")
@@ -28,7 +28,7 @@ model ProductAttribute {
 }
 
 model Inquiry {
-  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String   @id @db.VarChar(26)
   userId    String?  @db.VarChar(26)
   user      User?    @relation(fields: [userId], references: [id])
   name      String   @db.VarChar(100)
@@ -53,7 +53,7 @@ model Inquiry {
 
 // 会员系统
 model Message {
-  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String   @id @db.VarChar(26)
   userId    String   @db.VarChar(26)
   user      User     @relation(fields: [userId], references: [id])
   title     String   @db.VarChar(200)
@@ -67,7 +67,7 @@ model Message {
 }
 
 model PointLog {
-  id        String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id        String   @id @db.VarChar(26)
   userId    String   @db.VarChar(26)
   amount    Int
   reason    String   @db.VarChar(200)
@@ -79,7 +79,7 @@ model PointLog {
 
 // 抽奖系统
 model LotteryActivity {
-  id          String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id          String   @id @db.VarChar(26)
   name        String   @db.VarChar(200)
   description String   @default("") @db.Text
   type        String   @default("wheel") @db.VarChar(20)
@@ -104,7 +104,7 @@ model LotteryActivity {
 }
 
 model LotteryPrize {
-  id          String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id          String   @id @db.VarChar(26)
   activityId  String   @db.VarChar(26)
   activity    LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
   name        String   @db.VarChar(100)
@@ -128,7 +128,7 @@ model LotteryPrize {
 }
 
 model LotteryDraw {
-  id         String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id         String   @id @db.VarChar(26)
   activityId String   @db.VarChar(26)
   activity   LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
   userId     String   @db.VarChar(26)
@@ -145,7 +145,7 @@ model LotteryDraw {
 }
 
 model LotteryRecord {
-  id         String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id         String   @id @db.VarChar(26)
   activityId String   @db.VarChar(26)
   activity   LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
   prizeId    String?  @db.VarChar(26)
@@ -164,7 +164,7 @@ model LotteryRecord {
 
 // 归档表：90 天前的抽奖记录自动迁移到此表
 model LotteryDrawArchive {
-  id         String   @id @default(dbgenerated("")) @db.VarChar(26)
+  id         String   @id @db.VarChar(26)
   activityId String   @db.VarChar(26)
   userId     String   @db.VarChar(26)
   drawCount  Int      @default(1)
