@@ -1,8 +1,8 @@
 /**
- * DotCMS v4 — Hono API 主入口（模块化注册）
+ * DotCMS v4 — Hono API 主入口
  *
- * 路由模块通过 module-registry 自动发现注册，
- * 不再需要手动 import 每个路由文件。
+ * 路由统一由 route-registry.ts 显式注册（编译期类型检查 + tree-shake）。
+ * 开发模式下自动验证是否有遗漏的路由文件。
  */
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
@@ -54,7 +54,7 @@ import { prisma } from '@dotcms/db'
 
 // ====== 路由注册 ======
 import { apiV1Routes } from './route-registry'
-import { discoverRouteModules, registerModules } from './module-registry'
+import { discoverRouteModules, deriveMountPath } from './module-registry'
 
 const app = new Hono()
 
@@ -97,7 +97,9 @@ app.use(
 )
 
 const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3001,http://localhost:5173')
-  .split(',').map(s => s.trim()).filter(Boolean)
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean)
 app.use(
   '*',
   cors({
@@ -165,52 +167,34 @@ app.route('/', templateRoutes())
 import { rssRoutes } from './services/rss'
 app.route('/api/v1/rss', rssRoutes)
 
-// ========== API v1 路由注册 ==========
+// ========== API v1 路由注册（统一显式注册） ==========
 const API_V1_PREFIX = '/api/v1'
 
-if (process.env.AUTO_REGISTER === '1') {
-  // 自动注册模式：扫描 routes/ 子目录，动态发现并注册所有路由
-  await registerModules(app, {
-    routesDir: path.resolve(__dirname, 'routes'),
-    prefix: API_V1_PREFIX,
-    skip: ['health', 'install'], // 这些已在上方单独注册
-  })
-} else {
-  // 显式注册模式（生产推荐）：编译期类型检查 + tree-shake
-  for (const { path: routePath, router } of apiV1Routes) {
-    app.route(`${API_V1_PREFIX}/${routePath}`, router)
-  }
-  logger.info(`[App] API v1 路由显式注册完成: ${apiV1Routes.length} 个模块`)
+for (const { path: routePath, router } of apiV1Routes) {
+  app.route(`${API_V1_PREFIX}/${routePath}`, router)
 }
+logger.info(`[App] API v1 路由注册完成: ${apiV1Routes.length} 个模块`)
 
-// 开发模式：验证显式注册是否遗漏路由文件
-if (process.env.NODE_ENV !== 'production' && process.env.AUTO_REGISTER !== '1') {
+// 开发模式：验证是否有路由文件未在 route-registry 中注册
+if (process.env.NODE_ENV !== 'production') {
   try {
     const routesDir = path.resolve(__dirname, 'routes')
     const discovered = discoverRouteModules(routesDir)
-    const registeredPaths = new Set(apiV1Routes.map(r => r.path))
-    // 单独注册的路由不算遗漏
+    const registeredPaths = new Set(apiV1Routes.map((r) => r.path))
     const explicitlyRegistered = new Set(['health', 'install', 'rss'])
-    const missed = discovered.filter(d => {
+    const missed = discovered.filter((d) => {
       const expectedPath = deriveMountPath(d.exportName)
       return !registeredPaths.has(expectedPath) && !explicitlyRegistered.has(expectedPath)
     })
     if (missed.length > 0) {
-      logger.warn(`[App] ⚠ 发现 ${missed.length} 个未注册的路由文件:`)
+      logger.warn(`[App] ⚠ 发现 ${missed.length} 个未注册的路由文件，请添加到 route-registry.ts:`)
       for (const m of missed) {
         logger.warn(`[App]   - ${m.file} (导出 ${m.exportName}，期望路径 /${deriveMountPath(m.exportName)})`)
       }
     }
-  } catch { /* 忽略验证错误 */ }
-}
-
-/** 辅助：从导出名推导挂载路径（与 route-registry 一致） */
-function deriveMountPath(exportName: string): string {
-  return exportName
-    .replace(/Routes$/, '')
-    .replace(/([A-Z])/g, '-$1')
-    .toLowerCase()
-    .replace(/^-/, '')
+  } catch {
+    /* 忽略验证错误 */
+  }
 }
 
 // OAuth 严格限流（已在 registry 中注册，此处仅添加限流中间件）
@@ -279,11 +263,11 @@ bootstrap().catch(console.error)
 
 process.on('SIGTERM', () => {
   stopCleanupScheduler()
-  import('./services/views-sync').then(m => m.stopViewSync())
+  import('./services/views-sync').then((m) => m.stopViewSync())
 })
 process.on('SIGINT', () => {
   stopCleanupScheduler()
-  import('./services/views-sync').then(m => m.stopViewSync())
+  import('./services/views-sync').then((m) => m.stopViewSync())
 })
 
 export type AppType = typeof app
