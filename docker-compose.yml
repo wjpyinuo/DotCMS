@@ -78,13 +78,14 @@ services:
     image: mysql:8.4
     container_name: dotcms-db
     restart: unless-stopped
+    entrypoint: ['/bin/bash', '/docker-entrypoint-wrapper.sh']
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: cms
       MYSQL_USER: dotcms
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      # 密码由 secrets 注入，不在 .env 中明文传递
     volumes:
       - mysql-data:/var/lib/mysql
+      - ./docker/db-entrypoint.sh:/docker-entrypoint-wrapper.sh:ro
     command: >
       --character-set-server=utf8mb4
       --collation-server=utf8mb4_unicode_ci
@@ -92,6 +93,9 @@ services:
       --innodb-buffer-pool-size=256M
       --slow-query-log=1
       --long-query-time=2
+    secrets:
+      - mysql_root_password
+      - mysql_password
     healthcheck:
       test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost', '--silent']
       interval: 10s
@@ -106,18 +110,19 @@ services:
     image: redis:7-alpine
     container_name: dotcms-redis
     restart: unless-stopped
+    entrypoint: ['/bin/sh', '/redis-entrypoint-wrapper.sh']
     volumes:
       - redis-data:/data
+      - ./docker/redis-entrypoint.sh:/redis-entrypoint-wrapper.sh:ro
     command: >
       redis-server
       --appendonly yes
       --maxmemory 128mb
       --maxmemory-policy allkeys-lru
-      --requirepass ${REDIS_PASSWORD}
-    environment:
-      - REDISCLI_AUTH=${REDIS_PASSWORD}
+    secrets:
+      - redis_password
     healthcheck:
-      test: ['CMD', 'redis-cli', '-a', '$REDIS_PASSWORD', 'ping']
+      test: ['CMD', 'sh', '-c', 'redis-cli -a "$(cat /run/secrets/redis_password)" ping']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -191,20 +196,21 @@ services:
     image: fradelg/mysql-cron-backup
     container_name: dotcms-db-backup
     restart: unless-stopped
+    entrypoint: ['/bin/sh', '/db-backup-entrypoint-wrapper.sh']
     depends_on:
       db: { condition: service_healthy }
     environment:
       MYSQL_HOST: db
       MYSQL_USER: dotcms
-      MYSQL_PASS: ${MYSQL_PASSWORD}
       MYSQL_DB: cms
       CRON_TIME: '0 3 * * *'
       MAX_BACKUPS: 15
       INIT_BACKUP: '1'
-      # 远程备份（可选）：设置以下变量启用 rclone 上传
-      # RCLONE_REMOTE: s3:my-bucket/dotcms-backups
     volumes:
       - db-backups:/backup
+      - ./docker/db-backup-entrypoint.sh:/db-backup-entrypoint-wrapper.sh:ro
+    secrets:
+      - mysql_password
     networks: [dotcms-net]
 
 volumes:
@@ -216,6 +222,8 @@ volumes:
   certbot-etc:
 
 secrets:
+  mysql_root_password:
+    file: ./secrets/mysql_root_password.txt
   mysql_password:
     file: ./secrets/mysql_password.txt
   redis_password:
