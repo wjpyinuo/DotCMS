@@ -15,14 +15,14 @@ export class LotteryActivityRepository {
   }
 
   findByIdWithPrizes(id: string) {
-    return this._prisma.lotteryActivity.findUnique({
+    return this._prisma.lotteryActivity.findFirst({
       where: { id },
       include: { prizes: { where: { isActive: true }, orderBy: { sortOrder: 'asc' } } },
     })
   }
 
   findByIdWithAllPrizes(id: string) {
-    return this._prisma.lotteryActivity.findUnique({ where: { id }, include: { prizes: true } })
+    return this._prisma.lotteryActivity.findFirst({ where: { id }, include: { prizes: true } })
   }
 
   findAllAdmin() {

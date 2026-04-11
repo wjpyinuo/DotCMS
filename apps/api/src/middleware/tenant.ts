@@ -181,14 +181,16 @@ export function createTenantPrismaMiddleware() {
       params.args.where = { ...params.args.where, tenantId }
     }
 
-    // findUnique 特殊处理：
-    // Prisma 限制 findUnique 的 where 必须仅包含 @unique/@id 字段。
-    // 如果直接注入 tenantId 会导致 "Unknown argument" 错误。
-    // 解决方案：将 findUnique 重写为 findFirst，自动追加 tenantId。
+    // findUnique 防御层：所有 repository 已迁移至 findFirst，
+    // 此处保留重写逻辑作为安全网，命中时记录审计日志以便发现遗漏。
     if (params.action === 'findUnique') {
       params.action = 'findFirst'
       params.args = params.args || {}
       params.args.where = { ...params.args.where, tenantId }
+      // 审计：记录 findUnique 残留调用，便于持续清理
+      logger.warn(
+        `[TenantGuard] ⚠ findUnique 残留: ${params.model} — 请迁移至 findFirst 以确保租户隔离`,
+      )
     }
 
     // ---- 写入操作 ----

@@ -11,11 +11,11 @@ export class FormRepository {
   }
 
   async findById(id: string) {
-    return this._prisma.form.findUnique({ where: { id } })
+    return this._prisma.form.findFirst({ where: { id } })
   }
 
   async findBySlug(slug: string) {
-    return this._prisma.form.findUnique({ where: { slug } })
+    return this._prisma.form.findFirst({ where: { slug } })
   }
 
   async create(data: Record<string, unknown>) {

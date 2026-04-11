@@ -15,11 +15,11 @@ export class SeoRepository {
   }
 
   async findRedirectById(id: string) {
-    return this._prisma.redirect.findUnique({ where: { id } })
+    return this._prisma.redirect.findFirst({ where: { id } })
   }
 
   async findRedirectByPath(fromPath: string) {
-    return this._prisma.redirect.findUnique({ where: { fromPath } })
+    return this._prisma.redirect.findFirst({ where: { fromPath } })
   }
 
   async createRedirect(data: { fromPath: string; toPath: string; statusCode: number }) {

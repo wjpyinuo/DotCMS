@@ -14,7 +14,7 @@ export class TranslationRepository {
   }
 
   async findByLocale(contentType: string, contentId: string, locale: string) {
-    return this._prisma.translation.findUnique({
+    return this._prisma.translation.findFirst({
       where: { contentType_contentId_locale: { contentType, contentId, locale } },
     })
   }
@@ -63,11 +63,11 @@ export class TranslationRepository {
   // ---- 关联内容校验 ----
 
   async findArticle(id: string, select?: Record<string, boolean>) {
-    return this._prisma.article.findUnique({ where: { id }, select })
+    return this._prisma.article.findFirst({ where: { id }, select })
   }
 
   async findPage(id: string, select?: Record<string, boolean>) {
-    return this._prisma.page.findUnique({ where: { id }, select })
+    return this._prisma.page.findFirst({ where: { id }, select })
   }
 
   // ---- 词汇表 ----

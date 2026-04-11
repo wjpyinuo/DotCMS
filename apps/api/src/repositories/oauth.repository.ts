@@ -9,7 +9,7 @@ export class OAuthRepository {
   // ---- OAuth 账号 ----
 
   async findAccountByProviderId(provider: string, providerId: string) {
-    return this._prisma.oAuthAccount.findUnique({
+    return this._prisma.oAuthAccount.findFirst({
       where: { provider_providerId: { provider, providerId } },
       include: { user: true },
     })
@@ -37,11 +37,11 @@ export class OAuthRepository {
   // ---- 用户 ----
 
   async findUserByEmail(email: string) {
-    return this._prisma.user.findUnique({ where: { email } })
+    return this._prisma.user.findFirst({ where: { email } })
   }
 
   async findUserForUnbind(userId: string) {
-    return this._prisma.user.findUnique({
+    return this._prisma.user.findFirst({
       where: { id: userId },
       select: { password: true, oauthAccounts: { select: { id: true } } },
     })
@@ -83,7 +83,7 @@ export class OAuthRepository {
   // ---- 角色 ----
 
   async findRoleBySlug(slug: string) {
-    return this._prisma.role.findUnique({ where: { slug } })
+    return this._prisma.role.findFirst({ where: { slug } })
   }
 
   async createRole(data: { name: string; slug: string }) {

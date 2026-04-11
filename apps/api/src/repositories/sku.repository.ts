@@ -15,7 +15,7 @@ export class SkuRepository {
   }
 
   async findById(id: string) {
-    return this._prisma.productSku.findUnique({ where: { id } })
+    return this._prisma.productSku.findFirst({ where: { id } })
   }
 
   async create(data: Record<string, unknown>) {

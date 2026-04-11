@@ -11,11 +11,11 @@ export class TagRepository {
   }
 
   async findById(id: string) {
-    return this._prisma.tag.findUnique({ where: { id } })
+    return this._prisma.tag.findFirst({ where: { id } })
   }
 
   async findByName(name: string) {
-    return this._prisma.tag.findUnique({ where: { name } })
+    return this._prisma.tag.findFirst({ where: { name } })
   }
 
   async create(data: { name: string; slug?: string; color?: string }) {

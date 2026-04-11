@@ -11,7 +11,7 @@ export class RevisionRepository {
   }
 
   async findByVersion(articleId: string, version: number) {
-    return this._prisma.articleRevision.findUnique({
+    return this._prisma.articleRevision.findFirst({
       where: { articleId_version: { articleId, version } },
     })
   }

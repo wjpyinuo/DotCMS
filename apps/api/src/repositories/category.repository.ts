@@ -11,11 +11,11 @@ export class CategoryRepository {
   }
 
   async findById(id: string) {
-    return this._prisma.category.findUnique({ where: { id } })
+    return this._prisma.category.findFirst({ where: { id } })
   }
 
   async findBySlug(slug: string) {
-    return this._prisma.category.findUnique({ where: { slug } })
+    return this._prisma.category.findFirst({ where: { slug } })
   }
 
   async create(data: { name: string; slug: string; type: string; sortOrder?: number; parentId?: string }) {

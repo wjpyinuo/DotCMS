@@ -15,7 +15,7 @@ export class LinkRepository {
   }
 
   async findById(id: string) {
-    return this._prisma.link.findUnique({ where: { id } })
+    return this._prisma.link.findFirst({ where: { id } })
   }
 
   async create(data: Record<string, unknown>) {

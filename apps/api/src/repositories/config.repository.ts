@@ -11,7 +11,7 @@ export class ConfigRepository {
   }
 
   async findByKey(key: string) {
-    return this._prisma.systemConfig.findUnique({ where: { key } })
+    return this._prisma.systemConfig.findFirst({ where: { key } })
   }
 
   async upsert(key: string, value: string) {

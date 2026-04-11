@@ -7,7 +7,7 @@ import type { PrismaClient } from '@prisma/client'
 export class UserRepository {
   constructor(protected readonly _prisma: typeof prisma = prisma) {}
   async findById(id: string) {
-    return this._prisma.user.findUnique({
+    return this._prisma.user.findFirst({
       where: { id },
       select: {
         id: true,
@@ -25,14 +25,14 @@ export class UserRepository {
   }
 
   async findByIdForAuth(id: string) {
-    return this._prisma.user.findUnique({
+    return this._prisma.user.findFirst({
       where: { id },
       select: { id: true, username: true, roleId: true, status: true },
     })
   }
 
   async findByUsername(username: string) {
-    return this._prisma.user.findUnique({ where: { username } })
+    return this._prisma.user.findFirst({ where: { username } })
   }
 
   async findByUsernameOrEmail(username: string, email?: string) {
@@ -53,7 +53,7 @@ export class UserRepository {
   }
 
   async findRoleBySlug(slug: string) {
-    return this._prisma.role.findUnique({ where: { slug } })
+    return this._prisma.role.findFirst({ where: { slug } })
   }
 
   async createRole(data: { name: string; slug: string; permissions: string }) {

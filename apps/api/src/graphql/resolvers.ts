@@ -297,7 +297,7 @@ export function createQueryResolvers(loaders: Loaders) {
 
     // ---- 配置 ----
     config: async (args: { key: string }) => {
-      const cfg = await prisma.systemConfig.findUnique({ where: { key: args.key } })
+      const cfg = await prisma.systemConfig.findFirst({ where: { key: args.key } })
       return cfg ? { key: cfg.key, value: cfg.value } : null
     },
 

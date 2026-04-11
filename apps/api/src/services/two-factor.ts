@@ -95,7 +95,7 @@ export const twoFactorRoutes = new Hono()
     const { password } = c.req.valid('json')
 
     // 验证密码
-    const dbUser = await prisma.user.findUnique({ where: { id: user.id }, select: { password: true, username: true, twoFactorEnabled: true } })
+    const dbUser = await prisma.user.findFirst({ where: { id: user.id }, select: { password: true, username: true, twoFactorEnabled: true } })
     if (!dbUser) throw AppError.notFound('用户不存在')
     if (dbUser.twoFactorEnabled) throw AppError.badRequest('2FA 已启用')
 
@@ -167,7 +167,7 @@ export const twoFactorRoutes = new Hono()
     const user = c.get('user')
     const { password, token } = c.req.valid('json')
 
-    const dbUser = await prisma.user.findUnique({ where: { id: user.id }, select: { password: true, twoFactorEnabled: true, twoFactorSecret: true } })
+    const dbUser = await prisma.user.findFirst({ where: { id: user.id }, select: { password: true, twoFactorEnabled: true, twoFactorSecret: true } })
     if (!dbUser || !dbUser.twoFactorEnabled) throw AppError.badRequest('2FA 未启用')
 
     // 验证密码
@@ -193,7 +193,7 @@ export const twoFactorRoutes = new Hono()
   // 查询 2FA 状态
   .get('/status', authGuard, async (c) => {
     const user = c.get('user')
-    const dbUser = await prisma.user.findUnique({
+    const dbUser = await prisma.user.findFirst({
       where: { id: user.id },
       select: { twoFactorEnabled: true },
     })
@@ -215,7 +215,7 @@ export const twoFactorLoginRoutes = new Hono()
   .post('/verify-login', zValidator('json', loginVerifySchema), async (c) => {
     const { userId, token, deviceFingerprint } = c.req.valid('json')
 
-    const user = await prisma.user.findUnique({
+    const user = await prisma.user.findFirst({
       where: { id: userId },
       select: { id: true, username: true, roleId: true, status: true, twoFactorEnabled: true, twoFactorSecret: true },
     })

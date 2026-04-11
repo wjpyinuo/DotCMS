@@ -46,6 +46,18 @@ export abstract class BaseRepository<TModel, TCreateInput, TUpdateInput, TWhereI
 
   constructor(protected readonly prisma: PrismaClient) {}
 
+  /**
+   * 租户感知查询 — 显式传入 tenantId，绕过 middleware 依赖
+   * 用于需要确定性租户隔离的场景（如跨租户管理操作）
+   */
+  protected async tenantFindById(
+    id: string,
+    tenantId: string,
+    include?: Record<string, unknown>,
+  ): Promise<TModel | null> {
+    return this.model.findFirst({ where: { id, tenantId }, include }) as Promise<TModel | null>
+  }
+
   /** Prisma 动态模型代理 */
   protected get model(): Record<string, (...args: unknown[]) => Promise<unknown>> {
     return (this.prisma as unknown as Record<string, unknown>)[this.modelName] as Record<
@@ -55,7 +67,9 @@ export abstract class BaseRepository<TModel, TCreateInput, TUpdateInput, TWhereI
   }
 
   async findById(id: string, include?: Record<string, unknown>): Promise<TModel | null> {
-    return this.model.findUnique({ where: { id }, include }) as Promise<TModel | null>
+    // 使用 findFirst 而非 findUnique，确保 Prisma middleware 能正确注入 tenantId
+    // findUnique 的 where 约束（仅 @unique/@id 字段）会阻止 tenantId 注入，导致跨租户泄露
+    return this.model.findFirst({ where: { id }, include }) as Promise<TModel | null>
   }
 
   async findMany(

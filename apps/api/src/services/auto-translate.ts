@@ -87,12 +87,12 @@ export const autoTranslateRoutes = new Hono()
     // 获取原始内容
     let original: unknown
     if (contentType === 'article') {
-      original = await prisma.article.findUnique({
+      original = await prisma.article.findFirst({
         where: { id: contentId },
         select: { title: true, excerpt: true, content: true },
       })
     } else {
-      original = await prisma.page.findUnique({
+      original = await prisma.page.findFirst({
         where: { id: contentId },
         select: { title: true, content: true },
       })
@@ -141,9 +141,9 @@ export const autoTranslateRoutes = new Hono()
       try {
         let original: unknown
         if (contentType === 'article') {
-          original = await prisma.article.findUnique({ where: { id }, select: { title: true, excerpt: true, content: true } })
+          original = await prisma.article.findFirst({ where: { id }, select: { title: true, excerpt: true, content: true } })
         } else {
-          original = await prisma.page.findUnique({ where: { id }, select: { title: true, content: true } })
+          original = await prisma.page.findFirst({ where: { id }, select: { title: true, content: true } })
         }
         if (!original) { results.push({ id, status: 'not_found' }); continue }
 

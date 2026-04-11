@@ -15,11 +15,11 @@ export class PageRepository {
   }
 
   async findById(id: string) {
-    return this._prisma.page.findUnique({ where: { id } })
+    return this._prisma.page.findFirst({ where: { id } })
   }
 
   async findBySlug(slug: string) {
-    return this._prisma.page.findUnique({ where: { slug } })
+    return this._prisma.page.findFirst({ where: { slug } })
   }
 
   async create(data: Record<string, unknown>) {

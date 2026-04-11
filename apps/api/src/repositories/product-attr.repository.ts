@@ -11,7 +11,7 @@ export class ProductAttrRepository {
   }
 
   async findById(id: string) {
-    return this._prisma.productAttribute.findUnique({ where: { id } })
+    return this._prisma.productAttribute.findFirst({ where: { id } })
   }
 
   async create(data: Record<string, unknown>) {

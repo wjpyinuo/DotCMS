@@ -239,7 +239,7 @@ export const pluginRegistryRoutes = new Hono()
     const { slug } = c.req.valid('json')
 
     // 检查是否已安装
-    const existing = await prisma.plugin.findUnique({ where: { slug } })
+    const existing = await prisma.plugin.findFirst({ where: { slug } })
     if (existing) throw AppError.conflict('插件已安装')
 
     // 检查本地是否存在

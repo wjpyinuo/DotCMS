@@ -19,6 +19,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
+      - name: Verify tenant isolation
+        run: bash scripts/verify-tenancy.sh
 
   security-audit:
     runs-on: ubuntu-latest

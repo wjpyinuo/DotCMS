@@ -118,7 +118,7 @@ export class ArticleRepository {
    * 查找单篇文章（含关联数据）
    */
   async findById(id: string) {
-    return this._prisma.article.findUnique({
+    return this._prisma.article.findFirst({
       where: { id },
       include: DETAIL_INCLUDE,
     })

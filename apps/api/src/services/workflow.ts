@@ -32,7 +32,7 @@ export const workflowRoutes = new Hono()
     const user = c.get('user')
     const { articleId } = c.req.valid('json')
 
-    const article = await prisma.article.findUnique({ where: { id: articleId } })
+    const article = await prisma.article.findFirst({ where: { id: articleId } })
     if (!article || article.deletedAt) throw AppError.notFound('文章不存在')
     if (article.authorId !== user.id) throw AppError.forbidden('只能提交自己文章的审核')
     if (article.status !== 0) throw AppError.badRequest('文章当前状态不可提交审核')
@@ -61,7 +61,7 @@ export const workflowRoutes = new Hono()
     const user = c.get('user')
     const { articleId, comment } = c.req.valid('json')
 
-    const article = await prisma.article.findUnique({ where: { id: articleId } })
+    const article = await prisma.article.findFirst({ where: { id: articleId } })
     if (!article || article.deletedAt) throw AppError.notFound('文章不存在')
     if (article.status !== 2) throw AppError.badRequest('文章不在待审核状态')
 
@@ -99,7 +99,7 @@ export const workflowRoutes = new Hono()
     const user = c.get('user')
     const { articleId, comment } = c.req.valid('json')
 
-    const article = await prisma.article.findUnique({ where: { id: articleId } })
+    const article = await prisma.article.findFirst({ where: { id: articleId } })
     if (!article || article.deletedAt) throw AppError.notFound('文章不存在')
     if (article.status !== 2) throw AppError.badRequest('文章不在待审核状态')
 

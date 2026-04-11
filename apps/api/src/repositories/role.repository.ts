@@ -25,7 +25,7 @@ export class RoleRepository {
   }
 
   findById(id: string) {
-    return this._prisma.role.findUnique({ where: { id } })
+    return this._prisma.role.findFirst({ where: { id } })
   }
 
   create(data: { name: string; slug: string; permissionIds: string[] }) {
@@ -73,7 +73,7 @@ export class OAuthAccountRepository {
   }
 
   findByProviderAndId(provider: string, providerId: string) {
-    return this._prisma.oAuthAccount.findUnique({
+    return this._prisma.oAuthAccount.findFirst({
       where: { provider_providerId: { provider, providerId } },
       include: { user: true },
     })

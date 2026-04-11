@@ -23,7 +23,7 @@ export class InquiryRepository {
   }
 
   async findById(id: string) {
-    return this._prisma.inquiry.findUnique({ where: { id } })
+    return this._prisma.inquiry.findFirst({ where: { id } })
   }
 
   async create(data: Record<string, unknown>) {

@@ -15,7 +15,7 @@ export class MediaRepository {
   }
 
   async findById(id: string) {
-    return this._prisma.media.findUnique({ where: { id } })
+    return this._prisma.media.findFirst({ where: { id } })
   }
 
   async create(data: {

@@ -11,7 +11,7 @@ export class NavigationRepository {
   }
 
   async findById(id: string) {
-    return this._prisma.navigation.findUnique({ where: { id } })
+    return this._prisma.navigation.findFirst({ where: { id } })
   }
 
   async create(data: Record<string, unknown>) {

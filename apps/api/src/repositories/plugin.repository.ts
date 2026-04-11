@@ -8,7 +8,7 @@ export class PluginRepository {
   constructor(protected readonly _prisma: typeof prisma = prisma) {}
   // Plugin
   async findPluginById(id: string) {
-    return this._prisma.plugin.findUnique({ where: { id } }).catch(() => null)
+    return this._prisma.plugin.findFirst({ where: { id } }).catch(() => null)
   }
 
   async togglePlugin(id: string, isActive: boolean) {
@@ -25,7 +25,7 @@ export class PluginRepository {
   }
 
   async findWebhookById(id: string) {
-    return this._prisma.webhook.findUnique({ where: { id } })
+    return this._prisma.webhook.findFirst({ where: { id } })
   }
 
   async createWebhook(data: Record<string, unknown>) {

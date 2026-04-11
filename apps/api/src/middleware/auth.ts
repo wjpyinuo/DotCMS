@@ -228,7 +228,7 @@ async function getCachedPermissions(roleId: string): Promise<CachedPerms> {
     permCache.delete(oldest)
   }
 
-  const role = await prisma.role.findUnique({ where: { id: roleId } })
+  const role = await prisma.role.findFirst({ where: { id: roleId } })
   if (!role) throw AppError.forbidden('角色不存在')
 
   const rolePerms = await prisma.rolePermission.findMany({

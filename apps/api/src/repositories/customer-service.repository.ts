@@ -12,7 +12,7 @@ export class CustomerServiceRepository {
   }
 
   async findSessionById(id: string) {
-    return this._prisma.customerServiceSession.findUnique({ where: { id } })
+    return this._prisma.customerServiceSession.findFirst({ where: { id } })
   }
 
   async closeSession(id: string) {

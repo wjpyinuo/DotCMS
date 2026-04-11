@@ -214,7 +214,7 @@ class WebSocketService {
       // 简单检查：通过角色 ID 查数据库权限
       try {
         const { prisma } = await import('@dotcms/db')
-        const role = await prisma.role.findUnique({ where: { id: client.roleId } })
+        const role = await prisma.role.findFirst({ where: { id: client.roleId } })
         if (role?.isSystem) return true
         const perms = await prisma.rolePermission.findMany({
           where: { roleId: client.roleId },

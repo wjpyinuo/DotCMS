@@ -21,7 +21,7 @@ export class CommentRepository {
   }
 
   async findById(id: string) {
-    return this._prisma.comment.findUnique({ where: { id } })
+    return this._prisma.comment.findFirst({ where: { id } })
   }
 
   async create(data: { content: string; articleId: string; userId: string; parentId?: string }) {

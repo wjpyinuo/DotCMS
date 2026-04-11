@@ -39,7 +39,7 @@ export function startScheduledPublish(): void {
 
       // 重新索引到搜索引擎
       for (const article of articles) {
-        const full = await prisma.article.findUnique({
+        const full = await prisma.article.findFirst({
           where: { id: article.id },
           select: {
             id: true, title: true, slug: true, excerpt: true, content: true,
