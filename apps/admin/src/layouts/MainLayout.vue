@@ -72,7 +72,13 @@
 
         <!-- 内容区 -->
         <a-layout-content class="m-2 md:m-6 p-3 md:p-6 rounded-lg min-h-[280px]" :class="isDark ? 'bg-gray-800 text-gray-100' : 'bg-white'">
-          <RouterView />
+          <Suspense v-if="enableSuspense">
+            <template #fallback>
+              <SkeletonPage />
+            </template>
+            <RouterView />
+          </Suspense>
+          <RouterView v-else />
         </a-layout-content>
       </a-layout>
     </a-layout>
@@ -80,12 +86,13 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
+import { computed, ref, watch, onMounted, onUnmounted, Suspense } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { MENU_CONFIG, filterMenus } from '@/router/permissions'
 import NavMenu from '@/components/NavMenu.vue'
+import SkeletonPage from '@/components/SkeletonPage.vue'
 import {
   DashboardOutlined,
   FileTextOutlined,
@@ -104,6 +111,7 @@ const collapsed = ref(false)
 const selectedKeys = ref([route.path])
 const drawerOpen = ref(false)
 const isMobile = ref(false)
+const enableSuspense = ref(true)
 
 // 响应式检测
 function checkMobile() {

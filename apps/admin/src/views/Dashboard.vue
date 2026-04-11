@@ -55,7 +55,7 @@ const loading = ref(true)
 const error = ref('')
 const articlesLoading = ref(false)
 
-const stats = computed(() => [
+const stats = ref([
   { title: t('dashboard.articles'), value: 0, prefix: h(FileTextOutlined) },
   { title: t('dashboard.members'), value: 0, prefix: h(UserOutlined) },
   { title: t('dashboard.products'), value: 0, prefix: h(ShoppingCartOutlined) },
@@ -80,13 +80,12 @@ async function fetchData() {
       api.get('/articles', { params: { pageSize: 5 } }),
     ])
     // update actual values on the ref
-    const s = [
+    stats.value = [
       { title: t('dashboard.articles'), value: overview.articles, prefix: h(FileTextOutlined) },
       { title: t('dashboard.members'), value: overview.members, prefix: h(UserOutlined) },
       { title: t('dashboard.products'), value: overview.products || 0, prefix: h(ShoppingCartOutlined) },
       { title: t('dashboard.inquiries'), value: overview.inquiries || 0, prefix: h(MessageOutlined) },
     ]
-    stats.value = s
     articles.value = articlesData?.items || []
   } catch (err: unknown) {
     error.value = err?.message || t('dashboard.loadError')
