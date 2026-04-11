@@ -128,6 +128,13 @@ jobs:
           REDIS_URL: redis://localhost:6379/0
           JWT_SECRET: test-jwt-secret-for-ci-only-32chars!
           ENCRYPTION_KEY: test-encryption-key-for-ci-only-32!
+      - name: Run service integration tests
+        run: pnpm --filter @dotcms/api test -- tests/services/article.service.test.ts
+        env:
+          DATABASE_URL: mysql://root:test@localhost:3306/test
+          REDIS_URL: redis://localhost:6379/0
+          JWT_SECRET: test-jwt-secret-for-ci-only-32chars!
+          ENCRYPTION_KEY: test-encryption-key-for-ci-only-32!
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
         with:
@@ -209,6 +216,26 @@ jobs:
         run: pnpm exec playwright test --project=api
         env:
           BASE_URL: http://localhost:3000
+      - name: Start Admin
+        run: |
+          cd apps/admin && pnpm dev --host 0.0.0.0 --port 5173 &
+          sleep 8
+        env:
+          VITE_API_BASE: http://localhost:3000/api/v1
+      - name: Run E2E (Admin)
+        run: pnpm exec playwright test --project=admin
+        env:
+          ADMIN_URL: http://localhost:5173
+          API_URL: http://localhost:3000
+      - name: Start Web (Nuxt)
+        run: |
+          cd apps/web && NUXT_PUBLIC_API_BASE=http://localhost:3000 pnpm dev --port 3001 &
+          sleep 10
+      - name: Run E2E (Web)
+        run: pnpm exec playwright test --project=web
+        env:
+          BASE_URL: http://localhost:3001
+          API_URL: http://localhost:3000
       - name: Upload E2E report
         uses: actions/upload-artifact@v4
         if: failure()
