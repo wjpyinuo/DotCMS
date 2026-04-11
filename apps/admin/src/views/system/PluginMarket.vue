@@ -2,13 +2,42 @@
   <div>
     <div class="flex items-center justify-between mb-6">
       <h2 class="text-xl font-semibold">{{ t('pluginMarket.title') }}</h2>
-      <a-input-search
-        v-model:value="keyword"
-        :placeholder="t('pluginMarket.searchPlaceholder')"
-        style="width: 260px"
-        @search="fetchPlugins"
-      />
+      <a-space>
+        <a-button @click="showSandboxAudit" size="small">
+          <SafetyOutlined /> {{ t('pluginMarket.sandboxAudit') }}
+        </a-button>
+        <a-input-search
+          v-model:value="keyword"
+          :placeholder="t('pluginMarket.searchPlaceholder')"
+          style="width: 260px"
+          @search="fetchPlugins"
+        />
+      </a-space>
     </div>
+
+    <!-- 统计 -->
+    <a-row :gutter="16" class="mb-6">
+      <a-col :span="6">
+        <a-card size="small">
+          <a-statistic :title="t('pluginMarket.totalPlugins')" :value="plugins.length" />
+        </a-card>
+      </a-col>
+      <a-col :span="6">
+        <a-card size="small">
+          <a-statistic :title="t('pluginMarket.activePlugins')" :value="activeCount" valueStyle="color: #52c41a" />
+        </a-card>
+      </a-col>
+      <a-col :span="6">
+        <a-card size="small">
+          <a-statistic :title="t('pluginMarket.installedPlugins')" :value="installedCount" />
+        </a-card>
+      </a-col>
+      <a-col :span="6">
+        <a-card size="small">
+          <a-statistic :title="t('pluginMarket.healthyPlugins')" :value="healthyCount" valueStyle="color: #52c41a" />
+        </a-card>
+      </a-col>
+    </a-row>
 
     <a-spin :spinning="loading">
       <a-row :gutter="[16, 16]">
@@ -16,21 +45,33 @@
           <a-card hoverable size="small">
             <template #title>
               <div class="flex items-center gap-2">
-                <a-tag :color="plugin.active ? 'green' : plugin.installed ? 'orange' : 'default'">
-                  {{ plugin.active ? t('pluginMarket.active') : plugin.installed ? t('pluginMarket.installed') : t('pluginMarket.notInstalled') }}
+                <a-tag :color="getStatusColor(plugin)">
+                  {{ getStatusLabel(plugin) }}
                 </a-tag>
                 <span class="font-medium">{{ plugin.name }}</span>
               </div>
             </template>
+            <template #extra>
+              <a-tooltip v-if="plugin.health !== undefined" :title="plugin.health ? t('pluginMarket.healthy') : t('pluginMarket.unhealthy')">
+                <a-badge :status="plugin.health ? 'success' : 'error'" />
+              </a-tooltip>
+            </template>
 
             <p class="text-gray-500 text-sm mb-3 min-h-[40px]">{{ plugin.description || t('pluginMarket.noDescription') }}</p>
 
-            <div class="flex items-center justify-between text-xs text-gray-400 mb-3">
+            <div class="flex items-center justify-between text-xs text-gray-400 mb-1">
               <span>v{{ plugin.version }}</span>
-              <span>{{ plugin.author }}</span>
+              <span>{{ plugin.author || 'Unknown' }}</span>
+            </div>
+
+            <div v-if="plugin.hooks?.length" class="text-xs text-gray-400 mb-3">
+              Hooks: {{ plugin.hooks.join(', ') }}
             </div>
 
             <div class="flex gap-2">
+              <a-button type="link" size="small" @click="showDetail(plugin)">
+                {{ t('common.detail') }}
+              </a-button>
               <a-button
                 v-if="!plugin.installed"
                 type="primary"
@@ -44,6 +85,7 @@
                 <a-button
                   size="small"
                   :type="plugin.active ? 'default' : 'primary'"
+                  :loading="toggling === plugin.slug"
                   @click="togglePlugin(plugin.slug, !plugin.active)"
                 >
                   {{ plugin.active ? t('pluginMarket.disable') : t('pluginMarket.enable') }}
@@ -62,14 +104,61 @@
 
       <a-empty v-if="!loading && plugins.length === 0" :description="t('pluginMarket.noPlugins')" />
     </a-spin>
+
+    <!-- 详情弹窗 -->
+    <a-modal v-model:open="detailVisible" :title="selectedPlugin?.name" width="640px" :footer="null">
+      <template v-if="selectedPlugin">
+        <a-descriptions :column="1" bordered size="small">
+          <a-descriptions-item :label="t('pluginMarket.slug')">{{ selectedPlugin.slug }}</a-descriptions-item>
+          <a-descriptions-item :label="t('pluginMarket.version')">v{{ selectedPlugin.version }}</a-descriptions-item>
+          <a-descriptions-item :label="t('pluginMarket.author')">{{ selectedPlugin.author || '-' }}</a-descriptions-item>
+          <a-descriptions-item :label="t('pluginMarket.status')">
+            <a-tag :color="getStatusColor(selectedPlugin)">{{ getStatusLabel(selectedPlugin) }}</a-tag>
+          </a-descriptions-item>
+          <a-descriptions-item :label="t('pluginMarket.description')">{{ selectedPlugin.description || '-' }}</a-descriptions-item>
+          <a-descriptions-item :label="t('pluginMarket.source')">{{ selectedPlugin.source || 'local' }}</a-descriptions-item>
+          <a-descriptions-item :label="t('pluginMarket.hooks')">
+            <a-tag v-for="h in (selectedPlugin.hooks || [])" :key="h" size="small">{{ h }}</a-tag>
+            <span v-if="!selectedPlugin.hooks?.length">-</span>
+          </a-descriptions-item>
+          <a-descriptions-item :label="t('pluginMarket.permissions')">
+            <a-tag v-for="p in (selectedPlugin.permissions || [])" :key="p" size="small" color="orange">{{ p }}</a-tag>
+            <span v-if="!selectedPlugin.permissions?.length">-</span>
+          </a-descriptions-item>
+          <a-descriptions-item :label="t('pluginMarket.loadedAt')">
+            {{ selectedPlugin.loadedAt || '-' }}
+          </a-descriptions-item>
+        </a-descriptions>
+      </template>
+    </a-modal>
+
+    <!-- 沙箱审计日志弹窗 -->
+    <a-modal v-model:open="auditVisible" :title="t('pluginMarket.sandboxAudit')" width="800px" :footer="null">
+      <a-table
+        :columns="auditColumns"
+        :data-source="auditLogs"
+        :loading="auditLoading"
+        size="small"
+        :pagination="{ pageSize: 20 }"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'event'">
+            <a-tag :color="getEventColor(record.event)">{{ record.event }}</a-tag>
+          </template>
+        </template>
+      </a-table>
+    </a-modal>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
-import { useApi } from '@/composables/useApi'
+import { SafetyOutlined } from '@ant-design/icons-vue'
+import api from '@/api'
+
+const { t } = useI18n()
 
 interface PluginEntry {
   slug: string
@@ -80,25 +169,66 @@ interface PluginEntry {
   source: string
   installed: boolean
   active: boolean
+  health?: boolean
+  hooks?: string[]
+  permissions?: string[]
+  loadedAt?: string
 }
 
-const { t } = useI18n()
-const api = useApi()
 const plugins = ref<PluginEntry[]>([])
 const loading = ref(false)
 const keyword = ref('')
 const installing = ref('')
+const toggling = ref('')
+const detailVisible = ref(false)
+const selectedPlugin = ref<PluginEntry | null>(null)
+const auditVisible = ref(false)
+const auditLoading = ref(false)
+const auditLogs = ref<any[]>([])
+
+const activeCount = computed(() => plugins.value.filter(p => p.active).length)
+const installedCount = computed(() => plugins.value.filter(p => p.installed).length)
+const healthyCount = computed(() => plugins.value.filter(p => p.installed && p.health !== false).length)
+
+const auditColumns = [
+  { title: 'Time', dataIndex: 'timestamp', key: 'timestamp', width: 180 },
+  { title: 'Plugin', dataIndex: 'plugin', key: 'plugin', width: 150 },
+  { title: 'Event', dataIndex: 'event', key: 'event', width: 120 },
+  { title: 'Detail', dataIndex: 'detail', key: 'detail' },
+  { title: 'Duration', dataIndex: 'durationMs', key: 'durationMs', width: 100 },
+]
+
+function getStatusColor(p: PluginEntry) {
+  if (p.active) return 'green'
+  if (p.installed) return 'orange'
+  return 'default'
+}
+
+function getStatusLabel(p: PluginEntry) {
+  if (p.active) return t('pluginMarket.active')
+  if (p.installed) return t('pluginMarket.installed')
+  return t('pluginMarket.notInstalled')
+}
+
+function getEventColor(event: string) {
+  switch (event) {
+    case 'success': return 'green'
+    case 'error': return 'red'
+    case 'timeout': return 'orange'
+    case 'blocked_module': return 'volcano'
+    default: return 'default'
+  }
+}
 
 async function fetchPlugins() {
   loading.value = true
   try {
     const res = await api.get('/plugin-registry', { params: { q: keyword.value || undefined } })
-    plugins.value = res.data?.data?.items || []
+    plugins.value = res.items || res.data?.items || []
   } catch {
     message.error(t('pluginMarket.loadFailed'))
   } finally {
-    loading.value = false
-  }
+    loading.value = false }
 }
 
 async function installPlugin(slug: string) {
@@ -107,11 +237,9 @@ async function installPlugin(slug: string) {
     await api.post('/plugin-registry/install', { slug })
     message.success(t('pluginMarket.installSuccess'))
     await fetchPlugins()
-  } catch (e: unknown) {
+  } catch (e: any) {
     message.error(e?.response?.data?.message || t('pluginMarket.installFailed'))
-  } finally {
-    installing.value = ''
-  }
+  } finally { installing.value = '' }
 }
 
 async function uninstallPlugin(slug: string) {
@@ -119,19 +247,32 @@ async function uninstallPlugin(slug: string) {
     await api.post('/plugin-registry/uninstall', { slug })
     message.success(t('pluginMarket.uninstallSuccess'))
     await fetchPlugins()
-  } catch {
-    message.error(t('pluginMarket.uninstallFailed'))
-  }
+  } catch { message.error(t('pluginMarket.uninstallFailed')) }
 }
 
 async function togglePlugin(slug: string, active: boolean) {
+  toggling.value = slug
   try {
     await api.post('/plugin-registry/toggle', { slug, active })
     message.success(active ? t('pluginMarket.enableSuccess') : t('pluginMarket.disableSuccess'))
     await fetchPlugins()
-  } catch {
-    message.error(t('pluginMarket.toggleFailed'))
-  }
+  } catch { message.error(t('pluginMarket.toggleFailed')) }
+  finally { toggling.value = '' }
+}
+
+function showDetail(plugin: PluginEntry) {
+  selectedPlugin.value = plugin
+  detailVisible.value = true
+}
+
+async function showSandboxAudit() {
+  auditVisible.value = true
+  auditLoading.value = true
+  try {
+    const res = await api.get('/sandbox/audit', { params: { count: 100 } })
+    auditLogs.value = res.data || res || []
+  } catch { /* empty */ }
+  finally { auditLoading.value = false }
 }
 
 onMounted(fetchPlugins)
