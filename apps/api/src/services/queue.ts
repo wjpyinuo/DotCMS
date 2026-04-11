@@ -13,6 +13,7 @@
  *   - 任务状态可查询
  *   - 优雅关闭（等待进行中任务完成）
  */
+import { AppError } from '../../utils/errors'
 import { logger } from '../utils/logger'
 import { EventEmitter } from 'node:events'
 
@@ -104,7 +105,7 @@ class MemoryQueue implements QueueDriver {
 
     // 找出可执行的任务
     const ready: MemoryJob[] = []
-    this.pending = this.pending.filter(job => {
+    this.pending = this.pending.filter((job) => {
       if (job.nextRunAt <= now) {
         ready.push(job)
         return false
@@ -117,12 +118,12 @@ class MemoryQueue implements QueueDriver {
       this.processing.push(job)
       try {
         await job.handler(job.data)
-        this.processing = this.processing.filter(j => j.id !== job.id)
+        this.processing = this.processing.filter((j) => j.id !== job.id)
         logger.debug(`[Queue] 任务完成: ${job.name} (${job.id})`)
       } catch (err: unknown) {
         job.attempts++
         job.lastError = err instanceof Error ? err.message : String(err)
-        this.processing = this.processing.filter(j => j.id !== job.id)
+        this.processing = this.processing.filter((j) => j.id !== job.id)
 
         if (job.attempts < job.maxAttempts) {
           const backoffMs = Math.min(1000 * Math.pow(2, job.attempts), 60_000)
@@ -154,7 +155,7 @@ class MemoryQueue implements QueueDriver {
     if (this.interval) clearInterval(this.interval)
     const deadline = Date.now() + 5000
     while (this.processing.length > 0 && Date.now() < deadline) {
-      await new Promise(r => setTimeout(r, 100))
+      await new Promise((r) => setTimeout(r, 100))
     }
     if (this.processing.length > 0) {
       logger.warn(`[Queue] 关闭时仍有 ${this.processing.length} 个任务在执行`)
@@ -187,12 +188,18 @@ interface BullWorkerLike {
  */
 class BullMQQueue implements QueueDriver {
   driverType = 'bullmq'
-  private queue: { add(name: string, data: unknown, opts?: Record<string, unknown>): Promise<unknown>; close(): Promise<void> }
+  private queue: {
+    add(name: string, data: unknown, opts?: Record<string, unknown>): Promise<unknown>
+    close(): Promise<void>
+  }
   private handlers: Map<string, JobHandler>
   private workers: BullWorkerLike[] = []
 
   constructor(
-    queue: { add(name: string, data: unknown, opts?: Record<string, unknown>): Promise<unknown>; close(): Promise<void> },
+    queue: {
+      add(name: string, data: unknown, opts?: Record<string, unknown>): Promise<unknown>
+      close(): Promise<void>
+    },
     handlers: Map<string, JobHandler>,
   ) {
     this.queue = queue
@@ -259,19 +266,23 @@ export async function initQueue(): Promise<QueueDriver> {
       const bq = new BullMQQueue(rawQueue, handlers)
 
       // Worker 回调从共享 Map 中查找并执行 handler
-      const defaultWorker = new Worker('dotcms-jobs', async (job) => {
-        const handler = handlers.get(job.name)
-        if (!handler) {
-          logger.warn(`[Queue:BullMQ] 无处理器: ${job.name} (${job.id})，跳过`)
-          return
-        }
-        logger.debug(`[Queue:BullMQ] 执行任务: ${job.name} (${job.id})`)
-        await handler(job.data)
-      }, {
-        connection,
-        concurrency: 5,
-        limiter: { max: 20, duration: 1000 },
-      })
+      const defaultWorker = new Worker(
+        'dotcms-jobs',
+        async (job) => {
+          const handler = handlers.get(job.name)
+          if (!handler) {
+            logger.warn(`[Queue:BullMQ] 无处理器: ${job.name} (${job.id})，跳过`)
+            return
+          }
+          logger.debug(`[Queue:BullMQ] 执行任务: ${job.name} (${job.id})`)
+          await handler(job.data)
+        },
+        {
+          connection,
+          concurrency: 5,
+          limiter: { max: 20, duration: 1000 },
+        },
+      )
       defaultWorker.on('failed', (job, err) => {
         logger.error(`[Queue:BullMQ] 任务失败: ${job?.name} (${job?.id}) — ${err.message}`)
         // 如果是最终失败（attempts 耗尽），发出死信事件
@@ -304,6 +315,6 @@ export async function initQueue(): Promise<QueueDriver> {
 }
 
 export function getQueue(): QueueDriver {
-  if (!queueInstance) throw new Error('队列未初始化')
+  if (!queueInstance) throw AppError.internal('任务队列未初始化')
   return queueInstance
 }

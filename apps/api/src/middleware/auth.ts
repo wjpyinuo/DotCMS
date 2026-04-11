@@ -10,6 +10,7 @@
  *   - Refresh Token 由 Redis Set 追踪，支持即时吊销 + Rotation
  *   - 无 Redis 时拒绝启动 Token 服务（fail-fast，不提供不安全的降级）
  */
+import { AppError } from '../../utils/errors'
 import { prisma } from '@dotcms/db'
 import type { Context, Next } from 'hono'
 import jwt from 'jsonwebtoken'
@@ -42,7 +43,9 @@ async function getRedis() {
     const { getRedisClient } = await import('../services/cache')
     const redis = getRedisClient()
     if (redis && redis.status === 'ready') return redis
-  } catch { /* not initialized */ }
+  } catch {
+    /* not initialized */
+  }
   return null
 }
 
@@ -50,7 +53,7 @@ async function getRedis() {
 
 export function getSecret(): string {
   const s = process.env.JWT_SECRET
-  if (!s) throw new Error('JWT_SECRET 未设置')
+  if (!s) throw AppError.internal('JWT_SECRET 未配置')
   return s
 }
 
@@ -98,7 +101,12 @@ async function isUserTokenRevoked(userId: string, tokenIat: number): Promise<boo
 
 const REFRESH_TOKEN_PREFIX = 'jwt:refresh:'
 
-export async function trackRefreshToken(jti: string, userId: string, ttlSeconds: number, deviceFingerprint: string): Promise<void> {
+export async function trackRefreshToken(
+  jti: string,
+  userId: string,
+  ttlSeconds: number,
+  deviceFingerprint: string,
+): Promise<void> {
   const redis = await getRedis()
   if (!redis) throw AppError.internal('Token 服务不可用（Redis 未连接）')
   await redis.sadd(`${REFRESH_TOKEN_PREFIX}user:${userId}`, jti)
@@ -158,10 +166,14 @@ export function generateToken(user: { id: string; username: string; roleId: stri
 
   return {
     accessToken: jwt.sign({ ...payload, jti: accessJti, type: 'access' }, getSecret(), {
-      expiresIn: accessExpires, issuer: 'dotcms', jwtid: accessJti,
+      expiresIn: accessExpires,
+      issuer: 'dotcms',
+      jwtid: accessJti,
     }),
     refreshToken: jwt.sign({ ...payload, jti: refreshJti, type: 'refresh', fp: deviceFingerprint }, getSecret(), {
-      expiresIn: refreshExpires, issuer: 'dotcms', jwtid: refreshJti,
+      expiresIn: refreshExpires,
+      issuer: 'dotcms',
+      jwtid: refreshJti,
     }),
     refreshJti,
     refreshTtl: parseExpiry(refreshExpires),
@@ -173,7 +185,7 @@ export function generateToken(user: { id: string; username: string; roleId: stri
 async function verifyAccessToken(token: string): Promise<JwtPayload> {
   const decoded = jwt.verify(token, getSecret(), { issuer: 'dotcms' }) as JwtPayload
   if (decoded.type !== 'access') throw AppError.unauthorized('请使用 Access Token')
-  if (decoded.iat && await isUserTokenRevoked(decoded.id, decoded.iat)) {
+  if (decoded.iat && (await isUserTokenRevoked(decoded.id, decoded.iat))) {
     throw AppError.unauthorized('Token 已被吊销，请重新登录')
   }
   return decoded
@@ -199,7 +211,9 @@ export async function optionalAuth(c: Context, next: Next) {
     try {
       const decoded = await verifyAccessToken(token)
       c.set('user', decoded)
-    } catch { /* 静默 */ }
+    } catch {
+      /* 静默 */
+    }
   }
   await next()
 }
@@ -216,8 +230,12 @@ const PERM_CACHE_MAX = 1000
 const permCache = new Map<string, CachedPerms>()
 const PERM_TTL = 5 * 60 * 1000
 
-export function invalidatePermCache(roleId: string) { permCache.delete(roleId) }
-export function clearPermCache() { permCache.clear() }
+export function invalidatePermCache(roleId: string) {
+  permCache.delete(roleId)
+}
+export function clearPermCache() {
+  permCache.clear()
+}
 
 async function getCachedPermissions(roleId: string): Promise<CachedPerms> {
   const cached = permCache.get(roleId)
@@ -235,7 +253,7 @@ async function getCachedPermissions(roleId: string): Promise<CachedPerms> {
     where: { roleId },
     include: { permission: { select: { resource: true, action: true } } },
   })
-  const permissions = rolePerms.map(rp => `${rp.permission.resource}:${rp.permission.action}`)
+  const permissions = rolePerms.map((rp) => `${rp.permission.resource}:${rp.permission.action}`)
 
   const entry: CachedPerms = { permissions, isSystem: role.isSystem, expires: Date.now() + PERM_TTL }
   permCache.set(roleId, entry)
@@ -248,7 +266,7 @@ export function requirePermission(...permissions: string[]) {
     if (!user) throw AppError.unauthorized()
     const { permissions: userPerms, isSystem } = await getCachedPermissions(user.roleId)
     if (isSystem) return next()
-    const hasPermission = permissions.some(p => userPerms.includes(p) || userPerms.includes('*'))
+    const hasPermission = permissions.some((p) => userPerms.includes(p) || userPerms.includes('*'))
     if (!hasPermission) throw AppError.forbidden()
     await next()
   }

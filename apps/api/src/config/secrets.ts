@@ -22,6 +22,7 @@
  *     SECRETS_VAULT_TOKEN=hvs.xxx  (或通过 VAULT_TOKEN 环境变量)
  *     SECRETS_VAULT_PATH=secret/data/dotcms
  */
+import { AppError } from '../../utils/errors'
 import { logger } from '../utils/logger'
 
 interface SecretsConfig {
@@ -41,7 +42,10 @@ function parseConfig(): SecretsConfig {
       provider: 'aws',
       aws: {
         region: process.env.SECRETS_AWS_REGION || 'us-east-1',
-        names: (process.env.SECRETS_AWS_NAMES || '').split(',').map((s) => s.trim()).filter(Boolean),
+        names: (process.env.SECRETS_AWS_NAMES || '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
       },
     }
   }
@@ -52,7 +56,7 @@ function parseConfig(): SecretsConfig {
     const path = process.env.SECRETS_VAULT_PATH || 'secret/data/dotcms'
 
     if (!addr || !token) {
-      throw new Error('Vault secrets provider requires SECRETS_VAULT_ADDR and SECRETS_VAULT_TOKEN')
+      throw AppError.internal('Vault secrets 配置缺失：需要 SECRETS_VAULT_ADDR 和 SECRETS_VAULT_TOKEN')
     }
 
     return { provider: 'vault', vault: { addr, token, path } }
@@ -111,10 +115,10 @@ async function loadFromVault(config: SecretsConfig['vault']): Promise<Record<str
     })
 
     if (!res.ok) {
-      throw new Error(`Vault returned ${res.status}: ${await res.text()}`)
+      throw AppError.internal(`Vault 请求失败: ${res.status}`)
     }
 
-    const body = await res.json() as { data?: { data?: Record<string, string> } }
+    const body = (await res.json()) as { data?: { data?: Record<string, string> } }
     const secrets = body.data?.data || {}
 
     logger.info(`[Secrets] Vault 已加载: ${Object.keys(secrets).length} 个密钥`)

@@ -6,6 +6,7 @@
  *   - 认证通过首条消息完成（5 秒超时）
  *   - 未认证的连接不注册到客户端列表
  */
+import { AppError } from '../utils/errors'
 import { WebSocketServer as WSS, WebSocket } from 'ws'
 import type { IncomingMessage } from 'node:http'
 import jwt from 'jsonwebtoken'
@@ -160,7 +161,7 @@ class WebSocketService {
 
     try {
       const secret = process.env.JWT_SECRET
-      if (!secret) throw new Error('JWT_SECRET 未设置')
+      if (!secret) throw AppError.internal('JWT_SECRET 未配置')
 
       const decoded = jwt.verify(token, secret, { issuer: 'dotcms' }) as JwtPayload
 

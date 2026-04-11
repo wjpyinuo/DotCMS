@@ -8,6 +8,7 @@
  *   4. /accounts → 查看已绑定的 OAuth 账号
  *   5. /:provider/unbind → 解绑 OAuth 账号
  */
+import { AppError } from '../../utils/errors'
 import { Hono } from 'hono'
 import crypto from 'node:crypto'
 import { authGuard, generateToken, trackRefreshToken } from '../middleware/auth'
@@ -27,7 +28,9 @@ async function getRedis() {
     const { getRedisClient } = await import('../services/cache')
     const redis = getRedisClient()
     if (redis && redis.status === 'ready') return redis
-  } catch { /* no-op */ }
+  } catch {
+    /* no-op */
+  }
   return null
 }
 
@@ -65,7 +68,12 @@ interface OAuthConfig {
   userInfoUrl: string
   scope: string
   buildAuthorizeUrl: (params: { clientId: string; redirectUri: string; state: string; scope: string }) => string
-  exchangeCode: (params: { code: string; clientId: string; clientSecret: string; redirectUri: string }) => Promise<{ accessToken: string }>
+  exchangeCode: (params: {
+    code: string
+    clientId: string
+    clientSecret: string
+    redirectUri: string
+  }) => Promise<{ accessToken: string }>
   fetchUserInfo: (accessToken: string) => Promise<OAuthUserInfo>
 }
 
@@ -78,10 +86,14 @@ interface OAuthUserInfo {
 
 function getProviderConfig(provider: string): OAuthConfig | null {
   switch (provider) {
-    case 'github': return githubConfig()
-    case 'google': return googleConfig()
-    case 'wechat': return wechatConfig()
-    default: return null
+    case 'github':
+      return githubConfig()
+    case 'google':
+      return googleConfig()
+    case 'wechat':
+      return wechatConfig()
+    default:
+      return null
   }
 }
 
@@ -90,7 +102,8 @@ function githubConfig(): OAuthConfig | null {
   const clientSecret = process.env.GITHUB_CLIENT_SECRET
   if (!clientId || !clientSecret) return null
   return {
-    clientId, clientSecret,
+    clientId,
+    clientSecret,
     authorizeUrl: 'https://github.com/login/oauth/authorize',
     tokenUrl: 'https://github.com/login/oauth/access_token',
     userInfoUrl: 'https://api.github.com/user',
@@ -100,24 +113,28 @@ function githubConfig(): OAuthConfig | null {
     exchangeCode: async ({ code, clientId, clientSecret, redirectUri }) => {
       const res = await fetch('https://github.com/login/oauth/access_token', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({ client_id: clientId, client_secret: clientSecret, code, redirect_uri: redirectUri }),
       })
-      if (!res.ok) throw new Error(`GitHub token exchange failed: ${res.status}`)
-      const data = await res.json() as unknown
-      if (data.error) throw new Error(`GitHub OAuth error: ${data.error_description || data.error}`)
+      if (!res.ok) throw AppError.unauthorized(`GitHub 认证失败:  ${res.status}`)
+      const data = (await res.json()) as unknown
+      if (data.error) throw AppError.unauthorized(`GitHub OAuth 错误:  ${data.error_description || data.error}`)
       return { accessToken: data.access_token }
     },
     fetchUserInfo: async (accessToken) => {
       const [userRes, emailRes] = await Promise.all([
-        fetch('https://api.github.com/user', { headers: { Authorization: `Bearer ${accessToken}`, 'User-Agent': 'DotCMS' } }),
-        fetch('https://api.github.com/user/emails', { headers: { Authorization: `Bearer ${accessToken}`, 'User-Agent': 'DotCMS' } }),
+        fetch('https://api.github.com/user', {
+          headers: { Authorization: `Bearer ${accessToken}`, 'User-Agent': 'DotCMS' },
+        }),
+        fetch('https://api.github.com/user/emails', {
+          headers: { Authorization: `Bearer ${accessToken}`, 'User-Agent': 'DotCMS' },
+        }),
       ])
-      if (!userRes.ok) throw new Error(`GitHub user info failed: ${userRes.status}`)
-      const user = await userRes.json() as unknown
+      if (!userRes.ok) throw AppError.unauthorized(`GitHub 用户信息获取失败:  ${userRes.status}`)
+      const user = (await userRes.json()) as unknown
       let email = user.email || ''
       if (!email && emailRes.ok) {
-        const emails = await emailRes.json() as unknown[]
+        const emails = (await emailRes.json()) as unknown[]
         const primary = emails.find((e: Record<string, unknown>) => e.primary && e.verified)
         email = primary?.email || emails[0]?.email || ''
       }
@@ -136,7 +153,8 @@ function googleConfig(): OAuthConfig | null {
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET
   if (!clientId || !clientSecret) return null
   return {
-    clientId, clientSecret,
+    clientId,
+    clientSecret,
     authorizeUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
     tokenUrl: 'https://oauth2.googleapis.com/token',
     userInfoUrl: 'https://www.googleapis.com/oauth2/v2/userinfo',
@@ -147,19 +165,25 @@ function googleConfig(): OAuthConfig | null {
       const res = await fetch('https://oauth2.googleapis.com/token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ code, client_id: clientId, client_secret: clientSecret, redirect_uri: redirectUri, grant_type: 'authorization_code' }),
+        body: new URLSearchParams({
+          code,
+          client_id: clientId,
+          client_secret: clientSecret,
+          redirect_uri: redirectUri,
+          grant_type: 'authorization_code',
+        }),
       })
-      if (!res.ok) throw new Error(`Google token exchange failed: ${res.status}`)
-      const data = await res.json() as unknown
-      if (data.error) throw new Error(`Google OAuth error: ${data.error_description || data.error}`)
+      if (!res.ok) throw AppError.unauthorized(`Google 认证失败:  ${res.status}`)
+      const data = (await res.json()) as unknown
+      if (data.error) throw AppError.unauthorized(`Google OAuth 错误:  ${data.error_description || data.error}`)
       return { accessToken: data.access_token }
     },
     fetchUserInfo: async (accessToken) => {
       const res = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
         headers: { Authorization: `Bearer ${accessToken}` },
       })
-      if (!res.ok) throw new Error(`Google user info failed: ${res.status}`)
-      const user = await res.json() as unknown
+      if (!res.ok) throw AppError.unauthorized(`Google 用户信息获取失败:  ${res.status}`)
+      const user = (await res.json()) as unknown
       return {
         providerId: String(user.id),
         nickname: user.name || user.given_name || '',
@@ -175,7 +199,8 @@ function wechatConfig(): OAuthConfig | null {
   const clientSecret = process.env.WECHAT_APP_SECRET
   if (!clientId || !clientSecret) return null
   return {
-    clientId, clientSecret,
+    clientId,
+    clientSecret,
     authorizeUrl: 'https://open.weixin.qq.com/connect/qrconnect',
     tokenUrl: 'https://api.weixin.qq.com/sns/oauth2/access_token',
     userInfoUrl: 'https://api.weixin.qq.com/sns/userinfo',
@@ -185,9 +210,9 @@ function wechatConfig(): OAuthConfig | null {
     exchangeCode: async ({ code, clientId, clientSecret }) => {
       const url = `https://api.weixin.qq.com/sns/oauth2/access_token?appid=${clientId}&secret=${clientSecret}&code=${code}&grant_type=authorization_code`
       const res = await fetch(url)
-      if (!res.ok) throw new Error(`WeChat token exchange failed: ${res.status}`)
-      const data = await res.json() as unknown
-      if (data.errcode) throw new Error(`WeChat OAuth error: ${data.errmsg || data.errcode}`)
+      if (!res.ok) throw AppError.unauthorized(`微信认证失败:  ${res.status}`)
+      const data = (await res.json()) as unknown
+      if (data.errcode) throw AppError.unauthorized(`微信 OAuth 错误:  ${data.errmsg || data.errcode}`)
       return { accessToken: data.access_token }
     },
     fetchUserInfo: async (accessToken) => {
@@ -195,7 +220,7 @@ function wechatConfig(): OAuthConfig | null {
       // 这里从 accessToken 解析（实际存储在 exchangeCode 阶段）
       // 简化处理：微信 access_token 格式为 "ACCESS_TOKEN", openid 需要从之前的响应获取
       // 在 callback 中我们会传递完整的上下文
-      throw new Error('WeChat userInfo requires openid — handled in callback directly')
+      throw AppError.badRequest('微信 userInfo 需要 openid — handled in callback directly')
     },
   }
 }
@@ -259,7 +284,7 @@ export const oauthRoutes = new Hono()
       { key: 'wechat', name: '微信', enabled: !!process.env.WECHAT_APP_ID && !!process.env.WECHAT_APP_SECRET },
       { key: 'github', name: 'GitHub', enabled: !!process.env.GITHUB_CLIENT_ID && !!process.env.GITHUB_CLIENT_SECRET },
       { key: 'google', name: 'Google', enabled: !!process.env.GOOGLE_CLIENT_ID && !!process.env.GOOGLE_CLIENT_SECRET },
-    ].filter(p => p.enabled)
+    ].filter((p) => p.enabled)
     return c.json({ code: 200, data: providers })
   })
 
@@ -331,13 +356,13 @@ export const oauthRoutes = new Hono()
         // 重新请求一次以获取完整信息
         const tokenUrl = `https://api.weixin.qq.com/sns/oauth2/access_token?appid=${config.clientId}&secret=${config.clientSecret}&code=${code}&grant_type=authorization_code`
         const tokenRes = await fetch(tokenUrl)
-        const tokenData = await tokenRes.json() as unknown
-        if (tokenData.errcode) throw new Error(`WeChat error: ${tokenData.errmsg}`)
+        const tokenData = (await tokenRes.json()) as unknown
+        if (tokenData.errcode) throw AppError.unauthorized(`微信错误:  ${tokenData.errmsg}`)
 
         const userInfoUrl = `https://api.weixin.qq.com/sns/userinfo?access_token=${tokenData.access_token}&openid=${tokenData.openid}&lang=zh_CN`
         const userRes = await fetch(userInfoUrl)
-        const userData = await userRes.json() as unknown
-        if (userData.errcode) throw new Error(`WeChat userInfo error: ${userData.errmsg}`)
+        const userData = (await userRes.json()) as unknown
+        if (userData.errcode) throw AppError.unauthorized(`微信用户信息错误:  ${userData.errmsg}`)
 
         userInfo = {
           providerId: userData.openid,
@@ -392,7 +417,10 @@ export const oauthRoutes = new Hono()
     const fullUser = await oauthRepository.findUserForUnbind(user.id)
     if (fullUser && (!fullUser.password || fullUser.password === '')) {
       if (fullUser.oauthAccounts.length <= 1) {
-        return c.json({ code: 400, message: '无法解绑：当前账号仅剩此 OAuth 绑定，解绑后将无法登录。请先设置密码。' }, 400)
+        return c.json(
+          { code: 400, message: '无法解绑：当前账号仅剩此 OAuth 绑定，解绑后将无法登录。请先设置密码。' },
+          400,
+        )
       }
     }
 

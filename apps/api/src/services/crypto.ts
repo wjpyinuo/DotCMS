@@ -1,8 +1,9 @@
+import { AppError } from '../../utils/errors'
 import crypto from 'node:crypto'
 
 function getKey(): Buffer {
   const key = process.env.ENCRYPTION_KEY
-  if (!key || key.length < 32) throw new Error('ENCRYPTION_KEY 未设置或长度不足 32 字符')
+  if (!key || key.length < 32) throw AppError.internal('ENCRYPTION_KEY 未配置或长度不足')
   return Buffer.from(key.slice(0, 32))
 }
 

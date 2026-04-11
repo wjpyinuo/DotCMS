@@ -8,6 +8,7 @@
  *   - 索引同步（启动时全量同步 + 运行时增量更新）
  *   - 优雅降级（MeiliSearch 不可用时回退 SQL LIKE）
  */
+import { AppError } from '../../utils/errors'
 import { logger } from '../utils/logger'
 
 const MEILI_URL = process.env.MEILI_URL || 'http://localhost:7700'
@@ -28,14 +29,14 @@ type IndexName = keyof typeof INDEXES
 async function meiliFetch(path: string, options: RequestInit = {}): Promise<unknown> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...(options.headers as Record<string, string> || {}),
+    ...((options.headers as Record<string, string>) || {}),
   }
   if (MEILI_KEY) headers['Authorization'] = `Bearer ${MEILI_KEY}`
 
   const res = await fetch(`${MEILI_URL}${path}`, { ...options, headers })
   if (!res.ok) {
     const body = await res.text().catch(() => '')
-    throw new Error(`MeiliSearch ${options.method || 'GET'} ${path}: ${res.status} ${body}`)
+    throw AppError.internal(`搜索引擎请求失败: ${res.status}`)
   }
   return res.json()
 }
@@ -58,7 +59,21 @@ const INDEX_CONFIGS: IndexConfig[] = [
     searchableAttributes: ['title', 'excerpt', 'content', 'seoKeywords'],
     filterableAttributes: ['status', 'categoryId', 'deletedAt', 'isTop', 'isRecommend', 'entityType'],
     sortableAttributes: ['publishedAt', 'viewCount', 'createdAt'],
-    displayedAttributes: ['id', 'title', 'slug', 'excerpt', 'cover', 'categoryId', 'status', 'isTop', 'isRecommend', 'viewCount', 'publishedAt', 'createdAt', 'entityType'],
+    displayedAttributes: [
+      'id',
+      'title',
+      'slug',
+      'excerpt',
+      'cover',
+      'categoryId',
+      'status',
+      'isTop',
+      'isRecommend',
+      'viewCount',
+      'publishedAt',
+      'createdAt',
+      'entityType',
+    ],
   },
   {
     uid: INDEXES.pages,
@@ -74,7 +89,18 @@ const INDEX_CONFIGS: IndexConfig[] = [
     searchableAttributes: ['name', 'description', 'slug'],
     filterableAttributes: ['status', 'categoryId', 'deletedAt', 'price', 'entityType'],
     sortableAttributes: ['createdAt', 'price'],
-    displayedAttributes: ['id', 'name', 'slug', 'description', 'cover', 'price', 'categoryId', 'status', 'createdAt', 'entityType'],
+    displayedAttributes: [
+      'id',
+      'name',
+      'slug',
+      'description',
+      'cover',
+      'price',
+      'categoryId',
+      'status',
+      'createdAt',
+      'entityType',
+    ],
   },
   {
     uid: INDEXES.categories,
@@ -173,14 +199,14 @@ export async function search(params: SearchParams): Promise<SearchResult> {
   }
 
   const indexName = INDEXES[scope]
-  if (!indexName) throw new Error(`Unknown search scope: ${scope}`)
+  if (!indexName) throw AppError.badRequest(`未知的搜索范围: ${scope}`)
 
   const filter: string[] = ['status = 1', 'deletedAt IS NULL']
   if (categoryId) filter.push(`categoryId = ${categoryId}`)
   if (facets) {
     for (const [key, values] of Object.entries(facets)) {
       if (values.length === 1) filter.push(`${key} = "${values[0]}"`)
-      else filter.push(`${key} IN [${values.map(v => `"${v}"`).join(', ')}]`)
+      else filter.push(`${key} IN [${values.map((v) => `"${v}"`).join(', ')}]`)
     }
   }
 
@@ -353,7 +379,7 @@ export async function bulkIndexDocuments(index: IndexName, docs: SearchableDoc[]
   try {
     await meiliFetch(`/indexes/${INDEXES[index]}/documents`, {
       method: 'POST',
-      body: JSON.stringify(docs.map(d => ({ ...d, entityType: index }))),
+      body: JSON.stringify(docs.map((d) => ({ ...d, entityType: index }))),
     })
   } catch (err) {
     logger.error(`[Search] Bulk index ${index} failed:`, err)
@@ -384,14 +410,25 @@ export async function fullSyncArticles(): Promise<number> {
     const articles = await prisma.article.findMany({
       where: { deletedAt: null },
       select: {
-        id: true, title: true, slug: true, excerpt: true, content: true,
-        cover: true, categoryId: true, status: true, isTop: true,
-        isRecommend: true, viewCount: true, seoKeywords: true,
-        publishedAt: true, deletedAt: true, createdAt: true,
+        id: true,
+        title: true,
+        slug: true,
+        excerpt: true,
+        content: true,
+        cover: true,
+        categoryId: true,
+        status: true,
+        isTop: true,
+        isRecommend: true,
+        viewCount: true,
+        seoKeywords: true,
+        publishedAt: true,
+        deletedAt: true,
+        createdAt: true,
       },
     })
 
-    const articleDocs = articles.map(a => ({
+    const articleDocs = articles.map((a) => ({
       ...a,
       entityType: 'articles',
       content: a.content || '',
@@ -410,30 +447,71 @@ export async function fullSyncArticles(): Promise<number> {
       where: { deletedAt: null },
       select: { id: true, title: true, slug: true, content: true, cover: true, status: true, createdAt: true },
     })
-    await bulkIndexDocuments('pages', pages.map(p => ({
-      ...p, entityType: 'pages', cover: p.cover || '', createdAt: p.createdAt.toISOString(),
-    })))
+    await bulkIndexDocuments(
+      'pages',
+      pages.map((p) => ({
+        ...p,
+        entityType: 'pages',
+        cover: p.cover || '',
+        createdAt: p.createdAt.toISOString(),
+      })),
+    )
 
     // 同步商品
     const products = await prisma.product.findMany({
       where: { deletedAt: null },
-      select: { id: true, name: true, slug: true, description: true, cover: true, price: true, categoryId: true, status: true, createdAt: true },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        description: true,
+        cover: true,
+        price: true,
+        categoryId: true,
+        status: true,
+        createdAt: true,
+      },
     })
-    await bulkIndexDocuments('products', products.map(p => ({
-      ...p, entityType: 'products', description: p.description || '', cover: p.cover || '', createdAt: p.createdAt.toISOString(),
-    })))
+    await bulkIndexDocuments(
+      'products',
+      products.map((p) => ({
+        ...p,
+        entityType: 'products',
+        description: p.description || '',
+        cover: p.cover || '',
+        createdAt: p.createdAt.toISOString(),
+      })),
+    )
 
     // 同步分类
     const categories = await prisma.category.findMany({
       where: { deletedAt: null },
-      select: { id: true, name: true, slug: true, description: true, cover: true, type: true, sortOrder: true, createdAt: true },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        description: true,
+        cover: true,
+        type: true,
+        sortOrder: true,
+        createdAt: true,
+      },
     })
-    await bulkIndexDocuments('categories', categories.map(c => ({
-      ...c, entityType: 'categories', description: c.description || '', cover: c.cover || '', createdAt: c.createdAt.toISOString(),
-    })))
+    await bulkIndexDocuments(
+      'categories',
+      categories.map((c) => ({
+        ...c,
+        entityType: 'categories',
+        description: c.description || '',
+        cover: c.cover || '',
+        createdAt: c.createdAt.toISOString(),
+      })),
+    )
 
     const total = articleDocs.length + pages.length + products.length + categories.length
-    logger.info(`[Search] 全量同步完成: articles=${articleDocs.length} pages=${pages.length} products=${products.length} categories=${categories.length}`)
+    logger.info(
+      `[Search] 全量同步完成: articles=${articleDocs.length} pages=${pages.length} products=${products.length} categories=${categories.length}`,
+    )
     return total
   } catch (err: unknown) {
     logger.error('[Search] 全量同步失败:', (err as Error).message)
@@ -444,7 +522,13 @@ export async function fullSyncArticles(): Promise<number> {
 // ===== 兼容旧接口 =====
 
 /** @deprecated 请使用 search() 替代 */
-export async function searchArticles(params: { q: string; page?: number; limit?: number; categoryId?: string; sortBy?: string }) {
+export async function searchArticles(params: {
+  q: string
+  page?: number
+  limit?: number
+  categoryId?: string
+  sortBy?: string
+}) {
   return search({ ...params, scope: 'articles' })
 }
 

@@ -9,6 +9,7 @@
  *
  * 通过 STORAGE_DRIVER 环境变量切换。
  */
+import { AppError } from '../../utils/errors'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import crypto from 'node:crypto'
@@ -85,25 +86,22 @@ class S3Driver implements StorageDriver {
 
     // AWS Signature V4 (简化版)
     const stringToSign = `PUT\n\n${mimeType}\n${date}\n/${this.bucket}/${filename}`
-    const signature = crypto
-      .createHmac('sha1', this.secretKey)
-      .update(stringToSign)
-      .digest('base64')
+    const signature = crypto.createHmac('sha1', this.secretKey).update(stringToSign).digest('base64')
 
     const res = await fetch(url, {
       method: 'PUT',
       headers: {
         'Content-Type': mimeType,
         'Content-Length': String(contentLength),
-        'Date': date,
-        'Authorization': `AWS ${this.accessKey}:${signature}`,
+        Date: date,
+        Authorization: `AWS ${this.accessKey}:${signature}`,
       },
       body: buffer,
     })
 
     if (!res.ok) {
       const body = await res.text().catch(() => '')
-      throw new Error(`S3 upload failed: ${res.status} ${body}`)
+      throw AppError.internal(`文件上传失败: ${res.status}`)
     }
 
     return this.getUrl(filename)
@@ -116,16 +114,13 @@ class S3Driver implements StorageDriver {
     const date = new Date().toUTCString()
 
     const stringToSign = `DELETE\n\n\n${date}\n/${this.bucket}/${key}`
-    const signature = crypto
-      .createHmac('sha1', this.secretKey)
-      .update(stringToSign)
-      .digest('base64')
+    const signature = crypto.createHmac('sha1', this.secretKey).update(stringToSign).digest('base64')
 
     await fetch(url, {
       method: 'DELETE',
       headers: {
-        'Date': date,
-        'Authorization': `AWS ${this.accessKey}:${signature}`,
+        Date: date,
+        Authorization: `AWS ${this.accessKey}:${signature}`,
       },
     }).catch(() => {}) // 忽略删除失败
   }

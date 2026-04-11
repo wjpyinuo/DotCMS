@@ -14,6 +14,7 @@
  *   // 分类变更时
  *   await purgeByTags(['categories', 'articles']) // 文章页可能显示分类名
  */
+import { AppError } from '../../utils/errors'
 import { logger } from '../utils/logger'
 
 /** CDN 提供商类型 */
@@ -123,14 +124,14 @@ export async function purgeAll(): Promise<void> {
       case 'cloudflare':
         await fetch(`https://api.cloudflare.com/client/v4/zones/${config.zoneId}/purge_cache`, {
           method: 'POST',
-          headers: { 'Authorization': `Bearer ${config.apiToken}`, 'Content-Type': 'application/json' },
+          headers: { Authorization: `Bearer ${config.apiToken}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({ purge_everything: true }),
         })
         break
       case 'fastly':
         await fetch(`https://api.fastly.com/service/${config.serviceId}/purge_all`, {
           method: 'POST',
-          headers: { 'Fastly-Key': config.apiToken!, 'Accept': 'application/json' },
+          headers: { 'Fastly-Key': config.apiToken!, Accept: 'application/json' },
         })
         break
     }
@@ -145,24 +146,24 @@ export async function purgeAll(): Promise<void> {
 async function purgeCloudflareByTags(tags: string[]): Promise<void> {
   const res = await fetch(`https://api.cloudflare.com/client/v4/zones/${config.zoneId}/purge_cache`, {
     method: 'POST',
-    headers: { 'Authorization': `Bearer ${config.apiToken}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${config.apiToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ tags }),
   })
-  const data = await res.json() as any
+  const data = (await res.json()) as any
   if (!data.success) {
-    throw new Error(`Cloudflare purge failed: ${JSON.stringify(data.errors)}`)
+    throw AppError.internal('Cloudflare CDN 缓存清除失败')
   }
 }
 
 async function purgeCloudflareByUrls(urls: string[]): Promise<void> {
   const res = await fetch(`https://api.cloudflare.com/client/v4/zones/${config.zoneId}/purge_cache`, {
     method: 'POST',
-    headers: { 'Authorization': `Bearer ${config.apiToken}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Bearer ${config.apiToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ files: urls }),
   })
-  const data = await res.json() as any
+  const data = (await res.json()) as any
   if (!data.success) {
-    throw new Error(`Cloudflare purge failed: ${JSON.stringify(data.errors)}`)
+    throw AppError.internal('Cloudflare CDN 缓存清除失败')
   }
 }
 
@@ -172,7 +173,7 @@ async function purgeFastlyByTags(tags: string[]): Promise<void> {
   for (const tag of tags) {
     await fetch(`https://api.fastly.com/service/${config.serviceId}/purge/${tag}`, {
       method: 'POST',
-      headers: { 'Fastly-Key': config.apiToken!, 'Accept': 'application/json' },
+      headers: { 'Fastly-Key': config.apiToken!, Accept: 'application/json' },
     })
   }
 }
@@ -216,7 +217,7 @@ async function purgeCustomByUrls(urls: string[]): Promise<void> {
 export const ENTITY_CACHE_TAGS: Record<string, string[]> = {
   Article: ['articles'],
   Page: ['pages'],
-  Category: ['categories', 'articles'],  // 分类变更可能影响文章列表
+  Category: ['categories', 'articles'], // 分类变更可能影响文章列表
   Tag: ['tags', 'articles'],
   Navigation: ['navigation'],
   Link: ['links'],

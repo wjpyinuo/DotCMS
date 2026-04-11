@@ -6,6 +6,7 @@
  *   - TTL 过期：惰性删除 + 定期清理
  *   - 定量清理：避免单次清理阻塞过久
  */
+import { AppError } from '../../utils/errors'
 import { logger } from '../utils/logger'
 
 interface CacheDriver {
@@ -232,7 +233,7 @@ export async function initCache(): Promise<CacheDriver> {
 }
 
 export function getCache(): CacheDriver {
-  if (!cacheInstance) throw new Error('缓存未初始化，请先调用 initCache()')
+  if (!cacheInstance) throw AppError.internal('缓存未初始化')
   return cacheInstance
 }
 
