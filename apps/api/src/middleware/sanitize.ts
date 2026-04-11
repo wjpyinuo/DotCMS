@@ -1,17 +1,18 @@
 /**
- * XSS 输入检测中间件 v2
+ * XSS 输入检测中间件 v3
  *
- * 改进：
- *   - 检测前先解码 HTML entities、URL 编码、Unicode 转义
- *   - 覆盖 SVG/CSS/模板注入等现代 XSS 向量
- *   - 检测 null bytes、控制字符
- *   - 白名单属性值校验（href/src 协议检查）
+ * v3 改进：
+ *   - 双层防御：正则快速拦截 + 白名单 sanitizeHtml 差异检测兜底
+ *   - 正则覆盖 <svg/onload=...> 等 `/` 分隔符变体
+ *   - 新增模板注入（Angular/Vue/Handlebars）检测
+ *   - 新增 CSS url() / @import 注入检测
  *
  * 注意：Hono 中 request body 只能读取一次，不能在中间件中预先读取再放回。
  * body 的安全校验交给 Zod schema + utils/sanitize.ts 白名单清理。
  */
 import type { Context, Next } from 'hono'
 import { AppError } from '../utils/errors'
+import { sanitizeHtml } from '../utils/sanitize'
 
 /** 检测模式（按严重度分级） */
 interface DetectionPattern {
@@ -31,24 +32,30 @@ const XSS_PATTERNS: DetectionPattern[] = [
   { regex: /data\s*:\s*text\/html/i, severity: 'critical', desc: 'data URI html' },
   { regex: /expression\s*\(/i, severity: 'critical', desc: 'CSS expression' },
   { regex: /url\s*\(\s*['"]?\s*javascript:/i, severity: 'critical', desc: 'CSS url js' },
+  { regex: /@import\s+url\s*\(/i, severity: 'critical', desc: 'CSS @import injection' },
 
-  // —— Critical：事件处理器 ——
+  // —— Critical：事件处理器（含 / 分隔符变体）——
   {
     regex:
       /\bon(?:load|error|click|mouse\w+|focus|blur|key\w+|touch\w+|pointer\w+|abort|afterprint|beforeprint|beforeunload|blur|canplay|canplaythrough|change|contextmenu|copy|cut|dblclick|drag|dragend|dragenter|dragleave|dragover|dragstart|drop|durationchange|emptied|ended|formdata|hashchange|input|invalid|languagechange|loadeddata|loadedmetadata|message|offline|online|pagehide|pageshow|paste|pause|play|playing|popstate|progress|ratechange|reset|resize|scroll|search|seeked|seeking|select|slotchange|stalled|storage|submit|suspend|timeupdate|toggle|unload|volumechange|waiting|wheel)\s*=/i,
     severity: 'critical',
     desc: 'event handler attribute',
   },
+  // <tag/onxxx=...> 分隔符变体（用 / 代替空格）
+  { regex: /<(?:svg|img|iframe|embed|object|math|body|input|textarea|select|details)[\s/][^>]*on\w+\s*=/i, severity: 'critical', desc: 'tag with / separator + event handler' },
 
   // —— Critical：危险标签 ——
   { regex: /<iframe/i, severity: 'critical', desc: 'iframe tag' },
   { regex: /<object/i, severity: 'critical', desc: 'object tag' },
   { regex: /<embed/i, severity: 'critical', desc: 'embed tag' },
   { regex: /<svg[\s/>]/i, severity: 'critical', desc: 'svg tag (onload vector)' },
-  { regex: /<math/i, severity: 'critical', desc: 'math tag' },
+  { regex: /<math[\s/>]/i, severity: 'critical', desc: 'math tag' },
   { regex: /<form[\s/>]/i, severity: 'critical', desc: 'form tag (action hijack)' },
+  { regex: /<marquee/i, severity: 'critical', desc: 'marquee tag' },
+  { regex: /<video[\s/>]/i, severity: 'critical', desc: 'video tag (autoplay vector)' },
+  { regex: /<audio[\s/>]/i, severity: 'critical', desc: 'audio tag (autoplay vector)' },
 
-  // —— Critical：META/Link 注入 ——
+  // —— Critical：META/Link/Base 注入 ——
   { regex: /<meta[\s/>]/i, severity: 'critical', desc: 'meta tag injection' },
   { regex: /<link[\s/>]/i, severity: 'critical', desc: 'link tag injection' },
   { regex: /<base[\s/>]/i, severity: 'critical', desc: 'base tag injection' },
@@ -61,6 +68,10 @@ const XSS_PATTERNS: DetectionPattern[] = [
   },
   { regex: /\\u00[0-3]\d/i, severity: 'critical', desc: 'unicode control chars' },
   { regex: /\x00/, severity: 'critical', desc: 'null byte' },
+
+  // —— Critical：模板注入（Angular/Vue/Handlebars）——
+  { regex: /\{\{[^}]*\}\}/, severity: 'warn', desc: 'template expression (handlebars)' },
+  { regex: /\$\{[^}]*\}/, severity: 'critical', desc: 'JS template literal injection' },
 
   // —— Warn：可疑但不确定 ——
   { regex: /<a[\s/>]/i, severity: 'warn', desc: 'anchor tag in query (potential)' },
@@ -110,9 +121,26 @@ function deepDecode(input: string): string {
 }
 
 /**
+ * 白名单兜底检测：比较输入经过白名单清理前后是否有差异
+ *
+ * 如果 sanitizeHtml 移除了任何内容，说明包含不在白名单中的 HTML 标签/属性，
+ * 判定为潜在 XSS。
+ */
+function whitelistCheck(input: string): { dirty: boolean; desc: string } {
+  // 仅当输入看起来像 HTML 时才检查（避免误报纯文本）
+  if (!input.includes('<')) return { dirty: false, desc: '' }
+
+  const cleaned = sanitizeHtml(input)
+  if (cleaned !== input) {
+    return { dirty: true, desc: 'whitelist filter removed content' }
+  }
+  return { dirty: false, desc: '' }
+}
+
+/**
  * 检测字符串是否包含 XSS 攻击特征
  *
- * 先深度解码，再逐模式匹配。
+ * v3：先正则快速匹配，再白名单差异检测兜底。
  * 返回 { detected: boolean, severity, pattern? }
  */
 export function detectXSS(input: string): { detected: boolean; severity: 'critical' | 'warn' | null; desc?: string } {
@@ -121,10 +149,17 @@ export function detectXSS(input: string): { detected: boolean; severity: 'critic
   const decoded = deepDecode(input)
   const normalized = decoded.toLowerCase()
 
+  // 第一层：正则快速匹配
   for (const { regex, severity, desc } of XSS_PATTERNS) {
     if (regex.test(normalized) || regex.test(decoded)) {
       return { detected: true, severity, desc }
     }
+  }
+
+  // 第二层：白名单差异检测（兜底，catch 正则遗漏的变体）
+  const whitelist = whitelistCheck(decoded)
+  if (whitelist.dirty) {
+    return { detected: true, severity: 'critical', desc: whitelist.desc }
   }
 
   return { detected: false, severity: null }
