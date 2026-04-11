@@ -48,3 +48,4 @@ nginx/certs/privkey.pem
 ANALYSIS-*.md
 FIX-REPORT-*.md
 FIXLOG.md
+.stryker-tmp/

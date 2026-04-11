@@ -1,0 +1,25 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stryker-mutator/stryker/master/packages/core/schema/stryker-core.schema.json",
+  "mutate": [
+    "src/services/**/*.ts",
+    "src/middleware/**/*.ts",
+    "src/utils/**/*.ts"
+  ],
+  "testRunner": "vitest",
+  "reporters": ["clear-text", "html", "dashboard"],
+  "coverageAnalysis": "perTest",
+  "thresholds": {
+    "high": 80,
+    "low": 60,
+    "break": 50
+  },
+  "ignoreStatic": true,
+  "vitest": {
+    "configFile": "vitest.config.ts"
+  },
+  "tsconfigFile": "tsconfig.json",
+  "tempDirName": ".stryker-tmp",
+  "htmlReporter": {
+    "fileName": "reports/mutation/mutation-report.html"
+  }
+}
