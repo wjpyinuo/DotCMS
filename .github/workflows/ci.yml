@@ -49,6 +49,14 @@ jobs:
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v5
@@ -69,6 +77,7 @@ jobs:
         run: pnpm --filter @dotcms/api test -- --coverage --coverage-reporter=lcov
         env:
           DATABASE_URL: mysql://root:test@localhost:3306/test
+          REDIS_URL: redis://localhost:6379/0
           JWT_SECRET: test-jwt-secret-for-ci-only-32chars!
           ENCRYPTION_KEY: test-encryption-key-for-ci-only-32!
       - name: Upload coverage to Codecov
@@ -118,6 +127,14 @@ jobs:
         ports: ['3306:3306']
         options: >-
           --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd="redis-cli ping"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
