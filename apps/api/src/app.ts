@@ -89,7 +89,7 @@ container.registerInstance(Tokens.logger, logger)
  * │ 9. rateLimiter()      — 限流，需在业务处理前拦截              │
  * │ 10. sanitizeInput     — XSS 检测                            │
  * │ 11. csrfGuard()       — CSRF 验证，需在状态变更前            │
- * │ 12. httpCache()       — 缓存头设置（Etag/Cache-Control）     │
+ * │ 12. httpCache()       — 按路由策略设置 ETag/Cache-Control/Cache-Tag     │
  * │ 13. apiVersionMiddleware — 版本协商                          │
  * │ 14. auditLog          — 审计日志记录                         │
  * └─────────────────────────────────────────────────────────────┘
@@ -176,7 +176,7 @@ app.use('/api/*', async (c, next) => {
 app.use('/api/*', rateLimiter()) // [9]  限流：最先拦截过量请求（依赖 requestId+IP）
 app.use('/api/*', sanitizeInput) // [10] XSS 检测：query/header 参数检测
 app.use('/api/*', csrfGuard()) // [11] CSRF：状态变更请求必须携带有效 token
-app.use('/api/*', httpCache(300)) // [12] 缓存：设置 ETag/Cache-Control 头
+app.use('/api/*', httpCache()) // [12] 缓存：设置 ETag/Cache-Control 头
 app.use('/api/*', apiVersionMiddleware()) // [13] 版本：注入 API 版本，废弃版本添加 Sunset 头
 app.use('/api/*', auditLog) // [14] 审计：记录敏感操作到 operation_log 表
 
