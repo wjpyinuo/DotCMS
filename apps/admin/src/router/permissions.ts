@@ -58,6 +58,8 @@ export const MENU_CONFIG: MenuItem[] = [
       { key: 'audit', label: 'menu.audit', path: '/audit', permissions: ['config:*'] },
       { key: 'seo', label: 'menu.seo', path: '/seo', permissions: ['config:*'] },
       { key: 'reports', label: 'menu.reports', path: '/reports', permissions: ['config:*'] },
+      { key: 'users', label: 'menu.users', path: '/users', permissions: ['config:*'] },
+      { key: 'cs', label: 'menu.customerService', path: '/customer-service', permissions: ['config:*', 'member:*'] },
       { key: 'plugins', label: 'menu.plugins', path: '/plugins', permissions: ['config:*'] },
       { key: 'settings', label: 'menu.settings', path: '/settings', permissions: ['config:*'] },
     ],

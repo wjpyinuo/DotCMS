@@ -37,6 +37,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'audit', name: 'AuditLog', component: () => import('@/views/system/AuditLog.vue'), meta: { permissions: ['config:*'] } },
       { path: 'seo', name: 'SeoManagement', component: () => import('@/views/system/SeoManagement.vue'), meta: { permissions: ['config:*'] } },
       { path: 'reports', name: 'Reports', component: () => import('@/views/system/Reports.vue'), meta: { permissions: ['config:*'] } },
+      { path: 'users', name: 'UserList', component: () => import('@/views/system/UserList.vue'), meta: { permissions: ['config:*'] } },
+      { path: 'customer-service', name: 'CustomerService', component: () => import('@/views/system/CustomerService.vue'), meta: { permissions: ['config:*', 'member:*'] } },
       { path: 'settings', name: 'Settings', component: () => import('@/views/system/Settings.vue'), meta: { permissions: ['config:*'] } },
       { path: 'plugins', name: 'PluginMarket', component: () => import('@/views/system/PluginMarket.vue'), meta: { permissions: ['config:*'] } },
     ],
