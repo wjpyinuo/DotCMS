@@ -66,17 +66,46 @@ setupContainer()
 container.registerInstance(Tokens.prisma, prisma)
 container.registerInstance(Tokens.logger, logger)
 
-// ========== 全局中间件 ==========
-app.use('*', timing())
-app.use('*', sentryMiddleware())
-app.use('*', requestId())
+/**
+ * 全局中间件注册
+ *
+ * 顺序即依赖，Hono 按注册顺序执行中间件。
+ * 变更顺序前必须理解依赖关系，详见下方注释。
+ *
+ * ┌─────────────────────────────────────────────────────────────┐
+ * │ 全局中间件栈（按执行顺序）                                     │
+ * ├─────────────────────────────────────────────────────────────┤
+ * │ 1. timing()           — 计时起步，必须最先执行                │
+ * │ 2. sentryMiddleware() — Sentry 捕获，需在所有业务逻辑前       │
+ * │ 3. requestId()        — 生成请求 ID，后续中间件依赖它         │
+ * │ 4. logContext         — AsyncLocalStorage 绑定，logger 依赖   │
+ * │ 5. secureHeaders()    — 安全响应头，在响应前设置              │
+ * │ 6. cors()             — CORS 处理，必须在路由匹配前           │
+ * │ 7. httpLogger()       — 请求日志，记录原始请求信息             │
+ * ├─────────────────────────────────────────────────────────────┤
+ * │ API 级中间件（/api/*）                                        │
+ * ├─────────────────────────────────────────────────────────────┤
+ * │ 8. requestSizeLimit   — 请求体大小检查                       │
+ * │ 9. rateLimiter()      — 限流，需在业务处理前拦截              │
+ * │ 10. sanitizeInput     — XSS 检测                            │
+ * │ 11. csrfGuard()       — CSRF 验证，需在状态变更前            │
+ * │ 12. httpCache()       — 缓存头设置（Etag/Cache-Control）     │
+ * │ 13. apiVersionMiddleware — 版本协商                          │
+ * │ 14. auditLog          — 审计日志记录                         │
+ * └─────────────────────────────────────────────────────────────┘
+ */
+// -- 全局中间件（所有请求） --
+app.use('*', timing()) // [1] 计时：必须最先，后面中间件的耗时才准确
+app.use('*', sentryMiddleware()) // [2] Sentry：捕获后续所有异常
+app.use('*', requestId()) // [3] 请求 ID：后续中间件/logger 依赖 c.get('requestId')
 app.use('*', async (c, next) => {
+  // [4] 日志上下文：绑定 requestId + IP 到 AsyncLocalStorage
   const reqId = c.get('requestId') || c.req.header('x-request-id') || ''
   const ip = c.req.header('x-forwarded-for') || c.req.header('x-real-ip') || ''
   logContext.run({ requestId: reqId, ip }, () => next())
 })
 app.use(
-  '*',
+  '*', // [5] 安全头：在响应前写入 CSP/HSTS/X-Frame 等
   secureHeaders({
     contentSecurityPolicy: {
       defaultSrc: ["'self'"],
@@ -103,6 +132,7 @@ const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:3001,http:/
 app.use(
   '*',
   cors({
+    // [6] CORS：必须在路由匹配前，预检请求在此拦截
     origin: (origin) => {
       // 无 Origin 头的请求（curl/Postman/server-to-server）：放行但不设 CORS 头
       // 浏览器会在预检时因缺少 Allow-Origin 而阻断
@@ -116,7 +146,7 @@ app.use(
     maxAge: 86400,
   }),
 )
-app.use('*', httpLogger())
+app.use('*', httpLogger()) // [7] 请求日志：记录已格式化的请求信息
 
 // ========== Metrics 采集 ==========
 app.use('*', async (c, next) => {
@@ -130,7 +160,7 @@ app.use('*', async (c, next) => {
   }
 })
 
-// ========== 请求体大小限制 ==========
+// ========== 请求体大小限制 ========== [8]
 app.use('/api/*', async (c, next) => {
   const contentLength = c.req.header('content-length')
   if (contentLength && parseInt(contentLength) > 1_048_576) {
@@ -142,13 +172,13 @@ app.use('/api/*', async (c, next) => {
   await next()
 })
 
-// ========== API 中间件 ==========
-app.use('/api/*', rateLimiter())
-app.use('/api/*', sanitizeInput)
-app.use('/api/*', csrfGuard())
-app.use('/api/*', httpCache(300))
-app.use('/api/*', apiVersionMiddleware())
-app.use('/api/*', auditLog)
+// ========== API 级中间件（/api/*）==========
+app.use('/api/*', rateLimiter()) // [9]  限流：最先拦截过量请求（依赖 requestId+IP）
+app.use('/api/*', sanitizeInput) // [10] XSS 检测：query/header 参数检测
+app.use('/api/*', csrfGuard()) // [11] CSRF：状态变更请求必须携带有效 token
+app.use('/api/*', httpCache(300)) // [12] 缓存：设置 ETag/Cache-Control 头
+app.use('/api/*', apiVersionMiddleware()) // [13] 版本：注入 API 版本，废弃版本添加 Sunset 头
+app.use('/api/*', auditLog) // [14] 审计：记录敏感操作到 operation_log 表
 
 // ========== 特殊端点（非标准路由） ==========
 app.get('/api/csrf-token', csrfTokenEndpoint())
