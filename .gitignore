@@ -37,7 +37,8 @@ Thumbs.db
 backup/
 
 node-compile-cache/
-secrets/
+# Secrets (keep README, ignore actual files)
+secrets/*.txt
 
 # TLS certificates (never commit real certs)
 nginx/certs/fullchain.pem
