@@ -2,7 +2,7 @@
  * Page Service — 单元测试
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { PageService } from '../src/services/domain/page.service'
+import { PageService } from '../../src/services/domain/page.service'
 
 // Mock the repository
 vi.mock('../src/repositories/page.repository', () => ({
@@ -16,7 +16,7 @@ vi.mock('../src/repositories/page.repository', () => ({
   },
 }))
 
-import { pageRepository } from '../src/repositories/page.repository'
+import { pageRepository } from '../../src/repositories/page.repository'
 
 describe('PageService', () => {
   let service: PageService
@@ -77,7 +77,7 @@ describe('PageService', () => {
         expect.objectContaining({
           title: 'Hello World',
           slug: 'hello-world',
-        })
+        }),
       )
     })
 
@@ -86,9 +86,7 @@ describe('PageService', () => {
 
       await service.create({ title: 'Test', content: 'x', slug: 'custom-slug' })
 
-      expect(pageRepository.create).toHaveBeenCalledWith(
-        expect.objectContaining({ slug: 'custom-slug' })
-      )
+      expect(pageRepository.create).toHaveBeenCalledWith(expect.objectContaining({ slug: 'custom-slug' }))
     })
   })
 

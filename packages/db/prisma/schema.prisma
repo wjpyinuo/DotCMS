@@ -2,13 +2,12 @@
 // 按领域拆分: schema/user.prisma, schema/content.prisma, schema/commerce.prisma, schema/system.prisma
 
 generator client {
-  provider   = "prisma-client"
-  previewFeatures = ["metrics"]
+  provider = "prisma-client"
+  output   = "./generated/client"
 }
 
 datasource db {
   provider = "mysql"
-  url      = env("DATABASE_URL")
 }
 
 // 连接池配置（可通过环境变量调整）

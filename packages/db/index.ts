@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client'
+import { PrismaClient } from './prisma/generated/client/client'
 import { generateUlid } from '@dotcms/shared/id'
 
 export { PrismaClient }
@@ -12,12 +12,12 @@ const basePrisma = new PrismaClient({
 /**
  * Prisma Client Extension — ULID 自动生成
  *
- * 对 ID 字段为 VarChar(26) 的模型，
- * 在 create/createMany 时自动填充 ULID（如果未提供 id）。
+ * 对使用 @default(dbgenerated("''")) 的新模型，
+ * 在 create 时自动填充 ULID（如果未提供 id）。
  *
- * 使用方式：
+ * 使用方式（新模型）：
  *   model NewTable {
- *     id        String  @id @db.VarChar(26)
+ *     id        String  @id @default(dbgenerated("''")) @db.VarChar(26)
  *     createdAt DateTime @default(now())
  *   }
  *
@@ -26,7 +26,7 @@ const basePrisma = new PrismaClient({
  */
 export const prisma: PrismaClient =
   globalForPrisma.prisma ??
-  basePrisma.$extends({
+  (basePrisma.$extends({
     query: {
       $allModels: {
         async create({ args, query }) {
@@ -50,7 +50,7 @@ export const prisma: PrismaClient =
         },
       },
     },
-  }) as unknown as PrismaClient
+  }) as unknown as PrismaClient)
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma
 
@@ -92,7 +92,9 @@ export async function getPoolMetrics(): Promise<PoolMetrics> {
         raw: metrics,
       }
     }
-  } catch { /* $metrics 不可用，回退 */ }
+  } catch {
+    /* $metrics 不可用，回退 */
+  }
 
   // 回退：查询 MySQL 连接数
   try {
