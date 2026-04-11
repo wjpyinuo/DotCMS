@@ -1,0 +1,160 @@
+/**
+ * GraphQL DataLoaders — 批量加载，解决 N+1 查询问题
+ *
+ * 每个 DataLoader 将同一批次中的多个 ID 合并为一次数据库查询，
+ * 然后按原始顺序返回结果。
+ */
+import DataLoader from 'dataloader'
+import { prisma } from '../utils/prisma-client'
+
+// ========== Category DataLoader ==========
+export const categoryLoader = new DataLoader<string, { id: string; name: string; slug: string } | null>(
+  async (ids) => {
+    const categories = await prisma.category.findMany({
+      where: { id: { in: [...ids] } },
+      select: { id: true, name: true, slug: true },
+    })
+    const map = new Map(categories.map((c) => [c.id, c]))
+    return ids.map((id) => map.get(id) ?? null)
+  },
+  { cache: true },
+)
+
+// ========== Author DataLoader ==========
+export const authorLoader = new DataLoader<string, { id: string; nickname: string; avatar: string } | null>(
+  async (ids) => {
+    const users = await prisma.user.findMany({
+      where: { id: { in: [...ids] } },
+      select: { id: true, nickname: true, avatar: true },
+    })
+    const map = new Map(users.map((u) => [u.id, u]))
+    return ids.map((id) => map.get(id) ?? null)
+  },
+  { cache: true },
+)
+
+// ========== Tags DataLoader (article → tags) ==========
+export const articleTagsLoader = new DataLoader<string, { id: string; name: string; slug: string; color: string }[]>(
+  async (articleIds) => {
+    const articles = await prisma.article.findMany({
+      where: { id: { in: [...articleIds] } },
+      select: {
+        id: true,
+        tags: { select: { id: true, name: true, slug: true, color: true } },
+      },
+    })
+    const map = new Map(articles.map((a) => [a.id, a.tags]))
+    return articleIds.map((id) => map.get(id) ?? [])
+  },
+  { cache: true },
+)
+
+// ========== SKUs DataLoader (article → skus) ==========
+export const articleSkusLoader = new DataLoader<
+  string,
+  { id: string; name: string; price: number; stock: number; isActive: boolean }[]
+>(
+  async (articleIds) => {
+    const articles = await prisma.article.findMany({
+      where: { id: { in: [...articleIds] } },
+      select: {
+        id: true,
+        skus: {
+          where: { isActive: true },
+          select: { id: true, name: true, price: true, stock: true, isActive: true },
+        },
+      },
+    })
+    const map = new Map(articles.map((a) => [a.id, a.skus]))
+    return articleIds.map((id) => map.get(id) ?? [])
+  },
+  { cache: true },
+)
+
+// ========== Category Children DataLoader ==========
+export const categoryChildrenLoader = new DataLoader<
+  string,
+  { id: string; name: string; slug: string; parentId: string | null; sortOrder: number; createdAt: Date }[]
+>(
+  async (parentIds) => {
+    const children = await prisma.category.findMany({
+      where: { parentId: { in: [...parentIds] } },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+    })
+    const grouped = new Map<string, typeof children>()
+    for (const child of children) {
+      const key = child.parentId ?? ''
+      if (!grouped.has(key)) grouped.set(key, [])
+      grouped.get(key)!.push(child)
+    }
+    return parentIds.map((id) => grouped.get(id) ?? [])
+  },
+  { cache: true },
+)
+
+// ========== Article Count by Category DataLoader ==========
+export const categoryArticleCountLoader = new DataLoader<string, number>(
+  async (categoryIds) => {
+    const counts = await prisma.article.groupBy({
+      by: ['categoryId'],
+      where: { deletedAt: null, status: 1, categoryId: { in: [...categoryIds] } },
+      _count: { id: true },
+    })
+    const map = new Map(counts.map((c) => [c.categoryId, c._count.id]))
+    return categoryIds.map((id) => map.get(id) ?? 0)
+  },
+  { cache: true },
+)
+
+// ========== Product Category DataLoader ==========
+export const productCategoryLoader = new DataLoader<string, { id: string; name: string; slug: string } | null>(
+  async (ids) => {
+    const categories = await prisma.category.findMany({
+      where: { id: { in: [...ids] } },
+      select: { id: true, name: true, slug: true },
+    })
+    const map = new Map(categories.map((c) => [c.id, c]))
+    return ids.map((id) => map.get(id) ?? null)
+  },
+  { cache: true },
+)
+
+// ========== Product SKUs DataLoader ==========
+export const productSkusLoader = new DataLoader<
+  string,
+  { id: string; name: string; price: number; stock: number; isActive: boolean }[]
+>(
+  async (productIds) => {
+    const products = await prisma.product.findMany({
+      where: { id: { in: [...productIds] } },
+      select: {
+        id: true,
+        skus: {
+          where: { isActive: true },
+          select: { id: true, name: true, price: true, stock: true, isActive: true },
+        },
+      },
+    })
+    const map = new Map(products.map((p) => [p.id, p.skus]))
+    return productIds.map((id) => map.get(id) ?? [])
+  },
+  { cache: true },
+)
+
+/**
+ * 创建每个请求的 DataLoader 实例（避免跨请求缓存污染）
+ */
+export function createLoaders() {
+  return {
+    category: categoryLoader,
+    author: authorLoader,
+    articleTags: articleTagsLoader,
+    articleSkus: articleSkusLoader,
+    categoryChildren: categoryChildrenLoader,
+    categoryArticleCount: categoryArticleCountLoader,
+    productCategory: productCategoryLoader,
+    productSkus: productSkusLoader,
+  }
+}
+
+export type Loaders = ReturnType<typeof createLoaders>
