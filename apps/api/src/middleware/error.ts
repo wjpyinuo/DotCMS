@@ -11,6 +11,7 @@
 import type { ErrorHandler, ContentfulStatusCode } from 'hono'
 import { ZodError } from 'zod'
 import { AppError } from '../utils/errors'
+import { ErrorCode } from '../utils/error-codes'
 import { logger } from '../utils/logger'
 import { resolveLocale } from '../i18n/messages'
 import { captureException } from '../services/monitoring'
@@ -23,10 +24,7 @@ interface PrismaError extends Error {
 
 export const errorHandler: ErrorHandler = (err, c) => {
   const requestId = c.get('requestId') || c.req.header('x-request-id') || undefined
-  const locale = resolveLocale(
-    c.req.header('accept-language'),
-    c.req.query('lang'),
-  )
+  const locale = resolveLocale(c.req.header('accept-language'), c.req.query('lang'))
 
   // 业务错误
   if (err instanceof AppError) {
@@ -50,7 +48,13 @@ export const errorHandler: ErrorHandler = (err, c) => {
       message: i.message,
     }))
     return c.json(
-      { code: 400, message: '参数校验失败', errors: issues, ...(requestId ? { requestId } : {}) },
+      {
+        code: 400,
+        error: ErrorCode.VALIDATION_FAILED,
+        message: '参数校验失败',
+        errors: issues,
+        ...(requestId ? { requestId } : {}),
+      },
       400,
     )
   }
@@ -59,13 +63,32 @@ export const errorHandler: ErrorHandler = (err, c) => {
   const prismaErr = err as PrismaError
   if (prismaErr.code?.startsWith('P')) {
     if (prismaErr.code === 'P2002') {
-      return c.json({ code: 409, message: '数据已存在（唯一约束冲突）', ...(requestId ? { requestId } : {}) }, 409)
+      return c.json(
+        {
+          code: 409,
+          error: ErrorCode.CONFLICT,
+          message: '数据已存在（唯一约束冲突）',
+          ...(requestId ? { requestId } : {}),
+        },
+        409,
+      )
     }
     if (prismaErr.code === 'P2025') {
-      return c.json({ code: 404, message: '资源不存在', ...(requestId ? { requestId } : {}) }, 404)
+      return c.json(
+        { code: 404, error: ErrorCode.NOT_FOUND, message: '资源不存在', ...(requestId ? { requestId } : {}) },
+        404,
+      )
     }
     logger.error(`[Prisma:${prismaErr.code}] ${c.req.method} ${c.req.path}:`, prismaErr.message)
-    return c.json({ code: 500, message: '数据库操作失败', ...(requestId ? { requestId } : {}) }, 500)
+    return c.json(
+      {
+        code: 500,
+        error: ErrorCode.INTERNAL_ERROR,
+        message: '数据库操作失败',
+        ...(requestId ? { requestId } : {}),
+      },
+      500,
+    )
   }
 
   // 未知错误
@@ -80,6 +103,7 @@ export const errorHandler: ErrorHandler = (err, c) => {
   return c.json(
     {
       code: 500,
+      error: ErrorCode.INTERNAL_ERROR,
       message: process.env.NODE_ENV === 'production' ? '服务器内部错误' : err.message,
       ...(requestId ? { requestId } : {}),
     },

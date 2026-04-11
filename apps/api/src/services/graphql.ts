@@ -56,7 +56,25 @@ export const graphqlRoutes = new Hono()
         rootValue,
         variableValues: variables,
         operationName,
+        // 格式化错误：添加 error code 到 extensions（GraphQL 标准方式）
+        fieldResolver: undefined,
       })
+
+      // 为 GraphQL 错误添加 extensions.error code（与 REST 的 error 字段语义一致）
+      if (result.errors?.length) {
+        result.errors = result.errors.map((e) => {
+          const appErr = e.originalError
+          const extensions: Record<string, unknown> = {
+            ...(e.extensions || {}),
+          }
+          if (appErr && 'errorCode' in (appErr as any)) {
+            extensions.error = (appErr as any).errorCode
+          } else {
+            extensions.error = 'INTERNAL_ERROR'
+          }
+          return { ...e, extensions }
+        })
+      }
 
       if (result.errors?.length) {
         logger.warn(`[GraphQL] 查询错误: ${result.errors.map((e) => e.message).join(', ')}`)
