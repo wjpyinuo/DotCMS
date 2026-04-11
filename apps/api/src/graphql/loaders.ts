@@ -143,11 +143,46 @@ export const productSkusLoader = new DataLoader<
 
 /**
  * 创建每个请求的 DataLoader 实例（避免跨请求缓存污染）
+ *
+ * 每个 HTTP 请求应调用一次 createLoaders()，
+ * 确保 DataLoader 缓存不会在请求间泄漏。
  */
 export function createLoaders() {
   return {
-    category: categoryLoader,
-    author: authorLoader,
+    // 通用
+    category: new DataLoader<string, { id: string; name: string; slug: string } | null>(async (ids) => {
+      const rows = await prisma.category.findMany({
+        where: { id: { in: [...ids] } },
+        select: { id: true, name: true, slug: true },
+      })
+      const map = new Map(rows.map((r) => [r.id, r]))
+      return ids.map((id) => map.get(id) ?? null)
+    }),
+    author: new DataLoader<string, { id: string; nickname: string; avatar: string } | null>(async (ids) => {
+      const rows = await prisma.user.findMany({
+        where: { id: { in: [...ids] } },
+        select: { id: true, nickname: true, avatar: true },
+      })
+      const map = new Map(rows.map((r) => [r.id, r]))
+      return ids.map((id) => map.get(id) ?? null)
+    }),
+    // 文章关联 (别名)
+    articleCategory: new DataLoader<string, { id: string; name: string; slug: string } | null>(async (ids) => {
+      const rows = await prisma.category.findMany({
+        where: { id: { in: [...ids] } },
+        select: { id: true, name: true, slug: true },
+      })
+      const map = new Map(rows.map((r) => [r.id, r]))
+      return ids.map((id) => map.get(id) ?? null)
+    }),
+    articleAuthor: new DataLoader<string, { id: string; nickname: string; avatar: string } | null>(async (ids) => {
+      const rows = await prisma.user.findMany({
+        where: { id: { in: [...ids] } },
+        select: { id: true, nickname: true, avatar: true },
+      })
+      const map = new Map(rows.map((r) => [r.id, r]))
+      return ids.map((id) => map.get(id) ?? null)
+    }),
     articleTags: articleTagsLoader,
     articleSkus: articleSkusLoader,
     categoryChildren: categoryChildrenLoader,

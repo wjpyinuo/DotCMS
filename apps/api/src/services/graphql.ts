@@ -7,12 +7,15 @@
  *
  * 端点：POST /api/graphql
  * 依赖：graphql（无需重量级框架）
+ *
+ * 关联数据通过 DataLoader 批量加载，避免 N+1 查询。
  */
 import { Hono } from 'hono'
 import { buildSchema, graphql, type GraphQLSchema } from 'graphql'
 import { generateUlid } from '@dotcms/shared'
 import { prisma } from '../utils/prisma-client'
 import { logger } from '../utils/logger'
+import { createLoaders, type Loaders } from '../graphql/loaders'
 
 // ========== Schema 定义 ==========
 const schema: GraphQLSchema = buildSchema(`
@@ -71,11 +74,36 @@ const schema: GraphQLSchema = buildSchema(`
   input CommentInput { articleId: String!, nickname: String!, content: String! }
 `)
 
+// ========== Per-request DataLoader 实例 ==========
+let _loaders: Loaders | null = null
+function getLoaders(): Loaders {
+  if (!_loaders) throw new Error('Loaders not initialized — must call with request context')
+  return _loaders
+}
+
 // ========== Query Resolvers ==========
 const rootValue = {
-  // ---- Articles ----
-  articles: async (args: { page?: number; pageSize?: number; categoryId?: string; keyword?: string; sortBy?: string; sortOrder?: string; isTop?: boolean; isRecommend?: boolean }) => {
-    const { page = 1, pageSize = 20, categoryId, keyword, sortBy = 'publishedAt', sortOrder = 'desc', isTop, isRecommend } = args
+  // ---- Articles (使用 DataLoader 批量加载关联) ----
+  articles: async (args: {
+    page?: number
+    pageSize?: number
+    categoryId?: string
+    keyword?: string
+    sortBy?: string
+    sortOrder?: string
+    isTop?: boolean
+    isRecommend?: boolean
+  }) => {
+    const {
+      page = 1,
+      pageSize = 20,
+      categoryId,
+      keyword,
+      sortBy = 'publishedAt',
+      sortOrder = 'desc',
+      isTop,
+      isRecommend,
+    } = args
     const where: Record<string, unknown> = { deletedAt: null, status: 1 }
     if (categoryId) where.categoryId = categoryId
     if (typeof isTop === 'boolean') where.isTop = isTop
@@ -83,60 +111,145 @@ const rootValue = {
     if (keyword) where.OR = [{ title: { contains: keyword } }, { excerpt: { contains: keyword } }]
     const orderBy: Record<string, string> = { [sortBy]: sortOrder }
     const [items, total] = await Promise.all([
-      prisma.article.findMany({ where, orderBy, skip: (page - 1) * pageSize, take: pageSize, include: { category: { select: { id: true, name: true, slug: true } }, author: { select: { id: true, nickname: true, avatar: true } }, tags: { select: { id: true, name: true, slug: true, color: true } }, skus: { where: { isActive: true }, select: { id: true, name: true, price: true, stock: true, isActive: true } } } }),
+      prisma.article.findMany({ where, orderBy, skip: (page - 1) * pageSize, take: pageSize }),
       prisma.article.count({ where }),
     ])
-    return { items: items.map(a => ({ ...a, createdAt: a.createdAt.toISOString(), updatedAt: a.updatedAt.toISOString(), publishedAt: a.publishedAt?.toISOString() ?? null })), pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) } }
+    const loaders = getLoaders()
+    // 批量加载关联数据（DataLoader 自动合并为 IN 查询）
+    const [categories, authors, tagsList, skusList] = await Promise.all([
+      Promise.all(items.map((a) => loaders.articleCategory.load(a.categoryId ?? ''))),
+      Promise.all(items.map((a) => loaders.articleAuthor.load(a.authorId))),
+      Promise.all(items.map((a) => loaders.articleTags.load(a.id))),
+      Promise.all(items.map((a) => loaders.articleSkus.load(a.id))),
+    ])
+    return {
+      items: items.map((a, i) => ({
+        ...a,
+        category: categories[i],
+        author: authors[i],
+        tags: tagsList[i],
+        skus: skusList[i],
+        createdAt: a.createdAt.toISOString(),
+        updatedAt: a.updatedAt.toISOString(),
+        publishedAt: a.publishedAt?.toISOString() ?? null,
+      })),
+      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+    }
   },
 
   article: async (args: { slug?: string; id?: string }) => {
     if (!args.slug && !args.id) return null
     const where: Record<string, unknown> = { deletedAt: null }
-    if (args.id) where.id = args.id; else where.slug = args.slug
-    const article = await prisma.article.findFirst({ where, include: { category: { select: { id: true, name: true, slug: true } }, author: { select: { id: true, nickname: true, avatar: true } }, tags: { select: { id: true, name: true, slug: true, color: true } }, skus: { where: { isActive: true }, select: { id: true, name: true, price: true, stock: true, isActive: true } } } })
+    if (args.id) where.id = args.id
+    else where.slug = args.slug
+    const article = await prisma.article.findFirst({ where })
     if (!article) return null
     prisma.article.update({ where: { id: article.id }, data: { viewCount: { increment: 1 } } }).catch(() => {})
-    return { ...article, createdAt: article.createdAt.toISOString(), updatedAt: article.updatedAt.toISOString(), publishedAt: article.publishedAt?.toISOString() ?? null }
+    const loaders = getLoaders()
+    const [category, author, tags, skus] = await Promise.all([
+      loaders.articleCategory.load(article.categoryId ?? ''),
+      loaders.articleAuthor.load(article.authorId),
+      loaders.articleTags.load(article.id),
+      loaders.articleSkus.load(article.id),
+    ])
+    return {
+      ...article,
+      category,
+      author,
+      tags,
+      skus,
+      createdAt: article.createdAt.toISOString(),
+      updatedAt: article.updatedAt.toISOString(),
+      publishedAt: article.publishedAt?.toISOString() ?? null,
+    }
   },
 
   categories: async (args: { type?: string }) => {
     const where: Record<string, unknown> = {}
     if (args.type) where.type = args.type
     const categories = await prisma.category.findMany({ where, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] })
-    const counts = await prisma.article.groupBy({ by: ['categoryId'], where: { deletedAt: null, status: 1 }, _count: { id: true } })
-    const countMap = new Map(counts.map(c => [c.categoryId, c._count.id]))
+    const loaders = getLoaders()
+    const counts = await Promise.all(categories.map((c) => loaders.categoryArticleCount.load(c.id)))
+    const countMap = new Map(categories.map((c, i) => [c.id, counts[i]]))
     function buildTree(items: typeof categories, parentId: string | null = null): any[] {
-      return items.filter(i => i.parentId === parentId).map(i => ({ ...i, createdAt: i.createdAt.toISOString(), updatedAt: i.updatedAt.toISOString(), articleCount: countMap.get(i.id) || 0, children: buildTree(items, i.id) }))
+      return items
+        .filter((i) => i.parentId === parentId)
+        .map((i) => ({
+          ...i,
+          createdAt: i.createdAt.toISOString(),
+          updatedAt: i.updatedAt.toISOString(),
+          articleCount: countMap.get(i.id) || 0,
+          children: buildTree(items, i.id),
+        }))
     }
     return buildTree(categories)
   },
 
-  tags: async () => (await prisma.tag.findMany({ orderBy: { createdAt: 'desc' } })).map(t => ({ ...t, createdAt: t.createdAt.toISOString() })),
-  pages: async (args: { status?: number }) => { const where: Record<string, unknown> = {}; if (args.status !== undefined) where.status = args.status; return (await prisma.page.findMany({ where, orderBy: { createdAt: 'desc' } })).map(p => ({ ...p, createdAt: p.createdAt.toISOString() })) },
-  navigations: async (args: { location?: string }) => { const where: Record<string, unknown> = {}; if (args.location) where.location = args.location; return (await prisma.navigation.findMany({ where })).map(n => ({ ...n, items: JSON.stringify(n.items) })) },
+  tags: async () =>
+    (await prisma.tag.findMany({ orderBy: { createdAt: 'desc' } })).map((t) => ({
+      ...t,
+      createdAt: t.createdAt.toISOString(),
+    })),
+  pages: async (args: { status?: number }) => {
+    const where: Record<string, unknown> = {}
+    if (args.status !== undefined) where.status = args.status
+    return (await prisma.page.findMany({ where, orderBy: { createdAt: 'desc' } })).map((p) => ({
+      ...p,
+      createdAt: p.createdAt.toISOString(),
+    }))
+  },
+  navigations: async (args: { location?: string }) => {
+    const where: Record<string, unknown> = {}
+    if (args.location) where.location = args.location
+    return (await prisma.navigation.findMany({ where })).map((n) => ({ ...n, items: JSON.stringify(n.items) }))
+  },
 
-  // ---- Products ----
+  // ---- Products (使用 DataLoader 批量加载关联) ----
   products: async (args: { page?: number; pageSize?: number; categoryId?: string }) => {
     const { page = 1, pageSize = 20, categoryId } = args
     const where: Record<string, unknown> = { deletedAt: null, status: 1 }
     if (categoryId) where.categoryId = categoryId
     const [items, total] = await Promise.all([
-      prisma.product.findMany({ where, skip: (page - 1) * pageSize, take: pageSize, include: { category: { select: { id: true, name: true, slug: true } }, skus: { where: { isActive: true }, select: { id: true, name: true, price: true, stock: true, isActive: true } } } }),
+      prisma.product.findMany({ where, skip: (page - 1) * pageSize, take: pageSize }),
       prisma.product.count({ where }),
     ])
-    return { items: items.map(p => ({ ...p, createdAt: p.createdAt.toISOString() })), pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) } }
+    const loaders = getLoaders()
+    const [categories, skusList] = await Promise.all([
+      Promise.all(items.map((p) => loaders.productCategory.load(p.categoryId ?? ''))),
+      Promise.all(items.map((p) => loaders.productSkus.load(p.id))),
+    ])
+    return {
+      items: items.map((p, i) => ({
+        ...p,
+        category: categories[i],
+        skus: skusList[i],
+        createdAt: p.createdAt.toISOString(),
+      })),
+      pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
+    }
   },
 
   product: async (args: { id: string }) => {
-    const product = await prisma.product.findFirst({ where: { id: args.id, deletedAt: null }, include: { category: { select: { id: true, name: true, slug: true } }, skus: { where: { isActive: true }, select: { id: true, name: true, price: true, stock: true, isActive: true } } } })
-    return product ? { ...product, createdAt: product.createdAt.toISOString() } : null
+    const product = await prisma.product.findFirst({ where: { id: args.id, deletedAt: null } })
+    if (!product) return null
+    const loaders = getLoaders()
+    const [category, skus] = await Promise.all([
+      loaders.productCategory.load(product.categoryId ?? ''),
+      loaders.productSkus.load(product.id),
+    ])
+    return { ...product, category, skus, createdAt: product.createdAt.toISOString() }
   },
 
   // ---- Lottery ----
   lotteryActivities: async (args: { status?: number }) => {
     const where: Record<string, unknown> = { deletedAt: null }
     if (args.status !== undefined) where.status = args.status
-    return (await prisma.lotteryActivity.findMany({ where, orderBy: { createdAt: 'desc' } })).map(a => ({ ...a, startTime: a.startTime.toISOString(), endTime: a.endTime.toISOString(), createdAt: a.createdAt.toISOString() }))
+    return (await prisma.lotteryActivity.findMany({ where, orderBy: { createdAt: 'desc' } })).map((a) => ({
+      ...a,
+      startTime: a.startTime.toISOString(),
+      endTime: a.endTime.toISOString(),
+      createdAt: a.createdAt.toISOString(),
+    }))
   },
 
   // ---- Dashboard ----
@@ -161,18 +274,37 @@ const rootValue = {
   // ========== Mutation Resolvers ==========
   createArticle: async (args: { input: any }) => {
     const { input } = args
-    const slug = input.title.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, '-').replace(/^-|-$/g, '') || generateUlid()
+    const slug =
+      input.title
+        .toLowerCase()
+        .replace(/[^a-z0-9\u4e00-\u9fff]+/g, '-')
+        .replace(/^-|-$/g, '') || generateUlid()
     const article = await prisma.article.create({
       data: {
-        id: generateUlid(), title: input.title, slug, content: input.content,
-        excerpt: input.excerpt || '', cover: input.cover || '', categoryId: input.categoryId,
-        status: input.status ?? 0, isTop: input.isTop ?? false, isRecommend: input.isRecommend ?? false,
-        authorId: 'system', seoTitle: input.seoTitle || '', seoKeywords: input.seoKeywords || '', seoDesc: input.seoDesc || '',
+        id: generateUlid(),
+        title: input.title,
+        slug,
+        content: input.content,
+        excerpt: input.excerpt || '',
+        cover: input.cover || '',
+        categoryId: input.categoryId,
+        status: input.status ?? 0,
+        isTop: input.isTop ?? false,
+        isRecommend: input.isRecommend ?? false,
+        authorId: 'system',
+        seoTitle: input.seoTitle || '',
+        seoKeywords: input.seoKeywords || '',
+        seoDesc: input.seoDesc || '',
         ...(input.tagIds?.length ? { tags: { connect: input.tagIds.map((id: string) => ({ id })) } } : {}),
       },
       include: { category: true, author: true, tags: true, skus: true },
     })
-    return { ...article, createdAt: article.createdAt.toISOString(), updatedAt: article.updatedAt.toISOString(), publishedAt: article.publishedAt?.toISOString() ?? null }
+    return {
+      ...article,
+      createdAt: article.createdAt.toISOString(),
+      updatedAt: article.updatedAt.toISOString(),
+      publishedAt: article.publishedAt?.toISOString() ?? null,
+    }
   },
 
   updateArticle: async (args: { id: string; input: any }) => {
@@ -180,14 +312,27 @@ const rootValue = {
     const article = await prisma.article.update({
       where: { id },
       data: {
-        title: input.title, content: input.content, excerpt: input.excerpt, cover: input.cover,
-        categoryId: input.categoryId, status: input.status, isTop: input.isTop, isRecommend: input.isRecommend,
-        seoTitle: input.seoTitle, seoKeywords: input.seoKeywords, seoDesc: input.seoDesc,
+        title: input.title,
+        content: input.content,
+        excerpt: input.excerpt,
+        cover: input.cover,
+        categoryId: input.categoryId,
+        status: input.status,
+        isTop: input.isTop,
+        isRecommend: input.isRecommend,
+        seoTitle: input.seoTitle,
+        seoKeywords: input.seoKeywords,
+        seoDesc: input.seoDesc,
         ...(input.tagIds ? { tags: { set: input.tagIds.map((id: string) => ({ id })) } } : {}),
       },
       include: { category: true, author: true, tags: true, skus: true },
     })
-    return { ...article, createdAt: article.createdAt.toISOString(), updatedAt: article.updatedAt.toISOString(), publishedAt: article.publishedAt?.toISOString() ?? null }
+    return {
+      ...article,
+      createdAt: article.createdAt.toISOString(),
+      updatedAt: article.updatedAt.toISOString(),
+      publishedAt: article.publishedAt?.toISOString() ?? null,
+    }
   },
 
   deleteArticle: async (args: { id: string }) => {
@@ -198,15 +343,35 @@ const rootValue = {
   createCategory: async (args: { input: any }) => {
     const { input } = args
     const cat = await prisma.category.create({
-      data: { id: generateUlid(), name: input.name, slug: input.slug, parentId: input.parentId, type: input.type || 'article', sortOrder: input.sortOrder ?? 0 },
+      data: {
+        id: generateUlid(),
+        name: input.name,
+        slug: input.slug,
+        parentId: input.parentId,
+        type: input.type || 'article',
+        sortOrder: input.sortOrder ?? 0,
+      },
     })
-    return { ...cat, createdAt: cat.createdAt.toISOString(), updatedAt: cat.updatedAt.toISOString(), children: [], articleCount: 0 }
+    return {
+      ...cat,
+      createdAt: cat.createdAt.toISOString(),
+      updatedAt: cat.updatedAt.toISOString(),
+      children: [],
+      articleCount: 0,
+    }
   },
 
   createInquiry: async (args: { input: any }) => {
     const { input } = args
     const inquiry = await prisma.inquiry.create({
-      data: { id: generateUlid(), productId: input.productId, contactName: input.contactName, contactPhone: input.contactPhone, contactEmail: input.contactEmail || '', content: input.content },
+      data: {
+        id: generateUlid(),
+        productId: input.productId,
+        contactName: input.contactName,
+        contactPhone: input.contactPhone,
+        contactEmail: input.contactEmail || '',
+        content: input.content,
+      },
     })
     return { ...inquiry, createdAt: inquiry.createdAt.toISOString() }
   },
@@ -221,7 +386,13 @@ const rootValue = {
 
   lotteryDraw: async (args: { activityId: string }) => {
     const draw = await prisma.lotteryDraw.create({
-      data: { id: generateUlid(), activityId: args.activityId, userId: 'anonymous', prizeName: '谢谢参与', isWin: false },
+      data: {
+        id: generateUlid(),
+        activityId: args.activityId,
+        userId: 'anonymous',
+        prizeName: '谢谢参与',
+        isWin: false,
+      },
     })
     return { ...draw, createdAt: draw.createdAt.toISOString() }
   },
@@ -231,20 +402,27 @@ const rootValue = {
 export const graphqlRoutes = new Hono()
   .post('/', async (c) => {
     try {
+      // 每个请求创建独立的 DataLoader 实例
+      _loaders = createLoaders()
+
       const body = await c.req.json()
       const { query, variables, operationName } = body
       if (!query || typeof query !== 'string') return c.json({ errors: [{ message: '缺少 query 字段' }] }, 400)
 
       const result = await graphql({ schema, source: query, rootValue, variableValues: variables, operationName })
-      if (result.errors?.length) logger.warn(`[GraphQL] 查询错误: ${result.errors.map(e => e.message).join(', ')}`)
+      if (result.errors?.length) logger.warn(`[GraphQL] 查询错误: ${result.errors.map((e) => e.message).join(', ')}`)
       return c.json(result)
     } catch (err: unknown) {
       if (err instanceof SyntaxError) return c.json({ errors: [{ message: '请求体不是有效 JSON' }] }, 400)
       logger.error('[GraphQL] 服务端错误:', err)
       return c.json({ errors: [{ message: '服务器内部错误' }] }, 500)
+    } finally {
+      _loaders = null
     }
   })
   .get('/', (c) => {
     if (process.env.NODE_ENV === 'production') return c.json({ message: 'GraphQL Playground 仅在开发环境可用' }, 404)
-    return c.html(`<!DOCTYPE html><html><head><title>DotCMS GraphQL</title></head><body><h2>DotCMS GraphQL</h2><p>POST /api/graphql</p><pre>{ articles(page: 1, pageSize: 5) { items { id title slug } pagination { total } } }</pre></body></html>`)
+    return c.html(
+      `<!DOCTYPE html><html><head><title>DotCMS GraphQL</title></head><body><h2>DotCMS GraphQL</h2><p>POST /api/graphql</p><pre>{ articles(page: 1, pageSize: 5) { items { id title slug } pagination { total } } }</pre></body></html>`,
+    )
   })
