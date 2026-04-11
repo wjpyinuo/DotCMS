@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-meilisearch
+  labels:
+    app: meilisearch
+    release: {{ .Release.Name }}
+spec:
+  serviceName: {{ .Release.Name }}-meilisearch
+  replicas: 1
+  selector:
+    matchLabels:
+      app: meilisearch
+      release: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app: meilisearch
+        release: {{ .Release.Name }}
+    spec:
+      containers:
+        - name: meilisearch
+          image: {{ .Values.meilisearch.image }}
+          ports:
+            - containerPort: 7700
+              name: http
+          env:
+            - name: MEILI_MASTER_KEY
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ .Release.Name }}-config
+                  key: MEILI_MASTER_KEY
+            - name: MEILI_ENV
+              value: production
+          volumeMounts:
+            - name: meilisearch-data
+              mountPath: /meili_data
+          resources:
+            {{- toYaml .Values.meilisearch.resources | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+  volumeClaimTemplates:
+    - metadata:
+        name: meilisearch-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.meilisearch.storage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-meilisearch
+  labels:
+    app: meilisearch
+spec:
+  ports:
+    - port: 7700
+      targetPort: http
+  selector:
+    app: meilisearch
+    release: {{ .Release.Name }}
+  clusterIP: None

@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-config
+  labels:
+    app: dotcms
+    release: {{ .Release.Name }}
+data:
+  NODE_ENV: {{ .Values.env.NODE_ENV | quote }}
+  MEILI_MASTER_KEY: {{ .Values.env.MEILI_MASTER_KEY | quote }}
+  DATABASE_URL: "mysql://dotcms:$(MYSQL_PASSWORD)@{{ .Release.Name }}-mysql:3306/cms"
+  REDIS_URL: "redis://{{ .Release.Name }}-redis:6379/0"
+  MEILI_URL: "http://{{ .Release.Name }}-meilisearch:7700"
+  redis.conf: |
+    bind 0.0.0.0
+    port 6379
+    save 900 1
+    save 300 10
+    save 60 10000
+    maxmemory 128mb
+    maxmemory-policy allkeys-lru
+    appendonly yes
+    appendfsync everysec
