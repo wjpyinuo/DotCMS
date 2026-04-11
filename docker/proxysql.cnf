@@ -1,0 +1,10 @@
+/**
+ * ProxySQL 读写分离配置
+ *
+ * ProxySQL 自动将 SELECT 路由到 slave，INSERT/UPDATE/DELETE 路由到 master。
+ * 健康检查失败时自动摘除故障节点。
+ *
+ * 监控端口: 6032 (Admin)
+ * 写入端口: 6033
+ * 读取端口: 6034
+ */

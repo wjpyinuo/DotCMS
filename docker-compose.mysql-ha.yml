@@ -1,0 +1,142 @@
+/**
+ * MySQL 主从复制 + ProxySQL 读写分离 配置
+ *
+ * 部署架构：
+ *   Client → ProxySQL (读写分离) → MySQL Master (写)
+ *                                  → MySQL Slave 1 (读)
+ *                                  → MySQL Slave 2 (读)
+ *
+ * 环境变量：
+ *   DB_WRITE_URL=mysql://user:pass@proxysql:6033/dotcms   — 写入连接
+ *   DB_READ_URL=mysql://user:pass@proxysql:6034/dotcms    — 读取连接
+ *   DB_READ_REPLICAS=2                                     — 只读副本数
+ *
+ * Prisma 配置：
+ *   使用 Prisma Accelerate 或手动管理两个 PrismaClient 实例
+ *   写操作 → masterClient
+ *   读操作 → slaveClient（可配置多个）
+ */
+
+# ========== docker-compose.mysql-ha.yml ==========
+# 用于高可用部署，替代默认的单实例 MySQL
+#
+# 使用方式：
+#   docker compose -f docker-compose.yml -f docker-compose.mysql-ha.yml up -d
+
+# version: '3.8'
+# services:
+#   mysql-master:
+#     image: mysql:8.4
+#     container_name: dotcms-mysql-master
+#     restart: unless-stopped
+#     environment:
+#       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+#       MYSQL_DATABASE: cms
+#       MYSQL_USER: dotcms
+#       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+#     command: >
+#       --server-id=1
+#       --log-bin=mysql-bin
+#       --binlog-format=ROW
+#       --gtid-mode=ON
+#       --enforce-gtid-consistency=ON
+#       --character-set-server=utf8mb4
+#       --collation-server=utf8mb4_unicode_ci
+#     volumes:
+#       - mysql-master-data:/var/lib/mysql
+#     healthcheck:
+#       test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost']
+#       interval: 10s
+#       timeout: 5s
+#       retries: 10
+#     networks: [dotcms-net]
+
+#   mysql-slave-1:
+#     image: mysql:8.4
+#     container_name: dotcms-mysql-slave-1
+#     restart: unless-stopped
+#     depends_on:
+#       mysql-master: { condition: service_healthy }
+#     environment:
+#       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+#     command: >
+#       --server-id=2
+#       --gtid-mode=ON
+#       --enforce-gtid-consistency=ON
+#       --read-only=ON
+#       --super-read-only=ON
+#       --character-set-server=utf8mb4
+#       --collation-server=utf8mb4_unicode_ci
+#     volumes:
+#       - mysql-slave-1-data:/var/lib/mysql
+#     healthcheck:
+#       test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost']
+#       interval: 10s
+#       timeout: 5s
+#       retries: 10
+#     networks: [dotcms-net]
+
+#   mysql-slave-2:
+#     image: mysql:8.4
+#     container_name: dotcms-mysql-slave-2
+#     restart: unless-stopped
+#     depends_on:
+#       mysql-master: { condition: service_healthy }
+#     environment:
+#       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+#     command: >
+#       --server-id=3
+#       --gtid-mode=ON
+#       --enforce-gtid-consistency=ON
+#       --read-only=ON
+#       --super-read-only=ON
+#       --character-set-server=utf8mb4
+#       --collation-server=utf8mb4_unicode_ci
+#     volumes:
+#       - mysql-slave-2-data:/var/lib/mysql
+#     healthcheck:
+#       test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost']
+#       interval: 10s
+#       timeout: 5s
+#       retries: 10
+#     networks: [dotcms-net]
+
+#   proxysql:
+#     image: proxysql/proxysql:2.6
+#     container_name: dotcms-proxysql
+#     restart: unless-stopped
+#     depends_on:
+#       mysql-master: { condition: service_healthy }
+#       mysql-slave-1: { condition: service_healthy }
+#       mysql-slave-2: { condition: service_healthy }
+#     ports:
+#       - '6033:6033'  # 写入端口
+#       - '6034:6034'  # 读取端口
+#     volumes:
+#       - ./docker/proxysql.cnf:/etc/proxysql.cnf:ro
+#     healthcheck:
+#       test: ['CMD', 'mysql', '-h', '127.0.0.1', '-P', '6033', '-u', 'monitor', '-pmonitor', '-e', 'SELECT 1']
+#       interval: 10s
+#       timeout: 5s
+#       retries: 5
+#     networks: [dotcms-net]
+
+#   # MySQL 复制初始化脚本
+#   mysql-replication-setup:
+#     image: mysql:8.4
+#     container_name: dotcms-repl-setup
+#     depends_on:
+#       mysql-master: { condition: service_healthy }
+#       mysql-slave-1: { condition: service_healthy }
+#       mysql-slave-2: { condition: service_healthy }
+#     entrypoint: ['/bin/bash', '/setup-replication.sh']
+#     volumes:
+#       - ./docker/setup-replication.sh:/setup-replication.sh:ro
+#     environment:
+#       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+#     networks: [dotcms-net]
+
+# volumes:
+#   mysql-master-data:
+#   mysql-slave-1-data:
+#   mysql-slave-2-data:
