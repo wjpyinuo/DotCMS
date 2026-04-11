@@ -35,7 +35,29 @@ export function getCurrentTenant(): TenantContext | undefined {
   return tenantContext.getStore()
 }
 
-// ---- 租户解析中间件 ----
+// ---- 非租户子域名排除列表（可配置） ----
+const EXCLUDED_SUBDOMAINS = new Set([
+  'www', 'api', 'admin', 'mail', 'cdn', 'static', 'staging', 'dev', 'test', 'demo',
+  'app', 'portal', 'status', 'docs', 'blog', 'shop', 'store', 'm', 'mobile',
+])
+
+/**
+ * 从 Host 头提取子域名
+ * 正确处理带端口号的情况：tenant.example.com:3000 → tenant
+ */
+function extractSubdomain(host: string): string | null {
+  // 去掉端口号
+  const withoutPort = host.split(':')[0]
+  const parts = withoutPort.split('.')
+
+  // 需要至少 3 段（subdomain.domain.tld）
+  if (parts.length < 3) return null
+
+  const subdomain = parts[0]
+  if (EXCLUDED_SUBDOMAINS.has(subdomain)) return null
+
+  return subdomain
+}
 
 /**
  * 从请求中解析租户信息
@@ -53,18 +75,10 @@ export function tenantMiddleware() {
       tenantId = c.req.header('X-Tenant-ID')
     }
 
-    // 策略 3: 子域名
+    // 策略 3: 子域名（正确处理端口号）
     if (!tenantId) {
       const host = c.req.header('Host') || ''
-      const parts = host.split('.')
-      if (parts.length >= 3) {
-        const subdomain = parts[0]
-        // 排除常见非租户子域名
-        const excluded = ['www', 'api', 'admin', 'mail', 'cdn', 'static']
-        if (!excluded.includes(subdomain)) {
-          tenantId = subdomain // slug 作为 tenantId 的查找键
-        }
-      }
+      tenantId = extractSubdomain(host) ?? undefined
     }
 
     // 默认租户（单租户模式兼容）
@@ -76,7 +90,7 @@ export function tenantMiddleware() {
     const ctx: TenantContext = {
       tenantId,
       tenantSlug: tenantId,
-      plan: 'free', // 默认，后续可从 DB 查
+      plan: 'free', // TODO: 从 tenant 表查询实际 plan
     }
 
     // 注入到 Hono 上下文
@@ -95,6 +109,12 @@ export function tenantMiddleware() {
  *
  * 使用方式：
  *   prisma.$use(createTenantPrismaMiddleware())
+ *
+ * ⚠️ 重要说明：
+ *   - findUnique: Prisma 要求 where 仅包含唯一约束字段。
+ *     为避免约束冲突，findUnique 不注入 tenantId（改用 findFirst 时自动生效）。
+ *     如果业务需要租户级 findUnique，请改用 findFirst + where: { id, tenantId }。
+ *   - upsert: 需要在 where/update/create 三处同时注入 tenantId。
  */
 export function createTenantPrismaMiddleware() {
   return async (params: any, next: any) => {
@@ -151,29 +171,54 @@ export function createTenantPrismaMiddleware() {
       'OperationLogArchive',
     ]
 
-    if (tenantModels.includes(params.model)) {
-      // 查询操作：自动追加 tenantId
-      if (['findMany', 'findFirst', 'findUnique', 'count', 'aggregate', 'groupBy'].includes(params.action)) {
-        params.args = params.args || {}
-        params.args.where = { ...params.args.where, tenantId }
-      }
+    if (!tenantModels.includes(params.model)) {
+      return next(params)
+    }
 
-      // 写入操作：自动设置 tenantId
-      if (['create', 'createMany'].includes(params.action)) {
-        params.args = params.args || {}
-        if (params.args.data) {
-          if (Array.isArray(params.args.data)) {
-            params.args.data = params.args.data.map((d: any) => ({ ...d, tenantId }))
-          } else {
-            params.args.data = { ...params.args.data, tenantId }
-          }
+    // ---- 查询操作 ----
+    if (['findMany', 'findFirst', 'findUniqueOrThrow', 'findFirstOrThrow', 'count', 'aggregate', 'groupBy'].includes(params.action)) {
+      params.args = params.args || {}
+      params.args.where = { ...params.args.where, tenantId }
+    }
+
+    // findUnique 特殊处理：
+    // Prisma 限制 findUnique 的 where 必须仅包含 @unique/@id 字段。
+    // 如果直接注入 tenantId 会导致 "Unknown argument" 错误。
+    // 解决方案：将 findUnique 重写为 findFirst，自动追加 tenantId。
+    if (params.action === 'findUnique') {
+      params.action = 'findFirst'
+      params.args = params.args || {}
+      params.args.where = { ...params.args.where, tenantId }
+    }
+
+    // ---- 写入操作 ----
+    if (['create', 'createMany'].includes(params.action)) {
+      params.args = params.args || {}
+      if (params.args.data) {
+        if (Array.isArray(params.args.data)) {
+          params.args.data = params.args.data.map((d: any) => ({ ...d, tenantId }))
+        } else {
+          params.args.data = { ...params.args.data, tenantId }
         }
       }
+    }
 
-      // 更新/删除操作：自动追加 tenantId 到 where
-      if (['update', 'updateMany', 'delete', 'deleteMany', 'upsert'].includes(params.action)) {
-        params.args = params.args || {}
-        params.args.where = { ...params.args.where, tenantId }
+    // ---- 更新/删除操作 ----
+    if (['update', 'updateMany', 'delete', 'deleteMany'].includes(params.action)) {
+      params.args = params.args || {}
+      params.args.where = { ...params.args.where, tenantId }
+    }
+
+    // ---- Upsert 特殊处理 ----
+    // 需要在 where/update/create 三处注入 tenantId
+    if (params.action === 'upsert') {
+      params.args = params.args || {}
+      // where: 追加 tenantId（用于查找现有记录）
+      params.args.where = { ...params.args.where, tenantId }
+      // update: 正常执行，不额外注入（更新操作不应修改 tenantId）
+      // create: 注入 tenantId
+      if (params.args.create) {
+        params.args.create = { ...params.args.create, tenantId }
       }
     }
 
