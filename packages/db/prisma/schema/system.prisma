@@ -9,10 +9,12 @@ model Media {
   width        Int?
   height       Int?
   uploaderId   String   @db.VarChar(36)
+  deletedAt    DateTime?
   createdAt    DateTime @default(now())
 
   @@index([mimeType])
   @@index([uploaderId])
+  @@index([deletedAt])
   @@map("media")
 }
 
@@ -21,9 +23,11 @@ model Navigation {
   name      String   @db.VarChar(50)
   location  String   @default("header") @db.VarChar(20)
   items     Json     @default("[]")
+  deletedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([deletedAt])
   @@map("navigations")
 }
 
@@ -77,9 +81,11 @@ model Link {
   logo      String   @default("") @db.VarChar(500)
   sortOrder Int      @default(0)
   status    Int      @default(1)
+  deletedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([deletedAt])
   @@map("links")
 }
 
@@ -91,11 +97,13 @@ model Form {
   description String   @default("") @db.Text
   fields      Json     @default("[]")
   isActive    Boolean  @default(true)
+  deletedAt   DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   submissions FormSubmission[]
 
+  @@index([deletedAt])
   @@map("forms")
 }
 
@@ -157,9 +165,11 @@ model Webhook {
   secret    String   @default("") @db.VarChar(255)
   events    Json     @default("[]")
   isActive  Boolean  @default(true)
+  deletedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@index([deletedAt])
   @@map("webhooks")
 }
 
@@ -170,12 +180,14 @@ model ContentModel {
   slug        String            @unique @db.VarChar(100)
   description String            @default("") @db.Text
   icon        String            @default("") @db.VarChar(50)
+  deletedAt   DateTime?
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
   fields  ContentModelField[]
   entries ContentEntry[]
 
+  @@index([deletedAt])
   @@map("content_models")
 }
 

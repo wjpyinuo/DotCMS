@@ -40,12 +40,14 @@ model Inquiry {
   status    Int      @default(0)
   reply     String   @default("") @db.Text
   repliedAt DateTime?
+  deletedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([status])
   @@index([userId])
   @@index([status, createdAt])
+  @@index([deletedAt])
   @@map("inquiries")
 }
 
@@ -88,6 +90,7 @@ model LotteryActivity {
   dailyLimit  Int      @default(0)
   totalLimit  Int      @default(0)
   sortOrder   Int      @default(0)
+  deletedAt   DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -96,6 +99,7 @@ model LotteryActivity {
   records LotteryRecord[]
 
   @@index([status])
+  @@index([deletedAt])
   @@map("lottery_activities")
 }
 
