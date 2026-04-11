@@ -32,7 +32,7 @@ import { rateLimiter, strictRateLimiter } from './middleware/rate-limit'
 import { csrfGuard, csrfTokenEndpoint } from './middleware/csrf'
 import { httpCache } from './middleware/cache'
 import { sanitizeInput } from './middleware/sanitize'
-import { apiVersionMiddleware } from './middleware/api-version'
+import { apiVersionMiddleware, versionRoutes } from './middleware/api-version'
 import { auditLog } from './middleware/audit'
 import { tenantMiddleware, createTenantPrismaMiddleware } from './middleware/tenant'
 
@@ -197,6 +197,7 @@ app.use('/api/*', auditLog) // [14] 审计：记录敏感操作到 operation_log
 // ========== 特殊端点（非标准路由） ==========
 app.get('/api/csrf-token', csrfTokenEndpoint())
 app.get('/api/openapi.json', (c) => c.json(getOpenApiSpec()))
+app.route('/api', versionRoutes)
 app.route('/api', openapiRoutes())
 app.route('/', metricsRoutes)
 // 沙箱审计日志（需认证）
