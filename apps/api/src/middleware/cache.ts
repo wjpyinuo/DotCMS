@@ -96,6 +96,9 @@ const CACHE_POLICIES: Array<{ prefix: string; policy: CachePolicy }> = [
   },
 
   // —— 私有内容（含用户数据，禁止 CDN 缓存） ——
+  // —— 不可变资源（带 hash 的静态文件） ——
+  { prefix: "/assets", policy: { visibility: "public", maxAge: 31536000, sMaxAge: 31536000, tags: ["static"] } as CachePolicy },
+  { prefix: "/favicon", policy: { visibility: "public", maxAge: 86400, sMaxAge: 604800, tags: ["static"] } as CachePolicy },
   { prefix: '/api/v1/auth', policy: NO_CACHE },
   { prefix: '/api/v1/member', policy: NO_CACHE },
   { prefix: '/api/v1/dashboard', policy: NO_CACHE },
@@ -142,7 +145,7 @@ function buildCacheControl(policy: CachePolicy, hasAuth: boolean): string {
   switch (policy.visibility) {
     case 'no-store':
     case 'no-cache':
-      return 'no-store, no-cache, must-revalidate'
+      return 'no-store, no-cache, must-revalidate, no-transform'
     case 'private':
       return `private, max-age=${policy.maxAge ?? 0}`
     case 'public':
@@ -155,10 +158,10 @@ function buildCacheControl(policy: CachePolicy, hasAuth: boolean): string {
         `max-age=${policy.maxAge ?? 60}`,
         `s-maxage=${policy.sMaxAge ?? 300}`,
         policy.staleWhileRevalidate ? `stale-while-revalidate=${policy.staleWhileRevalidate}` : '',
+        'no-transform',
       ]
         .filter(Boolean)
         .join(', ')
-  }
 }
 
 /**
@@ -183,7 +186,7 @@ export function httpCache() {
 
     // no-store 策略：设置头后直接放行
     if (policy.visibility === 'no-store') {
-      c.header('Cache-Control', 'no-store, no-cache, must-revalidate')
+      c.header('Cache-Control', 'no-store, no-cache, must-revalidate, no-transform')
       return next()
     }
 
