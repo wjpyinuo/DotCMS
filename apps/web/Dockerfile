@@ -3,7 +3,7 @@ FROM node:22-alpine AS builder
 RUN corepack enable
 WORKDIR /app
 
-COPY pnpm-lock.yaml package.json ./
+COPY pnpm-lock.yaml package.json pnpm-workspace.yaml ./
 COPY apps/web/package.json ./apps/web/
 COPY packages/shared/package.json ./packages/shared/
 
@@ -13,6 +13,7 @@ COPY apps/web/ ./apps/web/
 COPY packages/shared/ ./packages/shared/
 
 RUN pnpm --filter @dotcms/shared build
+RUN pnpm --filter @dotcms/web postinstall
 RUN pnpm --filter @dotcms/web build
 
 # ---- 生产阶段 ----
@@ -21,7 +22,7 @@ RUN corepack enable && addgroup -g 1001 -S web && adduser -S web -u 1001
 
 WORKDIR /app
 
-COPY --from=builder /app/pnpm-lock.yaml /app/package.json ./
+COPY --from=builder /app/pnpm-lock.yaml /app/package.json /app/pnpm-workspace.yaml ./
 COPY --from=builder /app/apps/web/package.json ./apps/web/
 COPY --from=builder /app/packages/shared/package.json ./packages/shared/
 
