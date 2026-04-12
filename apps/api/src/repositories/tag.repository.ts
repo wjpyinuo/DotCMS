@@ -6,8 +6,8 @@ import type { PrismaClient } from '@prisma/client'
 
 export class TagRepository {
   constructor(protected readonly _prisma: typeof prisma = prisma) {}
-  async findMany(where: Record<string, unknown>) {
-    return this._prisma.tag.findMany({ where, orderBy: { name: 'asc' } })
+  async findMany(where: Record<string, unknown>, take = 500) {
+    return this._prisma.tag.findMany({ where, orderBy: { name: 'asc' }, take })
   }
 
   async findById(id: string) {

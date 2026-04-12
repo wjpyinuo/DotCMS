@@ -6,8 +6,8 @@ import type { PrismaClient } from '@prisma/client'
 
 export class NavigationRepository {
   constructor(protected readonly _prisma: typeof prisma = prisma) {}
-  async findMany(where: Record<string, unknown>) {
-    return this._prisma.navigation.findMany({ where, orderBy: { sortOrder: 'asc' } })
+  async findMany(where: Record<string, unknown>, take = 100) {
+    return this._prisma.navigation.findMany({ where, orderBy: { sortOrder: 'asc' }, take })
   }
 
   async findById(id: string) {
