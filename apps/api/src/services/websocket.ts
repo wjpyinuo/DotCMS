@@ -89,7 +89,6 @@ class WebSocketService {
       await pubsub.unsubscribe(`dotcms:ws:user:${userId}`)
     }
   }
-  }
 
   private handleConnection(ws: WebSocket, _req: IncomingMessage) {
     // 新连接：未认证状态
