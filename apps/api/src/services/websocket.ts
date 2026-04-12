@@ -7,6 +7,7 @@
  *   - 未认证的连接不注册到客户端列表
  */
 import { AppError } from '../utils/errors'
+import type { JwtPayload } from '../middleware/auth'
 import { WebSocketServer as WSS, WebSocket } from 'ws'
 import type { IncomingMessage } from 'node:http'
 import jwt from 'jsonwebtoken'
@@ -29,9 +30,9 @@ const PUBLIC_CHANNELS = new Set(['system', 'comments'])
 
 /** 频道权限映射 — 需要特定权限前缀才能订阅 */
 const CHANNEL_PERMISSIONS: Record<string, string> = {
-  'admin': 'config:*',
-  'orders': 'order:*',
-  'payments': 'payment:*',
+  admin: 'config:*',
+  orders: 'order:*',
+  payments: 'payment:*',
 }
 
 class WebSocketService {
@@ -82,9 +83,7 @@ class WebSocketService {
    * 用户离线时检查是否还有本地连接，否则取消订阅
    */
   private async unsubscribeUserChannel(userId: string) {
-    const hasLocalClients = [...this.clients.values()].some(
-      (c) => c.userId === userId && c.authenticated,
-    )
+    const hasLocalClients = [...this.clients.values()].some((c) => c.userId === userId && c.authenticated)
     if (!hasLocalClients) {
       await pubsub.unsubscribe(`dotcms:ws:user:${userId}`)
     }
@@ -176,12 +175,14 @@ class WebSocketService {
       client.authenticated = true
       this.clients.set(client.ws, client)
 
-      client.ws.send(JSON.stringify({
-        type: 'auth',
-        success: true,
-        userId: client.userId,
-        message: '认证成功',
-      }))
+      client.ws.send(
+        JSON.stringify({
+          type: 'auth',
+          success: true,
+          userId: client.userId,
+          message: '认证成功',
+        }),
+      )
 
       logger.info(`[WS] 用户 ${decoded.username} 已连接，当前: ${this.clients.size}`)
     } catch {
@@ -220,7 +221,7 @@ class WebSocketService {
           where: { roleId: client.roleId },
           include: { permission: { select: { resource: true, action: true } } },
         })
-        const userPerms = perms.map(p => `${p.permission.resource}:${p.permission.action}`)
+        const userPerms = perms.map((p) => `${p.permission.resource}:${p.permission.action}`)
         return userPerms.includes(requiredPerm) || userPerms.includes('*')
       } catch {
         return false
@@ -241,11 +242,13 @@ class WebSocketService {
         if (msg.channel && typeof msg.channel === 'string') {
           const allowed = await this.canSubscribe(client, msg.channel)
           if (!allowed) {
-            client.ws.send(JSON.stringify({
-              type: 'error',
-              code: 'FORBIDDEN',
-              message: `无权订阅频道: ${msg.channel}`,
-            }))
+            client.ws.send(
+              JSON.stringify({
+                type: 'error',
+                code: 'FORBIDDEN',
+                message: `无权订阅频道: ${msg.channel}`,
+              }),
+            )
             logger.warn(`[WS] 用户 ${client.userId} 无权订阅: ${msg.channel}`)
             return
           }
@@ -314,7 +317,9 @@ class WebSocketService {
     }
   }
 
-  get clientCount() { return this.clients.size }
+  get clientCount() {
+    return this.clients.size
+  }
 }
 
 export const wsService = new WebSocketService()

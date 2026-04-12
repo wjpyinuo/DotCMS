@@ -8,7 +8,7 @@
  *   - 索引同步（启动时全量同步 + 运行时增量更新）
  *   - 优雅降级（MeiliSearch 不可用时回退 SQL LIKE）
  */
-import { AppError } from '../utils/errors'
+import { AppError, errorMessage } from '../utils/errors'
 import { logger } from '../utils/logger'
 
 const MEILI_URL = process.env.MEILI_URL || 'http://localhost:7700'
@@ -280,7 +280,9 @@ async function searchAll(params: SearchParams): Promise<SearchResult> {
   for (const result of results) {
     if (result.status === 'fulfilled') {
       const data = result.value as Record<string, unknown>
-      allHits.push(...(data.hits || []).map((h: Record<string, unknown>) => ({ ...h, _index: data.indexUid || 'unknown' })))
+      allHits.push(
+        ...(data.hits || []).map((h: Record<string, unknown>) => ({ ...h, _index: data.indexUid || 'unknown' })),
+      )
       totalHits += data.estimatedTotalHits || 0
       maxTime = Math.max(maxTime, data.processingTimeMs || 0)
     }

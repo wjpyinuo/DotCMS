@@ -3,6 +3,7 @@
  *
  * 自动拼接 API base URL，统一响应格式解包
  */
+/* eslint-disable no-undef */
 export function useApi<T = unknown>(path: string, opts?: Parameters<typeof useFetch<T>>[1]) {
   const config = useRuntimeConfig()
 

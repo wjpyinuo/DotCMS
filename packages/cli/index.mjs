@@ -15,7 +15,7 @@
  *   4. 可选初始化数据库
  */
 import { execSync } from 'node:child_process'
-import { existsSync, writeFileSync, readFileSync, copyFileSync } from 'node:fs'
+import { existsSync, writeFileSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { createInterface } from 'node:readline'
