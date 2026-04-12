@@ -68,3 +68,8 @@ export class AppError extends Error {
     return new AppError(500, message, ErrorCode.INTERNAL_ERROR)
   }
 }
+
+/** 安全提取错误消息，无需 `as Error` 断言 */
+export function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
