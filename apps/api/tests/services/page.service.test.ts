@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { PageService } from '../../src/services/domain/page.service'
 
 // Mock the repository
-vi.mock('../src/repositories/page.repository', () => ({
+vi.mock('../../src/repositories/page.repository', () => ({
   pageRepository: {
     findMany: vi.fn(),
     count: vi.fn(),
@@ -14,6 +14,11 @@ vi.mock('../src/repositories/page.repository', () => ({
     update: vi.fn(),
     delete: vi.fn(),
   },
+}))
+
+vi.mock('../../src/utils/sanitize', () => ({
+  sanitizeHtml: (s: string) => s,
+  sanitizeText: (s: string) => s,
 }))
 
 import { pageRepository } from '../../src/repositories/page.repository'

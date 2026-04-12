@@ -11,9 +11,9 @@ describe('AppError', () => {
     expect(err).toBeInstanceOf(AppError)
   })
 
-  it('默认 errorCode 为 UNKNOWN', () => {
+  it('默认 errorCode 为 INTERNAL_ERROR', () => {
     const err = new AppError(500, 'fail')
-    expect(err.errorCode).toBe('UNKNOWN')
+    expect(err.errorCode).toBe('INTERNAL_ERROR')
   })
 
   it('静态工厂: badRequest', () => {

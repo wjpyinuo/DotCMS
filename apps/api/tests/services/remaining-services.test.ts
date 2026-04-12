@@ -26,6 +26,7 @@ vi.mock('../../src/repositories/comment.repository', () => ({
   commentRepository: {
     findMany: vi.fn(),
     create: vi.fn(),
+    update: vi.fn(),
     approve: vi.fn(),
     delete: vi.fn(),
     count: vi.fn(),
@@ -43,14 +44,18 @@ vi.mock('../../src/repositories/member.repository', () => ({
   },
 }))
 
+vi.mock('../../src/utils/sanitize', () => ({
+  sanitizeText: (s: string) => s,
+}))
+
 import { dashboardService } from '../../src/services/domain/dashboard.service'
 import { roleService } from '../../src/services/domain/role.service'
 import { commentService } from '../../src/services/domain/comment.service'
 import { memberService } from '../../src/services/domain/member.service'
-import { dashboardRepository } from '../../../src/repositories/dashboard.repository'
-import { roleRepository } from '../../../src/repositories/role.repository'
-import { commentRepository } from '../../../src/repositories/comment.repository'
-import { memberRepository } from '../../../src/repositories/member.repository'
+import { dashboardRepository } from '../../src/repositories/dashboard.repository'
+import { roleRepository } from '../../src/repositories/role.repository'
+import { commentRepository } from '../../src/repositories/comment.repository'
+import { memberRepository } from '../../src/repositories/member.repository'
 
 describe('DashboardService', () => {
   beforeEach(() => vi.clearAllMocks())
@@ -102,22 +107,31 @@ describe('RoleService', () => {
 describe('CommentService', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('list 返回评论列表', async () => {
+  it('listByArticle 返回评论列表', async () => {
     vi.mocked(commentRepository.findMany).mockResolvedValue([{ id: '1', content: 'Great!' }] as any)
     vi.mocked(commentRepository.count).mockResolvedValue(1)
-    const result = await commentService.list({ page: 1, pageSize: 10 } as any)
+    const result = await commentService.listByArticle('art-1', 1, 10)
+    expect(result.items).toHaveLength(1)
+    expect(result.pagination.total).toBe(1)
+  })
+
+  it('listAll 返回全部评论', async () => {
+    vi.mocked(commentRepository.findMany).mockResolvedValue([{ id: '1' }] as any)
+    vi.mocked(commentRepository.count).mockResolvedValue(1)
+    const result = await commentService.listAll(1)
     expect(result.items).toHaveLength(1)
   })
 
   it('create 创建评论', async () => {
     vi.mocked(commentRepository.create).mockResolvedValue({ id: '1' } as any)
-    await commentService.create({ articleId: 'art-1', nickname: 'User', content: 'Nice!' } as any)
+    await commentService.create('user-1', { articleId: 'art-1', content: 'Nice!' })
     expect(commentRepository.create).toHaveBeenCalled()
   })
 
-  it('approve 审核评论', async () => {
-    await commentService.approve('1')
-    expect(commentRepository.approve).toHaveBeenCalledWith('1')
+  it('review 审核评论', async () => {
+    vi.mocked(commentRepository.update).mockResolvedValue({} as any)
+    await commentService.review('1', 1)
+    expect(commentRepository.update).toHaveBeenCalledWith('1', { status: 1 })
   })
 
   it('delete 删除评论', async () => {
@@ -132,14 +146,21 @@ describe('MemberService', () => {
   it('list 返回分页成员', async () => {
     vi.mocked(memberRepository.findMany).mockResolvedValue([{ id: '1', nickname: 'Member' }] as any)
     vi.mocked(memberRepository.count).mockResolvedValue(1)
-    const result = await memberService.list({ page: 1, pageSize: 10 })
+    const result = await memberService.list(1, 10)
     expect(result.items).toHaveLength(1)
+    expect(result.pagination.page).toBe(1)
   })
 
-  it('create 创建成员', async () => {
-    vi.mocked(memberRepository.create).mockResolvedValue({ id: '1' } as any)
-    await memberService.create({ nickname: 'New Member', email: 'new@test.com' } as any)
-    expect(memberRepository.create).toHaveBeenCalled()
+  it('getById 获取成员', async () => {
+    vi.mocked(memberRepository.findById).mockResolvedValue({ id: '1' } as any)
+    const member = await memberService.getById('1')
+    expect(member).toEqual({ id: '1' })
+  })
+
+  it('update 更新成员', async () => {
+    vi.mocked(memberRepository.update).mockResolvedValue({ id: '1', nickname: 'Updated' } as any)
+    await memberService.update('1', { nickname: 'Updated' })
+    expect(memberRepository.update).toHaveBeenCalledWith('1', { nickname: 'Updated' })
   })
 
   it('delete 删除成员', async () => {
