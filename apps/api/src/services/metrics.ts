@@ -37,7 +37,7 @@ export function recordRequest(method: string, path: string, status: number, dura
   httpRequestCounts.set(labelKey, (httpRequestCounts.get(labelKey) || 0) + 1)
 
   if (!httpRequestDurations.has(labelKey)) httpRequestDurations.set(labelKey, [])
-  httpRequestDurations.get(labelKey)!.push(durationMs)
+  httpRequestDurations.get(labelKey)?.push(durationMs)
 }
 
 /** 设置 Gauge 指标 */
