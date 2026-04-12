@@ -17,7 +17,8 @@
     "vue-router": "^5.0.4",
     "@pinia/nuxt": "^0.11.3",
     "pinia": "^3.0.4",
-    "dayjs": "^1.11.20"
+    "dayjs": "^1.11.20",
+    "dompurify": "^3.2.4"
   },
   "devDependencies": {
     "@nuxtjs/tailwindcss": "^6.14.0",
