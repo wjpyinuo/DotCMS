@@ -12,12 +12,13 @@
       </div>
     </header>
     <img v-if="article.cover" :src="article.cover" :alt="article.title" class="w-full rounded-xl mb-8" />
-    <div class="prose prose-lg max-w-none" v-html="article.content"></div>
+    <div class="prose prose-lg max-w-none" :innerHTML="safeHtml(article.content)"></div>
   </article>
   <div v-else class="max-w-4xl mx-auto px-4 py-24 text-center text-gray-500">文章不存在</div>
 </template>
 
-<script setup lang="ts">
+<script>
+import { useSafeHtml } from '~/composables/useSafeHtml' setup lang="ts">
 definePageMeta({ name: 'articles-detail' })
 
 const config = useRuntimeConfig()
