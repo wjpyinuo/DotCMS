@@ -47,7 +47,7 @@ export function captureException(err: Error, context?: Record<string, unknown>):
       if (context) Sentry.setContext('extra', context)
       Sentry.captureException(err)
     })
-  } catch {
-    // 静默失败
+  } catch (err) {
+    logger.debug("[Sentry] captureException 失败:", err)
   }
 }
