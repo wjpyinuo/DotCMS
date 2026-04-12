@@ -25,6 +25,19 @@ import { AppError } from '../utils/errors'
 import fs from 'node:fs'
 import path from 'node:path'
 
+// 动态 Prisma 模型访问（pluginSubmission 为可选扩展模型）
+type DynamicPrisma = typeof prisma & {
+  pluginSubmission?: {
+    findFirst(args: Record<string, unknown>): Promise<Record<string, unknown> | null>
+    findUnique(args: Record<string, unknown>): Promise<Record<string, unknown> | null>
+    findMany(args?: Record<string, unknown>): Promise<Record<string, unknown>[]>
+    create(args: Record<string, unknown>): Promise<Record<string, unknown>>
+    update(args: Record<string, unknown>): Promise<Record<string, unknown>>
+    delete(args: Record<string, unknown>): Promise<Record<string, unknown>>
+  }
+}
+const dynamicPrisma = prisma as DynamicPrisma
+
 // ===== 内置插件目录信息 =====
 
 const PLUGINS_DIR = path.resolve(process.cwd(), '..', '..', 'plugins')
@@ -308,10 +321,10 @@ export const pluginRegistryRoutes = new Hono()
     sourceCode: z.string().max(100_000).optional(),
   })), async (c) => {
     const body = c.req.valid('json')
-    const userId = c.get('userId' as never) as string | undefined
+    const userId = (c.get('userId') as string | undefined)
 
     // 检查 slug 是否已提交且未被拒绝
-    const existing = await (prisma as any).pluginSubmission?.findFirst({
+    const existing = await dynamicPrisma.pluginSubmission?.findFirst({
       where: { slug: body.slug, status: { not: 'rejected' } },
     })
     if (existing) throw AppError.conflict('该插件 slug 已有待审核的提交')
@@ -320,7 +333,7 @@ export const pluginRegistryRoutes = new Hono()
     const installed = await prisma.plugin.findFirst({ where: { slug: body.slug } })
     if (installed) throw AppError.conflict('该插件已安装，无需重复提交')
 
-    const submission = await (prisma as any).pluginSubmission.create({
+    const submission = await dynamicPrisma.pluginSubmission.create({
       data: {
         slug: body.slug,
         name: body.name,
@@ -344,7 +357,7 @@ export const pluginRegistryRoutes = new Hono()
     const where: Record<string, unknown> = {}
     if (status) where.status = status
 
-    const items = await (prisma as any).pluginSubmission.findMany({
+    const items = await dynamicPrisma.pluginSubmission.findMany({
       where,
       orderBy: { createdAt: 'desc' },
       take: 100,
@@ -360,13 +373,13 @@ export const pluginRegistryRoutes = new Hono()
     reviewNote: z.string().max(500).optional(),
   })), async (c) => {
     const { id, action, reviewNote } = c.req.valid('json')
-    const userId = c.get('userId' as never) as string | undefined
+    const userId = (c.get('userId') as string | undefined)
 
-    const submission = await (prisma as any).pluginSubmission.findUnique({ where: { id } })
+    const submission = await dynamicPrisma.pluginSubmission.findUnique({ where: { id } })
     if (!submission) throw AppError.notFound('提交记录不存在')
     if (submission.status !== 'pending') throw AppError.conflict('该提交已审核过')
 
-    await (prisma as any).pluginSubmission.update({
+    await dynamicPrisma.pluginSubmission.update({
       where: { id },
       data: {
         status: action === 'approve' ? 'approved' : 'rejected',
