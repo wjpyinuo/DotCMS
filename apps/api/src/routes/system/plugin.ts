@@ -1,8 +1,8 @@
-import { errorMessage } from '../../utils/errors'
 import { Hono } from 'hono'
 import { authGuard, requirePermission } from '../../middleware/auth'
 import { getLoadedPlugins } from '../../services/plugin-loader'
 import { logger } from '../../utils/logger'
+import { errorMessage } from '../../utils/errors'
 import { pluginRepository } from '../../repositories/plugin.repository'
 
 export const pluginRoutes = new Hono()
@@ -20,7 +20,11 @@ export const pluginRoutes = new Hono()
     return c.json({ code: 200, message: plugin.isActive ? '已禁用' : '已启用' })
   })
   .delete('/:id', authGuard, requirePermission('plugin:manage'), async (c) => {
-    try { await pluginRepository.deletePlugin(c.req.param('id')) } catch {}
+    try {
+      await pluginRepository.deletePlugin(c.req.param('id'))
+    } catch (err) {
+      logger.warn(`[Plugin] 删除失败: ${errorMessage(err)}`)
+    }
     return c.json({ code: 200, message: '已删除' })
   })
   .get('/webhooks', authGuard, requirePermission('plugin:manage'), async (c) => {
@@ -54,6 +58,6 @@ export const pluginRoutes = new Hono()
       })
       return c.json({ code: 200, message: `测试成功 (HTTP ${res.status})` })
     } catch (err: unknown) {
-      return c.json({ code: 500, message: `测试失败: ${errorMessage(err)}` }, 500)
+      return c.json({ code: 500, message: `测试失败: ${(err as Error).message}` }, 500)
     }
   })
