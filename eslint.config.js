@@ -219,6 +219,7 @@ export default [
       'vue/no-v-html': 'off',
       'vue/require-default-prop': 'off',
       '@typescript-eslint/no-unused-vars': 'off',
+      'no-unused-vars': 'off',
     },
   },
   // .mjs 脚本（Node.js 环境）
