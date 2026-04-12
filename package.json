@@ -23,6 +23,7 @@
     "admin:build": "pnpm --filter @dotcms/admin build",
     "generate:gql": "node scripts/generate-graphql-schema.mjs",
     "staging:verify": "bash scripts/staging-verify.sh",
+    "changelog": "bash scripts/generate-changelog.sh",
     "deps:check": "bash scripts/check-deps.sh",
     "trivy:local": "bash scripts/trivy-local.sh",
     "docker:build": "docker compose build",
