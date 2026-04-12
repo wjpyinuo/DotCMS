@@ -7,6 +7,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { zValidator } from '@hono/zod-validator'
+import { ulidSchema } from '@dotcms/shared/schemas'
 import { search, suggest, isSearchHealthy } from '../../services/search'
 import { searchRepository } from '../../repositories/search.repository'
 
@@ -15,7 +16,7 @@ const searchQuerySchema = z.object({
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   scope: z.enum(['all', 'articles', 'pages', 'products', 'categories']).default('all'),
-  categoryId: z.string().uuid().optional(),
+  categoryId: ulidSchema.optional(),
   sortBy: z.enum(['publishedAt:desc', 'publishedAt:asc', 'viewCount:desc', '_score:desc', 'price:asc', 'price:desc']).optional(),
 })
 

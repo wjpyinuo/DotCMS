@@ -3,6 +3,26 @@
  */
 import { z } from 'zod'
 
+// ========== ULID 校验 ==========
+
+/**
+ * ULID (Universally Unique Lexicographically Sortable Identifier)
+ * 格式：26 字符，Crockford Base32 编码（0-9A-HJKMNP-TV-Z）
+ *
+ * 项目使用 ULID 替代 UUID（见 uuid_to_ulid 迁移），
+ * 所有 ID 字段必须使用此 schema，禁止 z.string().uuid()。
+ */
+export const ulidSchema = z.string().regex(
+  /^[0-9A-HJKMNP-TV-Z]{26}$/,
+  'ID 格式无效（需要 26 字符的 ULID）',
+)
+
+/** 可选 ULID */
+export const optionalUlidSchema = ulidSchema.optional()
+
+/** 可为 null 的 ULID */
+export const nullableUlidSchema = ulidSchema.nullable().optional()
+
 // ========== 密码强度 ==========
 
 /**
@@ -43,14 +63,14 @@ export const createArticleSchema = z.object({
   excerpt: z.string().max(500).optional(),
   content: z.string().min(1),
   cover: z.string().url().optional().or(z.literal('')),
-  categoryId: z.string().uuid().optional(),
+  categoryId: ulidSchema.optional(),
   status: z.coerce.number().int().min(0).max(1).default(0),
   isTop: z.boolean().default(false),
   isRecommend: z.boolean().default(false),
   seoTitle: z.string().max(100).optional(),
   seoKeywords: z.string().max(200).optional(),
   seoDesc: z.string().max(500).optional(),
-  tagIds: z.array(z.string().uuid()).optional(),
+  tagIds: z.array(ulidSchema).optional(),
 })
 
 export const updateArticleSchema = createArticleSchema.partial()
@@ -58,7 +78,7 @@ export const updateArticleSchema = createArticleSchema.partial()
 export const articleQuerySchema = z.object({
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
-  categoryId: z.string().uuid().optional(),
+  categoryId: ulidSchema.optional(),
   status: z.coerce.number().int().min(0).max(1).optional(),
   keyword: z.string().max(100).optional(),
   sortBy: z.enum(['createdAt', 'viewCount', 'publishedAt']).default('createdAt'),
@@ -69,7 +89,7 @@ export const articleQuerySchema = z.object({
 export const createCategorySchema = z.object({
   name: z.string().min(1).max(50),
   slug: z.string().min(1).max(50).regex(/^[a-z0-9-]+$/).optional(),
-  parentId: z.string().uuid().nullable().optional(),
+  parentId: ulidSchema.nullable().optional(),
   type: z.enum(['article', 'product']).default('article'),
   cover: z.string().url().optional().or(z.literal('')),
   description: z.string().max(500).optional(),
@@ -92,6 +112,10 @@ export const paginationSchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 })
 
-export const uuidParamSchema = z.object({
-  id: z.string().uuid(),
+/** 通用 ID 路由参数（ULID） */
+export const idParamSchema = z.object({
+  id: ulidSchema,
 })
+
+/** @deprecated 请使用 idParamSchema */
+export const uuidParamSchema = idParamSchema

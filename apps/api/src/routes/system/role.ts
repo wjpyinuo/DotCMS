@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
+import { ulidSchema } from '@dotcms/shared/schemas'
 import { authGuard, requirePermission, invalidatePermCache } from '../middleware/auth'
 import { permissionRepository, roleRepository } from '../repositories/role.repository'
 
@@ -28,7 +29,7 @@ export const roleRoutes = new Hono()
   .post('/', authGuard, requirePermission('role:write'),
     zValidator('json', z.object({
       name: z.string().min(1), slug: z.string().min(1),
-      permissionIds: z.array(z.string().uuid()).default([]),
+      permissionIds: z.array(ulidSchema).default([]),
     })),
     async (c) => {
       const role = await roleRepository.create(c.req.valid('json'))

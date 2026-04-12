@@ -10,15 +10,16 @@ import { prisma } from '../utils/prisma-client'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { zValidator } from '@hono/zod-validator'
+import { ulidSchema } from '@dotcms/shared/schemas'
 import { authGuard, requirePermission } from '../middleware/auth'
 import { logger } from '../utils/logger'
 import { AppError } from '../utils/errors'
 import { fireAndForget } from '../utils/safe-async'
 import { indexArticle } from './search'
 
-const submitSchema = z.object({ articleId: z.string().uuid() })
+const submitSchema = z.object({ articleId: ulidSchema })
 const reviewSchema = z.object({
-  articleId: z.string().uuid(),
+  articleId: ulidSchema,
   action: z.enum(['approve', 'reject']),
   comment: z.string().max(500).optional(),
 })

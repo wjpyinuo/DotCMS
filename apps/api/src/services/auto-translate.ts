@@ -7,6 +7,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { zValidator } from '@hono/zod-validator'
+import { ulidSchema } from '@dotcms/shared/schemas'
 import { prisma } from '../utils/prisma-client'
 import { authGuard } from '../middleware/auth'
 import { logger } from '../utils/logger'
@@ -14,14 +15,14 @@ import { AppError } from '../utils/errors'
 
 const translateSchema = z.object({
   contentType: z.enum(['article', 'page']),
-  contentId: z.string().uuid(),
+  contentId: ulidSchema,
   targetLocale: z.string().min(2).max(10),
   fields: z.array(z.enum(['title', 'excerpt', 'content'])).default(['title', 'excerpt', 'content']),
 })
 
 const batchTranslateSchema = z.object({
   contentType: z.enum(['article', 'page']),
-  contentIds: z.array(z.string().uuid()).min(1).max(20),
+  contentIds: z.array(ulidSchema).min(1).max(20),
   targetLocale: z.string().min(2).max(10),
 })
 

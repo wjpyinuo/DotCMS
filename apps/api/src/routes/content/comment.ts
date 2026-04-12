@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
+import { ulidSchema } from '@dotcms/shared/schemas'
 import { authGuard, optionalAuth, requirePermission } from '../middleware/auth'
 import { getService } from '../../container-setup'
 const commentService = getService('commentService')
@@ -12,7 +13,7 @@ export const commentRoutes = new Hono()
     const result = await commentService.listByArticle(articleId, page)
     return c.json({ code: 200, data: result })
   })
-  .post('/', authGuard, zValidator('json', z.object({ articleId: z.string().uuid(), content: z.string().min(1).max(2000), parentId: z.string().uuid().optional() })),
+  .post('/', authGuard, zValidator('json', z.object({ articleId: ulidSchema, content: z.string().min(1).max(2000), parentId: ulidSchema.optional() })),
     async (c) => {
       const user = c.get('user')
       const body = c.req.valid('json')

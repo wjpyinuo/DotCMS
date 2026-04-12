@@ -12,6 +12,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { zValidator } from '@hono/zod-validator'
+import { ulidSchema } from '@dotcms/shared/schemas'
 import crypto from 'node:crypto'
 import { prisma } from '../utils/prisma-client'
 import { authGuard } from '../middleware/auth'
@@ -206,7 +207,7 @@ export const twoFactorRoutes = new Hono()
 // ===== 登录时 2FA 验证（供 auth 路由调用） =====
 
 const loginVerifySchema = z.object({
-  userId: z.string().uuid(),
+  userId: ulidSchema,
   token: z.string().length(6),
   deviceFingerprint: z.string().min(1),
 })

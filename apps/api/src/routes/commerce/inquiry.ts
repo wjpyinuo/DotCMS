@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
+import { ulidSchema } from '@dotcms/shared/schemas'
 import { authGuard, optionalAuth, requirePermission } from '../middleware/auth'
 import { getService } from '../../container-setup'
 const inquiryService = getService('inquiryService')
@@ -8,7 +9,7 @@ const inquiryService = getService('inquiryService')
 export const inquiryRoutes = new Hono()
   .post('/', optionalAuth, zValidator('json', z.object({
     name: z.string().min(1), phone: z.string().min(1), email: z.string().email().optional(),
-    company: z.string().optional(), content: z.string().min(1), articleId: z.string().uuid().optional(),
+    company: z.string().optional(), content: z.string().min(1), articleId: ulidSchema.optional(),
   })), async (c) => {
     const user = c.get('user')
     const body = c.req.valid('json')

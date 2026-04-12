@@ -5,7 +5,7 @@
  */
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
-import { createArticleSchema, updateArticleSchema, articleQuerySchema, uuidParamSchema } from '@dotcms/shared/schemas'
+import { createArticleSchema, updateArticleSchema, articleQuerySchema, idParamSchema, ulidSchema } from '@dotcms/shared/schemas'
 import { authGuard, optionalAuth, requirePermission } from '../../middleware/auth'
 import { getService } from '../../container-setup'
 import { cacheGuard } from '../../services/cache-guard'
@@ -15,9 +15,9 @@ import { z } from 'zod'
 
 // 批量操作 schema
 const batchSchema = z.object({
-  ids: z.array(z.string().uuid()).min(1),
+  ids: z.array(ulidSchema).min(1),
   action: z.enum(['publish', 'draft', 'delete', 'setCategory']),
-  value: z.string().uuid().optional(),
+  value: ulidSchema.optional(),
 })
 
 export const articleRoutes = new Hono()
@@ -33,7 +33,7 @@ export const articleRoutes = new Hono()
   })
 
   // ========== 文章详情（带缓存穿透防护） ==========
-  .get('/:id', optionalAuth, zValidator('param', uuidParamSchema), async (c) => {
+  .get('/:id', optionalAuth, zValidator('param', idParamSchema), async (c) => {
     const { id } = c.req.valid('param')
     const user = c.get('user')
 
@@ -70,7 +70,7 @@ export const articleRoutes = new Hono()
 
   // ========== 更新文章 ==========
   .put('/:id', authGuard, requirePermission('article:update'),
-    zValidator('param', uuidParamSchema),
+    zValidator('param', idParamSchema),
     zValidator('json', updateArticleSchema),
     async (c) => {
       const { id } = c.req.valid('param')
@@ -85,7 +85,7 @@ export const articleRoutes = new Hono()
 
   // ========== 删除文章（软删除） ==========
   .delete('/:id', authGuard, requirePermission('article:delete'),
-    zValidator('param', uuidParamSchema),
+    zValidator('param', idParamSchema),
     async (c) => {
       const { id } = c.req.valid('param')
       await articleService.softDelete(id)
@@ -98,7 +98,7 @@ export const articleRoutes = new Hono()
 
   // ========== 恢复已删除文章 ==========
   .post('/:id/restore', authGuard, requirePermission('article:update'),
-    zValidator('param', uuidParamSchema),
+    zValidator('param', idParamSchema),
     async (c) => {
       const { id } = c.req.valid('param')
       await articleService.restore(id)

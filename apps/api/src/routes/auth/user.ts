@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { authGuard, requirePermission, revokeAllUserTokens } from '../middleware/auth'
 import { AppError } from '../utils/errors'
 import { sanitizeText } from '../utils/sanitize'
-import { passwordSchema } from '@dotcms/shared/schemas'
+import { passwordSchema, ulidSchema } from '@dotcms/shared/schemas'
 import bcrypt from 'bcrypt'
 import { userRepository } from '../repositories/user.repository'
 
@@ -14,7 +14,7 @@ const createUserSchema = z.object({
   nickname: z.string().min(1).max(50),
   email: z.string().email().optional().or(z.literal('')),
   phone: z.string().max(20).optional().or(z.literal('')),
-  roleId: z.string().uuid(),
+  roleId: ulidSchema,
 })
 
 const updateUserSchema = z.object({
@@ -23,7 +23,7 @@ const updateUserSchema = z.object({
   phone: z.string().max(20).optional().or(z.literal('')),
   avatar: z.string().max(500).optional().or(z.literal('')),
   password: passwordSchema.optional(),
-  roleId: z.string().uuid().optional(),
+  roleId: ulidSchema.optional(),
   status: z.number().int().min(0).max(1).optional(),
 })
 

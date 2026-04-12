@@ -7,6 +7,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { zValidator } from '@hono/zod-validator'
+import { ulidSchema } from '@dotcms/shared/schemas'
 import { authGuard } from '../middleware/auth'
 import { AppError } from '../utils/errors'
 import { logger } from '../utils/logger'
@@ -14,7 +15,7 @@ import { translationRepository } from '../repositories/translation.repository'
 
 const upsertSchema = z.object({
   contentType: z.enum(['article', 'page']),
-  contentId: z.string().uuid(),
+  contentId: ulidSchema,
   locale: z.string().min(2).max(10),
   title: z.string().max(500).optional(),
   content: z.string().optional(),
@@ -23,7 +24,7 @@ const upsertSchema = z.object({
 
 const querySchema = z.object({
   contentType: z.enum(['article', 'page']),
-  contentId: z.string().uuid(),
+  contentId: ulidSchema,
 })
 
 export const translationRoutes = new Hono()
