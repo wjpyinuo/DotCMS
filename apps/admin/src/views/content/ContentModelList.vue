@@ -6,7 +6,7 @@
     </div>
 
     <!-- 模型列表 -->
-    <a-table :columns="columns" :data-source="models" :loading="loading" row-key="id" :pagination="false">
+    <a-table :columns="columns" :data-source="models" :loading="loading" row-key="id" :pagination="false" :scroll="{ x: 'max-content' }">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'fields'">
           <a-tag v-for="f in (record.fields || []).slice(0, 4)" :key="f.id" color="blue">{{ f.label }}</a-tag>

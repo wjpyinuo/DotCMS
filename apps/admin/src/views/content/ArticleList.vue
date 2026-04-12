@@ -5,11 +5,11 @@
       <a-button type="primary" @click="$router.push('/articles/create')">{{ t('article.create') }}</a-button>
     </div>
 
-    <div class="mb-4 flex gap-4">
+    <div class="mb-4 flex flex-wrap gap-4">
       <a-input-search
         v-model:value="keyword"
         :placeholder="t('article.search')"
-        style="width: 300px"
+        style="width: 100%; max-width: 300px"
         @search="fetchArticles"
         allow-clear
       />
@@ -25,7 +25,7 @@
       </a-select>
     </div>
 
-    <a-table
+    <a-table :scroll="{ x: 'max-content' }"
       :columns="columns"
       :data-source="articles"
       :loading="loading"

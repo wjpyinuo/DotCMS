@@ -60,7 +60,7 @@
     </a-row>
 
     <!-- 审计日志表 -->
-    <a-table
+    <a-table :scroll="{ x: 'max-content' }"
       :columns="columns"
       :data-source="logs"
       :loading="loading"

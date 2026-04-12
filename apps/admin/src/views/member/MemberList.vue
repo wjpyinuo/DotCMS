@@ -1,7 +1,7 @@
 <template>
   <div>
     <h2 class="text-2xl font-bold mb-6">{{ t('member.title') }}</h2>
-    <a-table :columns="columns" :data-source="members" :loading="loading" row-key="id">
+    <a-table :columns="columns" :data-source="members" :loading="loading" row-key="id" :scroll="{ x: 'max-content' }">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'status'">
           <a-tag :color="record.status === 1 ? 'green' : 'red'">

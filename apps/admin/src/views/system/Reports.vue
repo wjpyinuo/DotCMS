@@ -33,7 +33,7 @@
     <a-row :gutter="[16, 16]" class="mb-6">
       <a-col :span="12">
         <a-card :title="t('reports.contentTrend')">
-          <a-table :columns="trendColumns" :data-source="trendData" :pagination="false" size="small" :loading="loading">
+          <a-table :columns="trendColumns" :data-source="trendData" :pagination="false" size="small" :loading="loading" :scroll="{ x: 'max-content' }">
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'change'">
                 <span :style="{ color: record.change >= 0 ? '#52c41a' : '#ff4d4f' }">
@@ -46,7 +46,7 @@
       </a-col>
       <a-col :span="12">
         <a-card :title="t('reports.topArticles')">
-          <a-table :columns="topArticleColumns" :data-source="topArticles" :pagination="false" size="small" :loading="loading">
+          <a-table :columns="topArticleColumns" :data-source="topArticles" :pagination="false" size="small" :loading="loading" :scroll="{ x: 'max-content' }">
             <template #bodyCell="{ column, record, index }">
               <template v-if="column.key === 'rank'">
                 <a-tag :color="index < 3 ? 'gold' : 'default'">{{ index + 1 }}</a-tag>
@@ -71,7 +71,7 @@
       </a-col>
       <a-col :span="12">
         <a-card :title="t('reports.trafficSources')">
-          <a-table :columns="sourceColumns" :data-source="trafficSources" :pagination="false" size="small" :loading="loading">
+          <a-table :columns="sourceColumns" :data-source="trafficSources" :pagination="false" size="small" :loading="loading" :scroll="{ x: 'max-content' }">
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'percentage'">
                 <a-progress :percent="record.percentage" :show-info="true" size="small" />

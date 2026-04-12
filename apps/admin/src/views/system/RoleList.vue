@@ -4,7 +4,7 @@
       <h2 class="text-2xl font-bold">{{ t('role.title') }}</h2>
     </div>
 
-    <a-table :columns="columns" :data-source="roles" :loading="loading" row-key="id">
+    <a-table :columns="columns" :data-source="roles" :loading="loading" row-key="id" :scroll="{ x: 'max-content' }">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'permissions'">
           <a-tag v-for="p in parsePerms(record.permissions)" :key="p" size="small">{{ p }}</a-tag>

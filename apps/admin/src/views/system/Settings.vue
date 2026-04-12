@@ -95,7 +95,7 @@
         </a-descriptions>
 
         <h3 class="text-lg font-semibold mt-8 mb-4">{{ t('settings.cleanup') }}</h3>
-        <a-table :columns="cleanupColumns" :data-source="cleanupJobs" :pagination="false" size="small">
+        <a-table :columns="cleanupColumns" :data-source="cleanupJobs" :pagination="false" size="small" :scroll="{ x: 'max-content' }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'action'">
               <a-button size="small" type="link" @click="runCleanup(record.key)">{{ t('settings.execute') }}</a-button>

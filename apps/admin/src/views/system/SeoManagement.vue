@@ -39,7 +39,7 @@
             <PlusOutlined /> {{ t('seo.addRedirect') }}
           </a-button>
         </div>
-        <a-table
+        <a-table :scroll="{ x: 'max-content' }"
           :columns="redirectColumns"
           :data-source="redirects"
           :loading="redirectLoading"

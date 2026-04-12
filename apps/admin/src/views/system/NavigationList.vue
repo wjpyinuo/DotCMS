@@ -5,7 +5,7 @@
       <a-button type="primary" @click="showModal()">{{ t('navigation.create') }}</a-button>
     </div>
 
-    <a-table :columns="columns" :data-source="navigations" :loading="loading" row-key="id">
+    <a-table :columns="columns" :data-source="navigations" :loading="loading" row-key="id" :scroll="{ x: 'max-content' }">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'location'">
           <a-tag :color="record.location === 'header' ? 'blue' : 'green'">

@@ -38,7 +38,7 @@
     </div>
 
     <!-- 用户表格 -->
-    <a-table
+    <a-table :scroll="{ x: 'max-content' }"
       :columns="columns"
       :data-source="users"
       :loading="loading"

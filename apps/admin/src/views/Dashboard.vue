@@ -5,7 +5,7 @@
     <!-- 加载态：骨架屏 -->
     <template v-if="loading">
       <a-row :gutter="[16, 16]">
-        <a-col :span="6" v-for="i in 4" :key="i">
+        <a-col :xs="12" :sm="12" :md="6" v-for="i in 4" :key="i">
           <a-card><a-skeleton :paragraph="{ rows: 2 }" active /></a-card>
         </a-col>
       </a-row>
@@ -22,7 +22,7 @@
     <!-- 正常态 -->
     <template v-else>
       <a-row :gutter="[16, 16]">
-        <a-col :span="6" v-for="stat in stats" :key="stat.title">
+        <a-col :xs="12" :sm="12" :md="6" v-for="stat in stats" :key="stat.title">
           <a-card>
             <a-statistic :title="stat.title" :value="stat.value" :prefix="stat.prefix" />
           </a-card>
@@ -30,7 +30,7 @@
       </a-row>
 
       <a-card class="mt-6" :title="t('dashboard.recentPublish')">
-        <a-table :columns="columns" :data-source="articles" :pagination="false" size="small" :loading="articlesLoading">
+        <a-table :columns="columns" :data-source="articles" :pagination="false" size="small" :loading="articlesLoading" :scroll="{ x: 600 }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'status'">
               <a-tag :color="record.status === 1 ? 'green' : 'orange'">

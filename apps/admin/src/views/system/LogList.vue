@@ -16,7 +16,7 @@
       <a-range-picker v-model:value="filter.dateRange" @change="loadData" />
     </div>
 
-    <a-table
+    <a-table :scroll="{ x: 'max-content' }"
       :columns="columns"
       :data-source="logs"
       :loading="loading"

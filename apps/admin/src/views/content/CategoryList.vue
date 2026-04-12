@@ -4,7 +4,7 @@
       <h2 class="text-2xl font-bold">{{ t('category.title') }}</h2>
       <a-button type="primary" @click="showModal()">{{ t('category.create') }}</a-button>
     </div>
-    <a-table :columns="columns" :data-source="categories" :loading="loading" row-key="id" :pagination="false">
+    <a-table :columns="columns" :data-source="categories" :loading="loading" row-key="id" :pagination="false" :scroll="{ x: 'max-content' }">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'action'">
           <a-space>
