@@ -28,6 +28,9 @@ if [ ! -f .env ]; then
 
   sed -i "s|DATABASE_URL=.*|DATABASE_URL=\"mysql://dotcms:${MYSQL_PW}@db:3306/cms?charset=utf8mb4\"|" .env
   sed -i "s|^MYSQL_PASSWORD=.*|MYSQL_PASSWORD=${MYSQL_PW}|" .env
+  # 同步 MYSQL_ROOT_PASSWORD（Docker secrets 优先，但本地开发也需要）
+  MYSQL_ROOT_PW=$(cat secrets/mysql_root_password.txt)
+  sed -i "s|^MYSQL_ROOT_PASSWORD=.*|MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PW}|" .env
   sed -i "s|^REDIS_PASSWORD=.*|REDIS_PASSWORD=${REDIS_PW}|" .env
   sed -i "s|^REDIS_URL=.*|REDIS_URL=redis://:${REDIS_PW}@redis:6379/0|" .env
   sed -i "s|^JWT_SECRET=.*|JWT_SECRET=${JWT_SC}|" .env
