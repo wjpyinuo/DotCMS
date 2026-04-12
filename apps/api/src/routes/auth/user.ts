@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '../../config/constants'
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
@@ -31,9 +32,9 @@ export const userRoutes = new Hono()
   .get('/', authGuard, requirePermission('user:read'), async (c) => {
     const page = Number(c.req.query('page') ?? 1)
     const keyword = c.req.query('keyword')
-    const items = await userRepository.findMany({ keyword, page, pageSize: 20 })
+    const items = await userRepository.findMany({ keyword, page, pageSize: DEFAULT_PAGE_SIZE })
     const total = await userRepository.count(keyword ? { OR: [{ username: { contains: keyword } }, { nickname: { contains: keyword } }] } : {})
-    return c.json({ code: 200, data: { items, pagination: { page, pageSize: 20, total, totalPages: Math.ceil(total / 20) } } })
+    return c.json({ code: 200, data: { items, pagination: { page, pageSize: DEFAULT_PAGE_SIZE, total, totalPages: Math.ceil(total / DEFAULT_PAGE_SIZE) } } })
   })
 
   .post('/', authGuard, requirePermission('user:create'), zValidator('json', createUserSchema), async (c) => {
