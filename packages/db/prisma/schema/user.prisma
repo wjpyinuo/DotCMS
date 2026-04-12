@@ -36,9 +36,10 @@ model User {
 model Role {
   tenantId    String    @default("") @db.VarChar(26)
   tenant      Tenant?   @relation(fields: [tenantId], references: [id])
+  siteId      String    @default("default") @db.VarChar(50)
   id          String   @id @db.VarChar(26)
-  name        String   @unique @db.VarChar(50)
-  slug        String   @unique @db.VarChar(50)
+  name        String   @db.VarChar(50)
+  slug        String   @db.VarChar(50)
   isSystem    Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -46,8 +47,11 @@ model Role {
   users           User[]
   rolePermissions RolePermission[]
 
+  @@unique([name, tenantId, siteId])
+  @@unique([slug, tenantId, siteId])
   @@map("roles")
   @@index([tenantId])
+  @@index([siteId])
 }
 
 /// 权限定义（S4: RBAC 关系表）

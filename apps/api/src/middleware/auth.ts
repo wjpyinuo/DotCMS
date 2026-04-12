@@ -237,8 +237,9 @@ export function clearPermCache() {
   permCache.clear()
 }
 
-async function getCachedPermissions(roleId: string): Promise<CachedPerms> {
-  const cached = permCache.get(roleId)
+async function getCachedPermissions(roleId: string, siteId?: string): Promise<CachedPerms> {
+  const cacheKey = siteId ? `${roleId}:${siteId}` : roleId
+  const cached = permCache.get(cacheKey)
   if (cached && Date.now() < cached.expires) return cached
 
   if (permCache.size >= PERM_CACHE_MAX) {
@@ -246,17 +247,29 @@ async function getCachedPermissions(roleId: string): Promise<CachedPerms> {
     permCache.delete(oldest)
   }
 
-  const role = await prisma.role.findFirst({ where: { id: roleId } })
+  // 查找角色：优先站点级角色，降级到全局角色
+  let role = await prisma.role.findFirst({ where: { id: roleId } })
   if (!role) throw AppError.forbidden('角色不存在')
 
+  // 如果指定了站点且不是默认站点，尝试查找站点级同名角色
+  if (siteId && siteId !== 'default' && role.siteId === 'default') {
+    const siteRole = await prisma.role.findFirst({
+      where: { slug: role.slug, tenantId: role.tenantId, siteId },
+    })
+    if (siteRole) {
+      role = siteRole
+    }
+    // 无站点级角色 → 降级使用全局角色
+  }
+
   const rolePerms = await prisma.rolePermission.findMany({
-    where: { roleId },
+    where: { roleId: role.id },
     include: { permission: { select: { resource: true, action: true } } },
   })
   const permissions = rolePerms.map((rp) => `${rp.permission.resource}:${rp.permission.action}`)
 
   const entry: CachedPerms = { permissions, isSystem: role.isSystem, expires: Date.now() + PERM_TTL }
-  permCache.set(roleId, entry)
+  permCache.set(cacheKey, entry)
   return entry
 }
 
@@ -264,7 +277,9 @@ export function requirePermission(...permissions: string[]) {
   return async (c: Context, next: Next) => {
     const user = c.get('user')
     if (!user) throw AppError.unauthorized()
-    const { permissions: userPerms, isSystem } = await getCachedPermissions(user.roleId)
+    // 站点级权限：优先查找当前站点的角色，降级到全局角色
+    const siteId = c.get('siteId') || 'default'
+    const { permissions: userPerms, isSystem } = await getCachedPermissions(user.roleId, siteId)
     if (isSystem) return next()
     const hasPermission = permissions.some((p) => userPerms.includes(p) || userPerms.includes('*'))
     if (!hasPermission) throw AppError.forbidden()
