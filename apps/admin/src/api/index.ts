@@ -32,7 +32,7 @@ async function getCsrfToken(): Promise<string> {
   csrfFetching = api
     .get('/csrf-token')
     .then((res) => {
-      csrfToken = (res as Record<string, unknown>).token || ''
+      csrfToken = res as { token?: string }.token || ''
       csrfFetching = null
       return csrfToken
     })
@@ -76,9 +76,7 @@ api.interceptors.response.use(
     const body = res.data
     if (body && typeof body === 'object' && 'code' in body) {
       if (body.code >= 200 && body.code < 300) return body.data ?? body
-      const err = new Error(body.message || 'Request failed') as Error & { code?: number }
-      err.code = body.code
-      err.response = res
+      const err = Object.assign(new Error(body.message || 'Request failed'), { code: body.code, response: res })
       return Promise.reject(err)
     }
     return body
