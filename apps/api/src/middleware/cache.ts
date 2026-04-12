@@ -97,8 +97,14 @@ const CACHE_POLICIES: Array<{ prefix: string; policy: CachePolicy }> = [
 
   // —— 私有内容（含用户数据，禁止 CDN 缓存） ——
   // —— 不可变资源（带 hash 的静态文件） ——
-  { prefix: "/assets", policy: { visibility: "public", maxAge: 31536000, sMaxAge: 31536000, tags: ["static"] } as CachePolicy },
-  { prefix: "/favicon", policy: { visibility: "public", maxAge: 86400, sMaxAge: 604800, tags: ["static"] } as CachePolicy },
+  {
+    prefix: '/assets',
+    policy: { visibility: 'public', maxAge: 31536000, sMaxAge: 31536000, tags: ['static'] } as CachePolicy,
+  },
+  {
+    prefix: '/favicon',
+    policy: { visibility: 'public', maxAge: 86400, sMaxAge: 604800, tags: ['static'] } as CachePolicy,
+  },
   { prefix: '/api/v1/auth', policy: NO_CACHE },
   { prefix: '/api/v1/member', policy: NO_CACHE },
   { prefix: '/api/v1/dashboard', policy: NO_CACHE },
@@ -162,6 +168,7 @@ function buildCacheControl(policy: CachePolicy, hasAuth: boolean): string {
       ]
         .filter(Boolean)
         .join(', ')
+  }
 }
 
 /**

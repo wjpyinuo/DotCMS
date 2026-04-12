@@ -41,6 +41,13 @@ import { tenantMiddleware, createTenantPrismaMiddleware } from './middleware/ten
 import { siteMiddleware, createSitePrismaMiddleware } from './services/multi-site'
 import { featureFlagMiddleware } from './services/feature-flags'
 
+// 请求作用域类型声明
+declare module 'hono' {
+  interface ContextVariableMap {
+    scope: ReturnType<typeof createRequestScope>
+  }
+}
+
 // ====== 服务 ======
 import { validateEnv } from './config/env'
 import { loadSecrets } from './config/secrets'
