@@ -36,7 +36,6 @@ Thumbs.db
 # Database backups
 backup/
 
-node-compile-cache/
 # Secrets (keep README, ignore actual files)
 secrets/*.txt
 
