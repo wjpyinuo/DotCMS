@@ -156,75 +156,10 @@
     </a-modal>
 
     <!-- 提交插件弹窗 -->
-    <a-modal v-model:open="submitVisible" :title="t('pluginMarket.submitTitle')" width="640px" @ok="handleSubmit" :confirm-loading="submitting">
-      <a-form :model="submitForm" layout="vertical">
-        <a-form-item :label="t('pluginMarket.slug')" required>
-          <a-input v-model:value="submitForm.slug" placeholder="my-plugin" :maxlength="50" />
-        </a-form-item>
-        <a-form-item :label="t('pluginMarket.pluginName')" required>
-          <a-input v-model:value="submitForm.name" :maxlength="100" />
-        </a-form-item>
-        <a-row :gutter="16">
-          <a-col :span="12">
-            <a-form-item :label="t('pluginMarket.version')" required>
-              <a-input v-model:value="submitForm.version" placeholder="1.0.0" />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item :label="t('pluginMarket.author')" required>
-              <a-input v-model:value="submitForm.author" :maxlength="100" />
-            </a-form-item>
-          </a-col>
-        </a-row>
-        <a-form-item :label="t('pluginMarket.description')" required>
-          <a-textarea v-model:value="submitForm.description" :rows="3" :maxlength="500" show-count />
-        </a-form-item>
-        <a-row :gutter="16">
-          <a-col :span="12">
-            <a-form-item :label="t('pluginMarket.homepage')">
-              <a-input v-model:value="submitForm.homepage" placeholder="https://..." />
-            </a-form-item>
-          </a-col>
-          <a-col :span="12">
-            <a-form-item :label="t('pluginMarket.repoUrl')">
-              <a-input v-model:value="submitForm.repoUrl" placeholder="https://github.com/..." />
-            </a-form-item>
-          </a-col>
-        </a-row>
-        <a-form-item :label="t('pluginMarket.sourceCode')">
-          <a-textarea v-model:value="submitForm.sourceCode" :rows="6" placeholder="export default { install(ctx) { ... } }" />
-        </a-form-item>
-      </a-form>
-    </a-modal>
+    <PluginSubmitModal ref="submitModalRef" />
 
     <!-- 审核弹窗 -->
-    <a-modal v-model:open="reviewVisible" :title="t('pluginMarket.reviewTitle')" width="900px" :footer="null">
-      <a-table
-        :columns="reviewColumns"
-        :data-source="submissions"
-        :loading="reviewLoading"
-        size="small"
-        :pagination="{ pageSize: 10 }"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'status'">
-            <a-tag :color="record.status === 'pending' ? 'orange' : record.status === 'approved' ? 'green' : 'red'">
-              {{ t(`pluginMarket.submission_${record.status}`) }}
-            </a-tag>
-          </template>
-          <template v-if="column.key === 'action' && record.status === 'pending'">
-            <a-space>
-              <a-popconfirm :title="t('pluginMarket.approveConfirm')" @confirm="reviewSubmission(record.id, 'approve')">
-                <a-button size="small" type="primary">{{ t('pluginMarket.approve') }}</a-button>
-              </a-popconfirm>
-              <a-popconfirm :title="t('pluginMarket.rejectConfirm')" @confirm="reviewSubmission(record.id, 'reject')">
-                <a-button size="small" danger>{{ t('pluginMarket.reject') }}</a-button>
-              </a-popconfirm>
-            </a-space>
-          </template>
-        </template>
-      </a-table>
-    </a-modal>
+    <PluginReviewModal ref="reviewModalRef" @refreshed="fetchPlugins" />
   </div>
 </template>
 
@@ -234,6 +169,8 @@ import { message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { SafetyOutlined } from '@ant-design/icons-vue'
 import api from '@/api'
+import PluginSubmitModal from './PluginSubmitModal.vue'
+import PluginReviewModal from './PluginReviewModal.vue'
 import type { TablePagination, TableSorter, TableChangeParams, BaseRecord, ApiResponse } from '../../types/antd'
 
 const { t } = useI18n()
@@ -353,74 +290,16 @@ async function showSandboxAudit() {
   finally { auditLoading.value = false }
 }
 
-// ─── 提交插件 ───
-const submitVisible = ref(false)
-const submitting = ref(false)
-const submitForm = ref({
-  slug: '',
-  name: '',
-  version: '1.0.0',
-  description: '',
-  author: '',
-  homepage: '',
-  repoUrl: '',
-  sourceCode: '',
-})
+// ─── 提交/审核（子组件）───
+const submitModalRef = ref<InstanceType<typeof PluginSubmitModal>>()
+const reviewModalRef = ref<InstanceType<typeof PluginReviewModal>>()
 
 function showSubmitModal() {
-  submitForm.value = { slug: '', name: '', version: '1.0.0', description: '', author: '', homepage: '', repoUrl: '', sourceCode: '' }
-  submitVisible.value = true
+  submitModalRef.value?.open()
 }
 
-async function handleSubmit() {
-  const f = submitForm.value
-  if (!f.slug || !f.name || !f.version || !f.description || !f.author) {
-    message.warning(t('pluginMarket.fillRequired'))
-    return
-  }
-  submitting.value = true
-  try {
-    await api.post('/plugin-registry/submit', f)
-    message.success(t('pluginMarket.submitSuccess'))
-    submitVisible.value = false
-  } catch (e: unknown) {
-    message.error(((e as any)?.response?.data?.message || (e as Error)?.message) || t('pluginMarket.submitFailed'))
-  } finally { submitting.value = false }
-}
-
-// ─── 审核 ───
-const reviewVisible = ref(false)
-const reviewLoading = ref(false)
-const submissions = ref<any[]>([])
-const reviewColumns = [
-  { title: 'Slug', dataIndex: 'slug', key: 'slug', width: 120 },
-  { title: 'Name', dataIndex: 'name', key: 'name', width: 120 },
-  { title: 'Version', dataIndex: 'version', key: 'version', width: 80 },
-  { title: 'Author', dataIndex: 'author', key: 'author', width: 100 },
-  { title: 'Status', dataIndex: 'status', key: 'status', width: 90 },
-  { title: 'Submitted', dataIndex: 'createdAt', key: 'createdAt', width: 160 },
-  { title: 'Action', key: 'action', width: 160 },
-]
-
-async function showReviewModal() {
-  reviewVisible.value = true
-  reviewLoading.value = true
-  try {
-    const res = await api.get('/plugin-registry/submissions')
-    submissions.value = res.data?.items || res.items || []
-  } catch { message.error(t('pluginMarket.loadFailed')) }
-  finally { reviewLoading.value = false }
-}
-
-async function reviewSubmission(id: string, action: 'approve' | 'reject') {
-  try {
-    await api.post('/plugin-registry/review', { id, action })
-    message.success(action === 'approve' ? t('pluginMarket.approved') : t('pluginMarket.rejected'))
-    await showReviewModal()
-    await fetchPlugins()
-  } catch (e: unknown) {
-    message.error(((e as any)?.response?.data?.message || (e as Error)?.message) || t('pluginMarket.reviewFailed'))
-  }
+function showReviewModal() {
+  reviewModalRef.value?.open()
 }
 
 onMounted(fetchPlugins)
