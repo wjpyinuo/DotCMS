@@ -52,10 +52,16 @@ export async function siteMiddleware(c: Context, next: Next) {
     const host = c.req.header('host') || ''
     const subdomain = host.split('.')[0]
     if (subdomain && subdomain !== 'www' && subdomain !== 'api' && subdomain !== 'admin') {
-      // 查询子域名对应的站点
+      // 查询子域名对应的站点（兼容 site:domain: 和 site:subdomain: 两种 key）
       try {
         const site = await prisma.systemConfig.findFirst({
-          where: { key: `site:subdomain:${subdomain}`, group: 'sites' },
+          where: {
+            group: 'sites',
+            OR: [
+              { key: `site:subdomain:${subdomain}` },
+              { key: `site:domain:${host}` },
+            ],
+          },
         })
         if (site) siteId = site.value
       } catch { /* ignore */ }
@@ -205,7 +211,7 @@ export const siteRoutes = new Hono()
       },
     })
 
-    // 如果有子域名，创建子域名映射
+    // 如果有域名，创建域名映射 + 子域名映射
     if (body.domain) {
       await prisma.systemConfig.create({
         data: {
@@ -214,6 +220,17 @@ export const siteRoutes = new Hono()
           group: 'sites',
         },
       })
+      // 子域名映射（blog.example.com → blog）
+      const subdomain = body.domain.split('.')[0]
+      if (subdomain) {
+        await prisma.systemConfig.create({
+          data: {
+            key: `site:subdomain:${subdomain}`,
+            value: body.slug,
+            group: 'sites',
+          },
+        })
+      }
     }
 
     logger.info(`[MultiSite] 创建站点: ${body.name} (${body.slug})`)
