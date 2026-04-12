@@ -12,8 +12,8 @@
     </div>
   </div>
 </template>
-<script>
-import { useSafeHtml } from '~/composables/useSafeHtml' setup lang="ts">
+<script setup lang="ts">
+import { useSafeHtml } from '~/composables/useSafeHtml'
 import { useI18n } from 'vue-i18n'
 import type { BlockData, HtmlBlockData, InputChangeEvent } from './types'
 defineProps<{ data: BlockData<HtmlBlockData> }>()
