@@ -1,6 +1,6 @@
 # Introduction
 
-DotCMS V4 is an enterprise-grade content management system built with full-stack TypeScript.
+DotCMS V3 is an enterprise-grade content management system built with full-stack TypeScript.
 
 ## Tech Stack
 
