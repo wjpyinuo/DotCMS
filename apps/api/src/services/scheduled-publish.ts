@@ -1,3 +1,4 @@
+import { errorMessage } from './utils/errors'
 /**
  * 定时发布服务
  *
@@ -62,7 +63,7 @@ export function startScheduledPublish(): void {
         }
       }
     } catch (err: unknown) {
-      logger.error('[Scheduler] 定时发布检查失败:', (err as Error).message)
+      logger.error('[Scheduler] 定时发布检查失败:', errorMessage(err))
     }
   }, INTERVAL_MS)
 
