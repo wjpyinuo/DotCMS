@@ -1,3 +1,4 @@
+import { errorMessage } from '../../utils/errors'
 /**
  * 审计日志中间件 — 自动记录敏感操作
  *
@@ -63,7 +64,7 @@ export async function auditLog(c: Context, next: Next) {
     })
   } catch (err) {
     // 审计失败不影响业务
-    logger.error(`[Audit] 写入失败: ${(err as Error).message}`)
+    logger.error(`[Audit] 写入失败: ${errorMessage(err)}`)
   }
 }
 
@@ -76,6 +77,6 @@ export async function logAudit(userId: string, module: string, action: string, d
       data: { userId, module, action, detail, ip: ip || 'unknown' },
     })
   } catch (err) {
-    logger.error(`[Audit] 手动写入失败: ${(err as Error).message}`)
+    logger.error(`[Audit] 手动写入失败: ${errorMessage(err)}`)
   }
 }
