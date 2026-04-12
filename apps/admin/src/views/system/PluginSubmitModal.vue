@@ -46,6 +46,7 @@ import { ref, reactive } from 'vue'
 import { message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import api from '@/api'
+import { errorMessage } from '@/utils/error'
 
 const { t } = useI18n()
 
@@ -78,7 +79,7 @@ async function handleSubmit() {
     message.success(t('pluginMarket.submitSuccess'))
     visible.value = false
   } catch (e: unknown) {
-    message.error(((e as Record<string, unknown>)?.response as Record<string, unknown>)?.data?.message as string || (e as Error)?.message || t('pluginMarket.submitFailed'))
+    message.error(errorMessage(e) || t('pluginMarket.submitFailed'))
   } finally { submitting.value = false }
 }
 
