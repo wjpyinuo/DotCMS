@@ -8,11 +8,12 @@
       @change="(e: InputChangeEvent) => emit('update', { code: e.target.value })"
     />
     <div v-if="data.data.code" class="mt-2 p-3 bg-gray-50 rounded text-xs text-gray-500">
-      <div v-html="data.data.code" />
+      <div :innerHTML="safeHtml(data.data.code)" />
     </div>
   </div>
 </template>
-<script setup lang="ts">
+<script>
+import { useSafeHtml } from '~/composables/useSafeHtml' setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import type { BlockData, HtmlBlockData, InputChangeEvent } from './types'
 defineProps<{ data: BlockData<HtmlBlockData> }>()
