@@ -1,3 +1,4 @@
+import { errorMessage } from '../../utils/errors'
 import { Hono } from 'hono'
 import { authGuard, requirePermission } from '../../middleware/auth'
 import { getLoadedPlugins } from '../../services/plugin-loader'
@@ -53,6 +54,6 @@ export const pluginRoutes = new Hono()
       })
       return c.json({ code: 200, message: `测试成功 (HTTP ${res.status})` })
     } catch (err: unknown) {
-      return c.json({ code: 500, message: `测试失败: ${(err as Error).message}` }, 500)
+      return c.json({ code: 500, message: `测试失败: ${errorMessage(err)}` }, 500)
     }
   })
