@@ -1,5 +1,9 @@
 <template>
   <a-config-provider :theme="antdTheme">
+    <!-- Skip to content link for keyboard users -->
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-[9999] focus:bg-blue-600 focus:text-white focus:px-4 focus:py-2 focus:rounded">
+      {{ t('layout.skipToContent') }}
+    </a>
     <a-layout class="min-h-screen" :class="{ dark: isDark }">
       <!-- 桌面端侧边栏 -->
       <a-layout-sider
@@ -10,6 +14,8 @@
         theme="dark"
         :width="220"
         breakpoint="lg"
+        role="navigation"
+        :aria-label="t('layout.sidebar')"
       >
         <div class="h-16 flex items-center justify-center text-white text-lg font-bold">
           {{ collapsed ? 'D' : 'DotCMS' }}
@@ -37,22 +43,22 @@
         <a-layout-header :class="isDark ? 'bg-gray-900' : 'bg-white'" class="px-4 md:px-6 flex items-center justify-between shadow-sm" style="height:64px;line-height:64px">
           <div class="flex items-center gap-3">
             <!-- 移动端汉堡按钮 -->
-            <a-button v-if="isMobile" type="text" @click="drawerOpen = true" class="!text-lg">
+            <a-button v-if="isMobile" type="text" @click="drawerOpen = true" class="!text-lg" :aria-label="t('layout.openMenu')">
               ☰
             </a-button>
             <!-- 桌面端折叠按钮 -->
             <template v-else>
-              <MenuUnfoldOutlined v-if="collapsed" class="text-lg cursor-pointer" @click="collapsed = false" />
-              <MenuFoldOutlined v-else class="text-lg cursor-pointer" @click="collapsed = true" />
+              <MenuUnfoldOutlined v-if="collapsed" class="text-lg cursor-pointer" @click="collapsed = false" role="button" :aria-label="t('layout.expandSidebar')" tabindex="0" @keydown.enter="collapsed = false" />
+              <MenuFoldOutlined v-else class="text-lg cursor-pointer" @click="collapsed = true" role="button" :aria-label="t('layout.collapseSidebar')" tabindex="0" @keydown.enter="collapsed = true" />
             </template>
           </div>
           <div class="flex items-center gap-2 md:gap-4">
             <a-tooltip :title="isDark ? t('layout.toggleLight') : t('layout.toggleDark')">
-              <a-button type="text" @click="toggleDark" class="!text-lg">
+              <a-button type="text" @click="toggleDark" class="!text-lg" :aria-label="isDark ? t('layout.toggleLight') : t('layout.toggleDark')">
                 {{ isDark ? '☀️' : '🌙' }}
               </a-button>
             </a-tooltip>
-            <a-dropdown>
+            <a-dropdown :aria-label="t('layout.userMenu')">
               <a-space class="cursor-pointer">
                 <a-avatar :src="authStore.user?.avatar" size="small">
                   {{ authStore.user?.nickname?.[0] || 'A' }}
@@ -71,7 +77,7 @@
         </a-layout-header>
 
         <!-- 内容区 -->
-        <a-layout-content class="m-2 md:m-6 p-3 md:p-6 rounded-lg min-h-[280px]" :class="isDark ? 'bg-gray-800 text-gray-100' : 'bg-white'">
+        <a-layout-content id="main-content" class="m-2 md:m-6 p-3 md:p-6 rounded-lg min-h-[280px]" :class="isDark ? 'bg-gray-800 text-gray-100' : 'bg-white'" role="main" :aria-label="t('layout.mainContent')">
           <ErrorBoundary>
             <Suspense v-if="enableSuspense">
               <template #fallback>
@@ -202,19 +208,5 @@ function handleLogout() {
 @media (max-width: 767px) {
   .ant-table { font-size: 13px; }
   .ant-table-cell { padding: 8px 4px !important; }
-}
-
-/* 路由过渡动画 */
-.fade-slide-enter-active,
-.fade-slide-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
-}
-.fade-slide-enter-from {
-  opacity: 0;
-  transform: translateY(6px);
-}
-.fade-slide-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
 }
 </style>
