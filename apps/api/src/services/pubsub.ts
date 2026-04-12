@@ -124,7 +124,7 @@ class RedisPubSub {
         }
       }
     }
-    this.handlers.get(channel)!.add(handler)
+    this.handlers.get(channel)?.add(handler)
   }
 
   /**
