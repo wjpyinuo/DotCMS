@@ -78,7 +78,7 @@ async function loadData() {
   }
 }
 
-function handleTableChange(p: unknown) {
+function handleTableChange(params: { current: number; pageSize: number }) {
   pagination.current = params.current
   pagination.pageSize = params.pageSize
   loadData()
