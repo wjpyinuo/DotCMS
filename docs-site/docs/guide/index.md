@@ -1,6 +1,6 @@
 # 简介
 
-DotCMS V4 是一个企业级智能建站系统，基于全栈 TypeScript 构建。
+DotCMS V3 是一个企业级智能建站系统，基于全栈 TypeScript 构建。
 
 ## 技术栈
 
