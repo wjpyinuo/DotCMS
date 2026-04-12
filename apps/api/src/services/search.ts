@@ -118,7 +118,7 @@ const INDEX_CONFIGS: IndexConfig[] = [
 export async function initSearchIndex(): Promise<void> {
   try {
     const indexes = await meiliFetch('/indexes?limit=100')
-    const existingUids = new Set((indexes.results || []).map((i: any) => i.uid))
+    const existingUids = new Set((indexes.results || []).map((i: Record<string, unknown>) => i.uid))
 
     for (const config of INDEX_CONFIGS) {
       // 创建索引（如果不存在）
@@ -177,7 +177,7 @@ interface SearchParams {
 }
 
 interface SearchResult {
-  hits: any[]
+  hits: Record<string, unknown>[]
   totalHits: number
   totalPages: number
   currentPage: number
@@ -273,14 +273,14 @@ async function searchAll(params: SearchParams): Promise<SearchResult> {
   )
 
   // 合并所有索引的结果
-  const allHits: any[] = []
+  const allHits: Record<string, unknown>[] = []
   let totalHits = 0
   let maxTime = 0
 
   for (const result of results) {
     if (result.status === 'fulfilled') {
       const data = result.value as Record<string, unknown>
-      allHits.push(...(data.hits || []).map((h: any) => ({ ...h, _index: data.indexUid || 'unknown' })))
+      allHits.push(...(data.hits || []).map((h: Record<string, unknown>) => ({ ...h, _index: data.indexUid || 'unknown' })))
       totalHits += data.estimatedTotalHits || 0
       maxTime = Math.max(maxTime, data.processingTimeMs || 0)
     }

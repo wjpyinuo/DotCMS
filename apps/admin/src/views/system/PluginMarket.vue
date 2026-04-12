@@ -316,7 +316,7 @@ async function installPlugin(slug: string) {
     message.success(t('pluginMarket.installSuccess'))
     await fetchPlugins()
   } catch (e: Error) {
-    message.error(e?.response?.data?.message || t('pluginMarket.installFailed'))
+    message.error(((e as any)?.response?.data?.message || (e as Error)?.message) || t('pluginMarket.installFailed'))
   } finally { installing.value = '' }
 }
 
@@ -383,8 +383,8 @@ async function handleSubmit() {
     await api.post('/plugin-registry/submit', f)
     message.success(t('pluginMarket.submitSuccess'))
     submitVisible.value = false
-  } catch (e: any) {
-    message.error(e?.response?.data?.message || t('pluginMarket.submitFailed'))
+  } catch (e: unknown) {
+    message.error(((e as any)?.response?.data?.message || (e as Error)?.message) || t('pluginMarket.submitFailed'))
   } finally { submitting.value = false }
 }
 
@@ -418,8 +418,8 @@ async function reviewSubmission(id: string, action: 'approve' | 'reject') {
     message.success(action === 'approve' ? t('pluginMarket.approved') : t('pluginMarket.rejected'))
     await showReviewModal()
     await fetchPlugins()
-  } catch (e: any) {
-    message.error(e?.response?.data?.message || t('pluginMarket.reviewFailed'))
+  } catch (e: unknown) {
+    message.error(((e as any)?.response?.data?.message || (e as Error)?.message) || t('pluginMarket.reviewFailed'))
   }
 }
 

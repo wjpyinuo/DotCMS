@@ -341,7 +341,7 @@ export const pluginRegistryRoutes = new Hono()
   // 查询提交列表（管理员）
   .get('/submissions', authGuard, requirePermission('config:manage'), async (c) => {
     const status = c.req.query('status') || undefined
-    const where: any = {}
+    const where: Record<string, unknown> = {}
     if (status) where.status = status
 
     const items = await (prisma as any).pluginSubmission.findMany({

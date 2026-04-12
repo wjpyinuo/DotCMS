@@ -136,7 +136,7 @@ export function tenantMiddleware() {
  *   - upsert: 需要在 where/update/create 三处同时注入 tenantId。
  */
 export function createTenantPrismaMiddleware() {
-  return async (params: any, next: any) => {
+  return async (params: Record<string, unknown>, next: (params: Record<string, unknown>) => Promise<unknown>) => {
     const tenantId = getCurrentTenantId()
     if (!tenantId || tenantId === 'default') {
       return next(params)
@@ -217,7 +217,7 @@ export function createTenantPrismaMiddleware() {
       params.args = params.args || {}
       if (params.args.data) {
         if (Array.isArray(params.args.data)) {
-          params.args.data = params.args.data.map((d: any) => ({ ...d, tenantId }))
+          params.args.data = params.args.data.map((d: Record<string, unknown>) => ({ ...d, tenantId }))
         } else {
           params.args.data = { ...params.args.data, tenantId }
         }

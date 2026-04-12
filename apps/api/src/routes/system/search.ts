@@ -65,7 +65,7 @@ export const searchRoutes = new Hono()
       const items = await searchRepository.searchArticles(q, { status: 1, deletedAt: null }, 0, limit)
       return c.json({
         code: 200,
-        data: { suggestions: items.map((i: any) => i.title).filter(Boolean) },
+        data: { suggestions: items.map((i: Record<string, unknown>) => i.title).filter(Boolean) },
       })
     }
 

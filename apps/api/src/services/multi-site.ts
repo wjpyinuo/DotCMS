@@ -107,7 +107,7 @@ const SITE_MODELS = [
  * 使用方式：prisma.$use(createSitePrismaMiddleware())
  */
 export function createSitePrismaMiddleware() {
-  return async (params: any, next: any) => {
+  return async (params: Record<string, unknown>, next: (params: Record<string, unknown>) => Promise<unknown>) => {
     const siteId = getCurrentSiteId()
     if (!siteId || siteId === 'default') {
       return next(params)
@@ -135,7 +135,7 @@ export function createSitePrismaMiddleware() {
       params.args = params.args || {}
       if (params.args.data) {
         if (Array.isArray(params.args.data)) {
-          params.args.data = params.args.data.map((d: any) => ({ ...d, siteId }))
+          params.args.data = params.args.data.map((d: Record<string, unknown>) => ({ ...d, siteId }))
         } else {
           params.args.data = { ...params.args.data, siteId }
         }

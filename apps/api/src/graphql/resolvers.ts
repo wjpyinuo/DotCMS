@@ -11,18 +11,22 @@ import type { Loaders } from './loaders'
 
 // ========== 辅助函数 ==========
 
+interface PaginatedItem { id: string; [key: string]: unknown }
+
 function toISO(date: Date | null | undefined): string | null {
   return date ? date.toISOString() : null
 }
 
-function paginated(items: any[], page: number, pageSize: number, total: number) {
+function paginated(items: PaginatedItem[], page: number, pageSize: number, total: number) {
   return {
     items,
     pagination: { page, pageSize, total, totalPages: Math.ceil(total / pageSize) },
   }
 }
 
-function buildCategoryTree(items: any[], countMap: Map<string, number>, parentId: string | null = null): any[] {
+interface CategoryItem { id: string; parentId: string | null; createdAt: Date | null; updatedAt: Date | null; [key: string]: unknown }
+
+function buildCategoryTree(items: CategoryItem[], countMap: Map<string, number>, parentId: string | null = null): CategoryItem[] {
   return items
     .filter((i) => i.parentId === parentId)
     .map((i) => ({
@@ -194,7 +198,7 @@ export function createQueryResolvers(loaders: Loaders) {
       return paginated(
         items.map((c, i) => ({
           ...c, createdAt: toISO(c.createdAt),
-          replies: replies[i].map((r: any) => ({ ...r, createdAt: toISO(r.createdAt) })),
+          replies: replies[i].map((r: Record<string, unknown>) => ({ ...r, createdAt: toISO(r.createdAt) })),
         })),
         page, pageSize, total,
       )
@@ -252,7 +256,7 @@ export function createQueryResolvers(loaders: Loaders) {
       return paginated(
         items.map((s, i) => ({
           ...s, createdAt: toISO(s.createdAt), closedAt: toISO(s.closedAt),
-          messages: messagesList[i].map((m: any) => ({ ...m, createdAt: toISO(m.createdAt) })),
+          messages: messagesList[i].map((m: Record<string, unknown>) => ({ ...m, createdAt: toISO(m.createdAt) })),
         })),
         page, pageSize, total,
       )
@@ -333,7 +337,7 @@ export function createQueryResolvers(loaders: Loaders) {
 
 export function createMutationResolvers(loaders: Loaders) {
   return {
-    createArticle: async (args: { input: any }) => {
+    createArticle: async (args: { input: Record<string, unknown> }) => {
       const { input } = args
       const slug = input.slug || input.title.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, '-').replace(/^-|-$/g, '') || generateUlid()
       const article = await prisma.article.create({
@@ -350,7 +354,7 @@ export function createMutationResolvers(loaders: Loaders) {
       return { ...article, createdAt: toISO(article.createdAt), updatedAt: toISO(article.updatedAt), publishedAt: toISO(article.publishedAt) }
     },
 
-    updateArticle: async (args: { id: string; input: any }) => {
+    updateArticle: async (args: { id: string; input: Record<string, unknown> }) => {
       const { id, input } = args
       const data: Record<string, unknown> = {}
       for (const key of ['title', 'content', 'excerpt', 'cover', 'categoryId', 'status', 'isTop', 'isRecommend', 'seoTitle', 'seoKeywords', 'seoDesc', 'slug']) {
@@ -399,7 +403,7 @@ export function createMutationResolvers(loaders: Loaders) {
       return { success, failed }
     },
 
-    createCategory: async (args: { input: any }) => {
+    createCategory: async (args: { input: Record<string, unknown> }) => {
       const { input } = args
       const cat = await prisma.category.create({
         data: { id: generateUlid(), name: input.name, slug: input.slug, parentId: input.parentId, type: input.type || 'article', sortOrder: input.sortOrder ?? 0, cover: input.cover, description: input.description },
@@ -407,7 +411,7 @@ export function createMutationResolvers(loaders: Loaders) {
       return { ...cat, createdAt: toISO(cat.createdAt), updatedAt: toISO(cat.updatedAt), children: [], articleCount: 0 }
     },
 
-    updateCategory: async (args: { id: string; input: any }) => {
+    updateCategory: async (args: { id: string; input: Record<string, unknown> }) => {
       const cat = await prisma.category.update({ where: { id: args.id }, data: args.input })
       return { ...cat, createdAt: toISO(cat.createdAt), updatedAt: toISO(cat.updatedAt) }
     },
@@ -417,14 +421,14 @@ export function createMutationResolvers(loaders: Loaders) {
       return true
     },
 
-    createTag: async (args: { input: any }) => {
+    createTag: async (args: { input: Record<string, unknown> }) => {
       const tag = await prisma.tag.create({ data: { id: generateUlid(), name: args.input.name, slug: args.input.slug, color: args.input.color || '#666666' } })
       return { ...tag, createdAt: toISO(tag.createdAt) }
     },
 
     deleteTag: async (args: { id: string }) => { await prisma.tag.delete({ where: { id: args.id } }); return true },
 
-    createPage: async (args: { input: any }) => {
+    createPage: async (args: { input: Record<string, unknown> }) => {
       const { input } = args
       const slug = input.slug || input.title.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, '-').replace(/^-|-$/g, '') || generateUlid()
       const page = await prisma.page.create({
@@ -433,28 +437,28 @@ export function createMutationResolvers(loaders: Loaders) {
       return { ...page, createdAt: toISO(page.createdAt) }
     },
 
-    updatePage: async (args: { id: string; input: any }) => {
+    updatePage: async (args: { id: string; input: Record<string, unknown> }) => {
       const page = await prisma.page.update({ where: { id: args.id }, data: args.input })
       return { ...page, createdAt: toISO(page.createdAt) }
     },
 
     deletePage: async (args: { id: string }) => { await prisma.page.update({ where: { id: args.id }, data: { deletedAt: new Date() } }); return true },
 
-    createNavigation: async (args: { input: any }) => {
+    createNavigation: async (args: { input: Record<string, unknown> }) => {
       const nav = await prisma.navigation.create({
         data: { id: generateUlid(), name: args.input.name, location: args.input.location, items: args.input.items },
       })
       return { ...nav, createdAt: toISO(nav.createdAt) }
     },
 
-    updateNavigation: async (args: { id: string; input: any }) => {
+    updateNavigation: async (args: { id: string; input: Record<string, unknown> }) => {
       const nav = await prisma.navigation.update({ where: { id: args.id }, data: args.input })
       return { ...nav, createdAt: toISO(nav.createdAt) }
     },
 
     deleteNavigation: async (args: { id: string }) => { await prisma.navigation.delete({ where: { id: args.id } }); return true },
 
-    createComment: async (args: { input: any }) => {
+    createComment: async (args: { input: Record<string, unknown> }) => {
       const comment = await prisma.comment.create({
         data: { id: generateUlid(), articleId: args.input.articleId, parentId: args.input.parentId, nickname: args.input.nickname, content: args.input.content },
       })
@@ -468,7 +472,7 @@ export function createMutationResolvers(loaders: Loaders) {
 
     deleteComment: async (args: { id: string }) => { await prisma.comment.delete({ where: { id: args.id } }); return true },
 
-    createInquiry: async (args: { input: any }) => {
+    createInquiry: async (args: { input: Record<string, unknown> }) => {
       const inquiry = await prisma.inquiry.create({
         data: { id: generateUlid(), productId: args.input.productId, contactName: args.input.contactName, contactPhone: args.input.contactPhone, contactEmail: args.input.contactEmail || '', content: args.input.content },
       })
@@ -482,7 +486,7 @@ export function createMutationResolvers(loaders: Loaders) {
       return { ...draw, createdAt: toISO(draw.createdAt) }
     },
 
-    submitForm: async (args: { formId: string; data: any }) => {
+    submitForm: async (args: { formId: string; data: Record<string, unknown> }) => {
       const submission = await prisma.formSubmission.create({
         data: { id: generateUlid(), formId: args.formId, data: args.data },
       })
