@@ -11,7 +11,7 @@ import { ulidSchema } from '@dotcms/shared/schemas'
 import { prisma } from '../utils/prisma-client'
 import { authGuard } from '../middleware/auth'
 import { logger } from '../utils/logger'
-import { AppError } from '../utils/errors'
+import { AppError, errorMessage } from '../utils/errors'
 
 const translateSchema = z.object({
   contentType: z.enum(['article', 'page']),
@@ -71,7 +71,7 @@ async function aiTranslate(text: string, from: string, to: string): Promise<stri
       }
       if (result) return result.trim()
     } catch (err: unknown) {
-      logger.warn(`[AutoTranslate] ${p.name} 翻译失败: ${(err as Error).message}`)
+      logger.warn(`[AutoTranslate] ${p.name} 翻译失败: ${errorMessage(err)}`)
     }
   }
 
@@ -164,7 +164,7 @@ export const autoTranslateRoutes = new Hono()
 
         results.push({ id, status: 'ok' })
       } catch (err: unknown) {
-        results.push({ id, status: `error: ${(err as Error).message}` })
+        results.push({ id, status: `error: ${errorMessage(err)}` })
       }
     }
 
