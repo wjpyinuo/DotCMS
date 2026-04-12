@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 // Mock repository
-vi.mock('../../repositories/user.repository', () => ({
+vi.mock('../src/repositories/user.repository', () => ({
   userRepository: {
     findByUsername: vi.fn(),
     findByUsernameOrEmail: vi.fn(),
@@ -27,12 +27,12 @@ vi.mock('bcrypt', () => ({
 }))
 
 // Mock middleware/auth for blacklistToken
-vi.mock('../../middleware/auth', () => ({
+vi.mock('../src/middleware/auth', () => ({
   blacklistToken: vi.fn().mockResolvedValue(undefined),
 }))
 
-import { authService } from '../../services/domain/auth.service'
-import { userRepository } from '../../repositories/user.repository'
+import { authService } from '../src/services/domain/auth.service'
+import { userRepository } from '../src/repositories/user.repository'
 import bcrypt from 'bcrypt'
 
 const mockRepo = vi.mocked(userRepository)

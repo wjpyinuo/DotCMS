@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { parseExpiry, getCookie, setAuthCookies, clearAuthCookies, generateDeviceFingerprint } from '../../src/services/auth-cookies'
+import { parseExpiry, getCookie, setAuthCookies, clearAuthCookies, generateDeviceFingerprint } from '../src/src/services/auth-cookies'
 
 describe('auth-cookies', () => {
   describe('parseExpiry', () => {

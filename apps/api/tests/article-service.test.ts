@@ -5,8 +5,8 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-// Mock repository
-vi.mock('../../repositories/article.repository', () => ({
+// Mock repository — 路径须匹配 article.service.ts 中的 import
+vi.mock('../src/repositories/article.repository', () => ({
   articleRepository: {
     findManyPaginated: vi.fn(),
     findById: vi.fn(),
@@ -20,12 +20,18 @@ vi.mock('../../repositories/article.repository', () => ({
 }))
 
 // Mock cache
-vi.mock('../../services/cache', () => ({
+vi.mock('../src/services/cache', () => ({
   getRedisClient: () => null,
 }))
 
-import { articleService } from '../../services/domain/article.service'
-import { articleRepository } from '../../repositories/article.repository'
+// Mock search
+vi.mock('../src/services/search', () => ({
+  indexArticle: vi.fn(),
+  removeArticleFromIndex: vi.fn(),
+}))
+
+import { articleService } from '../src/services/domain/article.service'
+import { articleRepository } from '../src/repositories/article.repository'
 
 const mockRepo = vi.mocked(articleRepository)
 

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { Container } from '../../src/container'
+import { Container } from '../src/src/container'
 
 describe('Container (DI)', () => {
   let container: Container
