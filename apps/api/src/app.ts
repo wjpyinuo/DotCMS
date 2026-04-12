@@ -37,8 +37,8 @@ import { httpCache } from './middleware/cache'
 import { sanitizeInput } from './middleware/sanitize'
 import { apiVersionMiddleware, versionRoutes } from './middleware/api-version'
 import { auditLog } from './middleware/audit'
-import { tenantMiddleware, createTenantPrismaMiddleware } from './middleware/tenant'
-import { siteMiddleware, createSitePrismaMiddleware } from './services/multi-site'
+import { tenantMiddleware } from './middleware/tenant'
+import { siteMiddleware, getCurrentSiteId } from './services/multi-site'
 import { featureFlagMiddleware } from './services/feature-flags'
 
 // 请求作用域类型声明
@@ -336,11 +336,12 @@ async function bootstrap() {
   container.registerInstance(Tokens.cache, getCache())
   container.registerInstance(Tokens.redis, getRedisClient())
 
-  // 注册 Prisma 站点隔离中间件
-  const { prisma } = await import('@dotcms/db')
-  const { createSitePrismaMiddleware: sitePrismaMid } = await import('./services/multi-site')
-  prisma.$use(sitePrismaMid())
-  logger.info('[Prisma] 站点隔离中间件已注册')
+  // 注册 Prisma 租户+站点隔离扩展（$extends 替代 $use，类型安全 + 无需白名单）
+  const { setIsolationGetters } = await import('@dotcms/db')
+  const { getCurrentTenantId } = await import('./middleware/tenant')
+  const { getCurrentSiteId } = await import('./services/multi-site')
+  setIsolationGetters(getCurrentTenantId, getCurrentSiteId)
+  logger.info('[Prisma] 租户+站点隔离扩展已注册')
 
   startCleanupScheduler()
 

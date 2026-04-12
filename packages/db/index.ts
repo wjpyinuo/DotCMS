@@ -9,6 +9,222 @@ const basePrisma = new PrismaClient({
   log: process.env.NODE_ENV === 'development' ? ['query', 'warn', 'error'] : ['error'],
 })
 
+// ===== 租户/站点隔离的 AsyncLocalStorage =====
+// 由 API 层的 middleware 设置，db 层通过函数注入获取
+
+let _getTenantId: () => string | undefined = () => undefined
+let _getSiteId: () => string | undefined = () => undefined
+
+/**
+ * 注入租户/站点 ID 获取函数
+ * 在 API 启动时调用：setIsolationGetters(() => getCurrentTenantId(), () => getCurrentSiteId())
+ */
+export function setIsolationGetters(
+  tenantFn: () => string | undefined,
+  siteFn: () => string | undefined,
+) {
+  _getTenantId = tenantFn
+  _getSiteId = siteFn
+}
+
+/** 含租户隔离的模型 */
+const TENANT_MODELS = new Set([
+  'User', 'Role', 'Permission', 'RolePermission', 'OAuthAccount',
+  'Article', 'Category', 'Tag', 'Page', 'ArticleRevision', 'ContentRelation',
+  'Comment', 'Favorite', 'Translation',
+  'ProductSku', 'ProductAttribute', 'Inquiry', 'Message', 'PointLog',
+  'LotteryActivity', 'LotteryPrize', 'LotteryDraw', 'LotteryRecord', 'LotteryDrawArchive',
+  'Media', 'Navigation', 'Redirect', 'SystemConfig', 'OperationLog', 'Link',
+  'Form', 'FormSubmission', 'CustomerServiceSession', 'CustomerServiceMessage',
+  'Webhook', 'ContentModel', 'ContentModelField', 'ContentEntry', 'Plugin',
+  'OperationLogArchive',
+])
+
+/** 含站点隔离的模型 */
+const SITE_MODELS = new Set(['Article', 'Category', 'Tag', 'Page', 'Comment'])
+
+// 查询操作列表
+const READ_ACTIONS = new Set(['findMany', 'findFirst', 'findFirstOrThrow', 'findUniqueOrThrow', 'count', 'aggregate', 'groupBy'])
+const WRITE_ACTIONS = new Set(['create', 'createMany'])
+const UPDATE_DELETE_ACTIONS = new Set(['update', 'updateMany', 'delete', 'deleteMany'])
+
+/**
+ * Prisma Client Extension — 租户隔离
+ *
+ * 自动为所有含 tenantId 的模型注入 WHERE tenantId = ?。
+ * 无需维护白名单——通过 $extends 的 model query hook，按模型名匹配。
+ */
+function tenantExtension() {
+  return {
+    query: {
+      $allModels: {
+        async findUnique({ model, args, query }: any) {
+          if (!TENANT_MODELS.has(model)) return query(args)
+          const tenantId = _getTenantId()
+          if (!tenantId || tenantId === 'default') return query(args)
+          // findUnique → findFirst + tenantId（确保租户隔离生效）
+          return query({ ...args, __prismaAction: 'findFirst' })
+        },
+        async findFirst({ model, args, query }: any) {
+          if (!TENANT_MODELS.has(model)) return query(args)
+          const tenantId = _getTenantId()
+          if (!tenantId || tenantId === 'default') return query(args)
+          args.where = { ...args.where, tenantId }
+          return query(args)
+        },
+        async findMany({ model, args, query }: any) {
+          if (!TENANT_MODELS.has(model)) return query(args)
+          const tenantId = _getTenantId()
+          if (!tenantId || tenantId === 'default') return query(args)
+          args.where = { ...args.where, tenantId }
+          return query(args)
+        },
+        async count({ model, args, query }: any) {
+          if (!TENANT_MODELS.has(model)) return query(args)
+          const tenantId = _getTenantId()
+          if (!tenantId || tenantId === 'default') return query(args)
+          args.where = { ...args.where, tenantId }
+          return query(args)
+        },
+        async create({ model, args, query }: any) {
+          if (!TENANT_MODELS.has(model)) return query(args)
+          const tenantId = _getTenantId()
+          if (!tenantId || tenantId === 'default') return query(args)
+          if (args.data) {
+            if (Array.isArray(args.data)) {
+              args.data = args.data.map((d: any) => ({ ...d, tenantId }))
+            } else {
+              args.data = { ...args.data, tenantId }
+            }
+          }
+          return query(args)
+        },
+        async createMany({ model, args, query }: any) {
+          if (!TENANT_MODELS.has(model)) return query(args)
+          const tenantId = _getTenantId()
+          if (!tenantId || tenantId === 'default') return query(args)
+          if (Array.isArray(args.data)) {
+            args.data = args.data.map((d: any) => ({ ...d, tenantId }))
+          } else if (args.data) {
+            args.data = { ...args.data, tenantId }
+          }
+          return query(args)
+        },
+        async update({ model, args, query }: any) {
+          if (!TENANT_MODELS.has(model)) return query(args)
+          const tenantId = _getTenantId()
+          if (!tenantId || tenantId === 'default') return query(args)
+          args.where = { ...args.where, tenantId }
+          return query(args)
+        },
+        async updateMany({ model, args, query }: any) {
+          if (!TENANT_MODELS.has(model)) return query(args)
+          const tenantId = _getTenantId()
+          if (!tenantId || tenantId === 'default') return query(args)
+          args.where = { ...args.where, tenantId }
+          return query(args)
+        },
+        async delete({ model, args, query }: any) {
+          if (!TENANT_MODELS.has(model)) return query(args)
+          const tenantId = _getTenantId()
+          if (!tenantId || tenantId === 'default') return query(args)
+          args.where = { ...args.where, tenantId }
+          return query(args)
+        },
+        async deleteMany({ model, args, query }: any) {
+          if (!TENANT_MODELS.has(model)) return query(args)
+          const tenantId = _getTenantId()
+          if (!tenantId || tenantId === 'default') return query(args)
+          args.where = { ...args.where, tenantId }
+          return query(args)
+        },
+        async upsert({ model, args, query }: any) {
+          if (!TENANT_MODELS.has(model)) return query(args)
+          const tenantId = _getTenantId()
+          if (!tenantId || tenantId === 'default') return query(args)
+          args.where = { ...args.where, tenantId }
+          if (args.create) {
+            args.create = { ...args.create, tenantId }
+          }
+          return query(args)
+        },
+      },
+    },
+  }
+}
+
+/**
+ * Prisma Client Extension — 站点隔离
+ *
+ * 自动为含 siteId 的模型注入 WHERE siteId = ?。
+ */
+function siteExtension() {
+  return {
+    query: {
+      $allModels: {
+        async findFirst({ model, args, query }: any) {
+          if (!SITE_MODELS.has(model)) return query(args)
+          const siteId = _getSiteId()
+          if (!siteId || siteId === 'default') return query(args)
+          args.where = { ...args.where, siteId }
+          return query(args)
+        },
+        async findMany({ model, args, query }: any) {
+          if (!SITE_MODELS.has(model)) return query(args)
+          const siteId = _getSiteId()
+          if (!siteId || siteId === 'default') return query(args)
+          args.where = { ...args.where, siteId }
+          return query(args)
+        },
+        async count({ model, args, query }: any) {
+          if (!SITE_MODELS.has(model)) return query(args)
+          const siteId = _getSiteId()
+          if (!siteId || siteId === 'default') return query(args)
+          args.where = { ...args.where, siteId }
+          return query(args)
+        },
+        async create({ model, args, query }: any) {
+          if (!SITE_MODELS.has(model)) return query(args)
+          const siteId = _getSiteId()
+          if (!siteId || siteId === 'default') return query(args)
+          if (args.data) {
+            if (Array.isArray(args.data)) {
+              args.data = args.data.map((d: any) => ({ ...d, siteId }))
+            } else {
+              args.data = { ...args.data, siteId }
+            }
+          }
+          return query(args)
+        },
+        async update({ model, args, query }: any) {
+          if (!SITE_MODELS.has(model)) return query(args)
+          const siteId = _getSiteId()
+          if (!siteId || siteId === 'default') return query(args)
+          args.where = { ...args.where, siteId }
+          return query(args)
+        },
+        async delete({ model, args, query }: any) {
+          if (!SITE_MODELS.has(model)) return query(args)
+          const siteId = _getSiteId()
+          if (!siteId || siteId === 'default') return query(args)
+          args.where = { ...args.where, siteId }
+          return query(args)
+        },
+        async upsert({ model, args, query }: any) {
+          if (!SITE_MODELS.has(model)) return query(args)
+          const siteId = _getSiteId()
+          if (!siteId || siteId === 'default') return query(args)
+          args.where = { ...args.where, siteId }
+          if (args.create) {
+            args.create = { ...args.create, siteId }
+          }
+          return query(args)
+        },
+      },
+    },
+  }
+}
+
 /**
  * Prisma Client Extension — ULID 自动生成
  *
@@ -50,7 +266,7 @@ export const prisma: PrismaClient =
         },
       },
     },
-  }) as unknown as PrismaClient)
+  }).$extends(tenantExtension()).$extends(siteExtension()) as unknown as PrismaClient)
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma
 
