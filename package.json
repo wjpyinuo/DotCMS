@@ -29,6 +29,9 @@
     "docker:build": "docker compose build",
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
+    "docs:dev": "cd docs-site && pnpm dev",
+    "docs:build": "cd docs-site && pnpm build",
+    "docs:preview": "cd docs-site && pnpm preview",
     "prepare": "husky"
   },
   "devDependencies": {
