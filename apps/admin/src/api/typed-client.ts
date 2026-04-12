@@ -13,7 +13,7 @@ const API_BASE = import.meta.env.VITE_API_BASE || '/api/v1'
 interface RequestOptions {
   method?: string
   body?: unknown
-  params?: Record<string, string | number | boolean | undefined>
+  params?: Record<string, unknown>
   headers?: Record<string, string>
 }
 
@@ -84,7 +84,7 @@ export const typedApi = {
   // Articles
   articles: {
     list: (params?: { page?: number; pageSize?: number; categoryId?: string; status?: number; keyword?: string }) =>
-      request<{ items: unknown[]; pagination: unknown }>('/articles', { params: params as Record<string, unknown> }),
+      request<{ items: unknown[]; pagination: unknown }>('/articles', { params }),
     get: (id: string) =>
       request<unknown>(`/articles/${id}`),
     getBySlug: (slug: string) =>
@@ -100,7 +100,7 @@ export const typedApi = {
   // Users
   users: {
     list: (params?: { page?: number; pageSize?: number }) =>
-      request<{ items: unknown[]; pagination: unknown }>('/users', { params: params as Record<string, unknown> }),
+      request<{ items: unknown[]; pagination: unknown }>('/users', { params }),
     get: (id: string) =>
       request<unknown>(`/users/${id}`),
     create: (data: Record<string, unknown>) =>
@@ -128,7 +128,7 @@ export const typedApi = {
   // Categories
   categories: {
     list: (params?: { type?: string }) =>
-      request<unknown[]>('/categories', { params: params as Record<string, unknown> }),
+      request<unknown[]>('/categories', { params }),
     create: (data: Record<string, unknown>) =>
       request<unknown>('/categories', { method: 'POST', body: data }),
     update: (id: string, data: Record<string, unknown>) =>
@@ -140,7 +140,7 @@ export const typedApi = {
   // Media
   media: {
     list: (params?: { page?: number; pageSize?: number }) =>
-      request<{ items: unknown[]; pagination: unknown }>('/media', { params: params as Record<string, unknown> }),
+      request<{ items: unknown[]; pagination: unknown }>('/media', { params }),
     upload: async (file: File) => {
       const formData = new FormData()
       formData.append('file', file)
@@ -158,7 +158,7 @@ export const typedApi = {
     overview: () =>
       request<unknown>('/dashboard/overview'),
     trends: (params?: { days?: number }) =>
-      request<unknown>('/dashboard/trends', { params: params as Record<string, unknown> }),
+      request<unknown>('/dashboard/trends', { params }),
   },
 
   // Plugins

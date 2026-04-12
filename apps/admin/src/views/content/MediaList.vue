@@ -45,7 +45,7 @@ async function handleUpload(options: unknown) {
 
 async function fetchFiles() {
   const res = await api.get('/media')
-  files.value = res.data?.items || []
+  files.value = res.items || []
 }
 
 onMounted(fetchFiles)

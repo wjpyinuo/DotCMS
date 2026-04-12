@@ -28,6 +28,7 @@ export interface TextBlockData {
 export interface HeadingBlockData {
   text: string
   level?: number
+  align?: 'left' | 'center' | 'right'
 }
 
 export interface ImageBlockData {
@@ -41,15 +42,17 @@ export interface HtmlBlockData {
 }
 
 export interface SpacerBlockData {
-  height: number
+  height: string
 }
 
 export interface DividerBlockData {
   style?: string
+  color?: string
 }
 
 export interface ColumnsBlockData {
-  columns: string[]
+  count: number
+  items: Array<{ content: string }>
 }
 
 /** Ant Design Input 变更事件 */

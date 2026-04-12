@@ -110,7 +110,7 @@ import {
   MenuUnfoldOutlined,
   MenuFoldOutlined,
 } from '@ant-design/icons-vue'
-import type { ThemeConfig } from 'ant-design-vue'
+import type { ThemeConfig } from 'ant-design-vue/es/theme'
 
 const route = useRoute()
 const router = useRouter()

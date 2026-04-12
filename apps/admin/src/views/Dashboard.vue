@@ -88,7 +88,7 @@ async function fetchData() {
     ]
     articles.value = articlesData?.items || []
   } catch (err: unknown) {
-    error.value = err?.message || t('dashboard.loadError')
+    error.value = err instanceof Error ? err.message : t('dashboard.loadError')
   } finally {
     loading.value = false
   }

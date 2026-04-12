@@ -115,7 +115,7 @@ async function fetchModels() {
   loading.value = true
   try {
     const res = await api.get('/custom-models')
-    models.value = res.data?.data?.items || []
+    models.value = res.items || []
   } catch {
     message.error(t('common.loadFailed'))
   } finally {

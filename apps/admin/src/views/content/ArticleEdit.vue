@@ -101,7 +101,7 @@ onMounted(async () => {
 
   if (isEdit.value) {
     const res = await api.get(`/articles/${route.params.id}`)
-    Object.assign(form, res.data)
+    Object.assign(form, res)
   }
 })
 
@@ -117,7 +117,8 @@ async function handleSubmit() {
     }
     router.push('/articles')
   } catch (err: unknown) {
-    message.error(err.response?.data?.message || t('common.failed'))
+    const msg = err instanceof Error ? err.message : (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+    message.error(msg || t('common.failed'))
   } finally {
     submitting.value = false
   }

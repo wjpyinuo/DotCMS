@@ -180,8 +180,8 @@ async function loadData() {
       params.endDate = filter.dateRange[1].format('YYYY-MM-DD')
     }
     const res = await api.get('/logs', { params })
-    logs.value = res.items || res.data?.items || []
-    pagination.total = res.pagination?.total || res.data?.pagination?.total || 0
+    logs.value = res.items || []
+    pagination.total = res.pagination?.total || 0
 
     // 统计
     stats.total = pagination.total

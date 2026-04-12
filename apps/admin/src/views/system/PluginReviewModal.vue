@@ -57,7 +57,7 @@ async function open() {
   loading.value = true
   try {
     const res = await api.get('/plugin-registry/submissions')
-    submissions.value = res.data?.items || res.items || []
+    submissions.value = res.items || []
   } catch { message.error(t('pluginMarket.loadFailed')) }
   finally { loading.value = false }
 }

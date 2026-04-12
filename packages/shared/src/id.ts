@@ -20,18 +20,42 @@
  *   // 现有模型保持
  *   id String @id @default(uuid()) @db.VarChar(36)
  */
-import crypto from 'node:crypto'
+
+// ==================== 跨平台 crypto 兼容 ====================
+
+/** 获取可用的 crypto 对象（浏览器: globalThis.crypto, Node: node:crypto） */
+function getCrypto(): Crypto {
+  if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.randomUUID === 'function') {
+    return globalThis.crypto as Crypto
+  }
+  // Node.js fallback
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const nodeCrypto = require('node:crypto') as typeof import('node:crypto')
+  return nodeCrypto as unknown as Crypto
+}
+
+/** 生成指定字节数的随机 buffer */
+function randomBytes(len: number): Uint8Array {
+  const c = getCrypto()
+  if (typeof c.getRandomValues === 'function') {
+    return c.getRandomValues(new Uint8Array(len))
+  }
+  // Node.js fallback
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const nodeCrypto = require('node:crypto') as typeof import('node:crypto')
+  return new Uint8Array(nodeCrypto.randomBytes(len))
+}
 
 // ==================== UUID v4 ====================
 
 /** 生成 UUID v4（36 字符，含连字符） */
 export function generateUuid(): string {
-  return crypto.randomUUID()
+  return getCrypto().randomUUID()
 }
 
 /** 生成无连字符 UUID v4（32 字符） */
 export function generateUuidCompact(): string {
-  return crypto.randomUUID().replace(/-/g, '')
+  return getCrypto().randomUUID().replace(/-/g, '')
 }
 
 // ==================== ULID ====================
@@ -65,7 +89,7 @@ function encodeTime(time: number, len: number): string {
  * 生成指定长度的随机 Base32 字符串
  */
 function encodeRandom(len: number): string {
-  const bytes = crypto.randomBytes(len)
+  const bytes = randomBytes(len)
   let str = ''
   for (let i = 0; i < len; i++) {
     str += ENCODING[bytes[i] % ENCODING_LEN]

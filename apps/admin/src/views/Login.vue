@@ -44,7 +44,8 @@ async function handleLogin() {
     message.success(t('login.loginSuccess'))
     router.push('/')
   } catch (err: unknown) {
-    message.error(err.response?.data?.message || t('login.loginFailed'))
+    const msg = err instanceof Error ? err.message : (err as { response?: { data?: { message?: string } } })?.response?.data?.message
+    message.error(msg || t('login.loginFailed'))
   } finally {
     loading.value = false
   }

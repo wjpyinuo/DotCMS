@@ -254,7 +254,7 @@ async function fetchPlugins() {
   loading.value = true
   try {
     const res = await api.get('/plugin-registry', { params: { q: keyword.value || undefined } })
-    plugins.value = res.items || res.data?.items || []
+    plugins.value = res.items || []
   } catch {
     message.error(t('pluginMarket.loadFailed'))
   } finally {
@@ -308,7 +308,7 @@ async function showSandboxAudit() {
   auditLoading.value = true
   try {
     const res = await api.get('/sandbox/audit', { params: { count: 100 } })
-    auditLogs.value = res.data || res || []
+    auditLogs.value = res || []
   } catch {
     /* empty */
   } finally {

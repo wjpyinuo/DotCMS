@@ -13,10 +13,11 @@
   </div>
 </template>
 <script setup lang="ts">
-import { useSafeHtml } from '~/composables/useSafeHtml'
+import { useSafeHtml } from '@/composables/useSafeHtml'
 import { useI18n } from 'vue-i18n'
 import type { BlockData, HtmlBlockData, InputChangeEvent } from './types'
 defineProps<{ data: BlockData<HtmlBlockData> }>()
 const emit = defineEmits<{ (e: 'update', data: Partial<HtmlBlockData>): void }>()
 const { t } = useI18n()
+const { safeHtml } = useSafeHtml()
 </script>

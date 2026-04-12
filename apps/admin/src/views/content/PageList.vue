@@ -43,7 +43,7 @@ onMounted(async () => {
   loading.value = true
   try {
     const res = await api.get('/pages')
-    pages.value = res.data?.items || []
+    pages.value = res.items || []
   } finally {
     loading.value = false
   }

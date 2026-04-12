@@ -63,7 +63,7 @@ export function setLocale(locale: string) {
     return
   }
 
-  i18n.global.locale.value = locale
+  i18n.global.locale.value = locale as 'zh-CN' | 'en-US'
   localStorage.setItem('locale', locale)
 
   // RTL 支持：更新 HTML dir 属性

@@ -41,7 +41,7 @@
                 <a-button size="small" type="text" @click="addSubItem(index)">↳</a-button>
               </a-tooltip>
               <a-tooltip :title="t('navEditor.openInNew')">
-                <a-button size="small" type="text" :type="element.target === '_blank' ? 'primary' : 'default'" @click="toggleTarget(index)">
+                <a-button size="small" :type="element.target === '_blank' ? 'primary' : 'default'" @click="toggleTarget(index)">
                   ↗
                 </a-button>
               </a-tooltip>
