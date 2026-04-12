@@ -72,13 +72,15 @@
 
         <!-- 内容区 -->
         <a-layout-content class="m-2 md:m-6 p-3 md:p-6 rounded-lg min-h-[280px]" :class="isDark ? 'bg-gray-800 text-gray-100' : 'bg-white'">
-          <Suspense v-if="enableSuspense">
-            <template #fallback>
-              <SkeletonPage />
-            </template>
-            <RouterView />
-          </Suspense>
-          <RouterView v-else />
+          <ErrorBoundary>
+            <Suspense v-if="enableSuspense">
+              <template #fallback>
+                <SkeletonPage />
+              </template>
+              <RouterView />
+            </Suspense>
+            <RouterView v-else />
+          </ErrorBoundary>
         </a-layout-content>
       </a-layout>
     </a-layout>
@@ -92,6 +94,7 @@ import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { MENU_CONFIG, filterMenus } from '@/router/permissions'
 import NavMenu from '@/components/NavMenu.vue'
+import ErrorBoundary from '@/components/ErrorBoundary.vue'
 import SkeletonPage from '@/components/SkeletonPage.vue'
 import {
   DashboardOutlined,

@@ -8,6 +8,13 @@ import router from './router'
 import { i18n } from './i18n'
 
 const app = createApp(App)
+
+// 全局错误处理 — 防止组件异常导致白屏
+app.config.errorHandler = (err, instance, info) => {
+  console.error('[Vue Error]', err, info)
+  // 可扩展：上报到 Sentry / 自定义监控
+}
+
 app.use(createPinia())
 app.use(router)
 app.use(i18n)
