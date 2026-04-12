@@ -5,11 +5,14 @@
  * 插件源: 本地 plugins/ 目录 + 远程 registry (npm/GitHub)
  *
  * 路由:
- *   GET  /api/v1/plugin-registry           — 插件列表（已安装 + 可用）
- *   GET  /api/v1/plugin-registry/:slug     — 插件详情
- *   POST /api/v1/plugin-registry/install   — 安装插件
- *   POST /api/v1/plugin-registry/uninstall — 卸载插件
- *   POST /api/v1/plugin-registry/toggle    — 启用/禁用
+ *   GET  /api/v1/plugin-registry             — 插件列表（已安装 + 可用）
+ *   GET  /api/v1/plugin-registry/:slug       — 插件详情
+ *   POST /api/v1/plugin-registry/install     — 安装插件
+ *   POST /api/v1/plugin-registry/uninstall   — 卸载插件
+ *   POST /api/v1/plugin-registry/toggle      — 启用/禁用
+ *   POST /api/v1/plugin-registry/submit      — 提交插件到市场
+ *   GET  /api/v1/plugin-registry/submissions — 查询提交列表（管理员）
+ *   POST /api/v1/plugin-registry/review      — 审核插件提交（管理员）
  */
 import { Hono } from 'hono'
 import { z } from 'zod'
@@ -289,4 +292,108 @@ export const pluginRegistryRoutes = new Hono()
 
     logger.info(`[PluginRegistry] ${active ? '启用' : '禁用'}插件: ${slug}`)
     return c.json({ code: 200, message: `插件已${active ? '启用' : '禁用'}` })
+  })
+
+  // ─── 插件提交（开放市场） ───────────────────────────
+
+  // 提交插件到市场
+  .post('/submit', authGuard, zValidator('json', z.object({
+    slug: z.string().min(1).max(50).regex(/^[a-z0-9][a-z0-9-]*$/, 'slug 只能包含小写字母、数字和连字符'),
+    name: z.string().min(1).max(100),
+    version: z.string().regex(/^\d+\.\d+\.\d+/, '版本号必须符合 semver'),
+    description: z.string().min(1).max(500),
+    author: z.string().min(1).max(100),
+    homepage: z.string().url().optional().or(z.literal('')),
+    repoUrl: z.string().url().optional().or(z.literal('')),
+    sourceCode: z.string().max(100_000).optional(),
+  })), async (c) => {
+    const body = c.req.valid('json')
+    const userId = c.get('userId' as never) as string | undefined
+
+    // 检查 slug 是否已提交且未被拒绝
+    const existing = await (prisma as any).pluginSubmission?.findFirst({
+      where: { slug: body.slug, status: { not: 'rejected' } },
+    })
+    if (existing) throw AppError.conflict('该插件 slug 已有待审核的提交')
+
+    // 检查是否已安装同名插件
+    const installed = await prisma.plugin.findFirst({ where: { slug: body.slug } })
+    if (installed) throw AppError.conflict('该插件已安装，无需重复提交')
+
+    const submission = await (prisma as any).pluginSubmission.create({
+      data: {
+        slug: body.slug,
+        name: body.name,
+        version: body.version,
+        description: body.description,
+        author: body.author,
+        homepage: body.homepage || '',
+        repoUrl: body.repoUrl || '',
+        sourceCode: body.sourceCode || '',
+        submittedBy: userId || '',
+      },
+    })
+
+    logger.info(`[PluginRegistry] 插件提交: ${body.slug} by ${userId || 'anonymous'}`)
+    return c.json({ code: 200, message: '插件已提交，等待审核', data: { id: submission.id } })
+  })
+
+  // 查询提交列表（管理员）
+  .get('/submissions', authGuard, requirePermission('config:manage'), async (c) => {
+    const status = c.req.query('status') || undefined
+    const where: any = {}
+    if (status) where.status = status
+
+    const items = await (prisma as any).pluginSubmission.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    })
+
+    return c.json({ code: 200, data: { items, total: items.length } })
+  })
+
+  // 审核插件提交（管理员）
+  .post('/review', authGuard, requirePermission('config:manage'), zValidator('json', z.object({
+    id: z.string().min(1),
+    action: z.enum(['approve', 'reject']),
+    reviewNote: z.string().max(500).optional(),
+  })), async (c) => {
+    const { id, action, reviewNote } = c.req.valid('json')
+    const userId = c.get('userId' as never) as string | undefined
+
+    const submission = await (prisma as any).pluginSubmission.findUnique({ where: { id } })
+    if (!submission) throw AppError.notFound('提交记录不存在')
+    if (submission.status !== 'pending') throw AppError.conflict('该提交已审核过')
+
+    await (prisma as any).pluginSubmission.update({
+      where: { id },
+      data: {
+        status: action === 'approve' ? 'approved' : 'rejected',
+        reviewNote: reviewNote || '',
+        reviewedBy: userId || '',
+        reviewedAt: new Date(),
+      },
+    })
+
+    // 审核通过时，如果有源码则创建本地插件目录
+    if (action === 'approve' && submission.sourceCode) {
+      const pluginDir = path.join(PLUGINS_DIR, submission.slug)
+      if (!fs.existsSync(pluginDir)) {
+        fs.mkdirSync(pluginDir, { recursive: true })
+        const meta = {
+          name: submission.name,
+          slug: submission.slug,
+          version: submission.version,
+          main: 'index.ts',
+          description: submission.description,
+        }
+        fs.writeFileSync(path.join(pluginDir, 'plugin.json'), JSON.stringify(meta, null, 2))
+        fs.writeFileSync(path.join(pluginDir, 'index.ts'), submission.sourceCode)
+        logger.info(`[PluginRegistry] 已创建插件目录: ${submission.slug}`)
+      }
+    }
+
+    logger.info(`[PluginRegistry] 插件提交${action === 'approve' ? '通过' : '拒绝'}: ${submission.slug}`)
+    return c.json({ code: 200, message: action === 'approve' ? '已通过审核' : '已拒绝' })
   })

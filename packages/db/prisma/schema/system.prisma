@@ -280,6 +280,33 @@ model Plugin {
   @@index([tenantId])
 }
 
+// 插件提交记录（插件市场开放化）
+model PluginSubmission {
+  tenantId    String   @default("") @db.VarChar(26)
+  tenant      Tenant?  @relation(fields: [tenantId], references: [id])
+  id          String   @id @db.VarChar(26)
+  slug        String   @db.VarChar(100)
+  name        String   @db.VarChar(100)
+  version     String   @default("1.0.0") @db.VarChar(20)
+  description String   @db.Text
+  author      String   @db.VarChar(100)
+  homepage    String   @default("") @db.VarChar(500)
+  repoUrl     String   @default("") @db.VarChar(500)
+  sourceCode  String   @default("") @db.Text
+  status      String   @default("pending") @db.VarChar(20) // pending | approved | rejected
+  reviewNote  String   @default("") @db.Text
+  submittedBy String?  @db.VarChar(26)
+  reviewedBy  String?  @db.VarChar(26)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  reviewedAt  DateTime?
+
+  @@map("plugin_submissions")
+  @@index([tenantId])
+  @@index([status])
+  @@index([slug])
+}
+
 // 归档表：180 天前的操作日志自动迁移到此表
 model OperationLogArchive {
   tenantId    String    @default("") @db.VarChar(26)
