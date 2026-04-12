@@ -105,11 +105,17 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { message } from 'ant-design-vue'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { useI18n } from 'vue-i18n'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import api from '@/api'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import type { TablePagination, TableSorter, TableChangeParams, BaseRecord, ApiResponse } from '../../types/antd'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 
 const { t } = useI18n()
 
@@ -130,7 +136,7 @@ const globalSettings = reactive({
 const redirectLoading = ref(false)
 const redirects = ref<any[]>([])
 const showRedirectModal = ref(false)
-const redirectPagination = reactive({ current: 1, pageSize: 20, total: 0 })
+const redirectPagination = reactive({ current: 1, pageSize: DEFAULT_PAGE_SIZE, total: 0 })
 const newRedirect = reactive({ source: '', target: '', statusCode: 301 })
 
 const redirectColumns = computed(() => [
