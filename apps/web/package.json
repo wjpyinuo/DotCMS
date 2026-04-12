@@ -8,7 +8,8 @@
     "build": "nuxt build",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare || true"
+    "postinstall": "nuxt prepare || true",
+    "typecheck": "nuxi typecheck"
   },
   "dependencies": {
     "@dotcms/shared": "workspace:*",
