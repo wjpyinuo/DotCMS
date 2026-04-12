@@ -3,11 +3,12 @@ import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { authGuard, requirePermission } from '../middleware/auth'
 import { getService } from '../../container-setup'
+import { cacheGuard } from '../../services/cache-guard'
 const navigationService = getService('navigationService')
 
 export const navigationRoutes = new Hono()
   .get('/', async (c) => {
-    const navs = await navigationService.list()
+    const navs = await cacheGuard.remember('navigation:all', 600, () => navigationService.list())
     return c.json({ code: 200, data: navs })
   })
   .post('/', authGuard, requirePermission('navigation:manage'),
@@ -15,6 +16,7 @@ export const navigationRoutes = new Hono()
     async (c) => {
       const body = c.req.valid('json')
       const nav = await navigationService.create({ ...body, items: JSON.stringify(body.items) })
+      await cacheGuard.invalidate('navigation:all')
       return c.json({ code: 201, message: '创建成功', data: nav }, 201)
     }
   )
