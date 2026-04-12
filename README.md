@@ -1,4 +1,4 @@
-# DotCMS V4
+# DotCMS V3
 
 > 企业级智能建站系统 — Hono + Nuxt + Vue 3 + Prisma
 
