@@ -86,11 +86,30 @@ export function tenantMiddleware() {
       tenantId = 'default'
     }
 
+    // 从数据库查询租户信息（含 plan 限制）
+    let plan = 'free'
+    let tenantSlug = tenantId
+    if (tenantId !== 'default') {
+      try {
+        const { prisma } = await import('@dotcms/db')
+        const tenant = await prisma.tenant.findFirst({
+          where: { slug: tenantId, status: 1, deletedAt: null },
+          select: { plan: true, slug: true },
+        })
+        if (tenant) {
+          plan = tenant.plan
+          tenantSlug = tenant.slug
+        }
+      } catch {
+        // 数据库不可用时降级为 free plan（启动阶段/单租户模式）
+      }
+    }
+
     // 构建上下文
     const ctx: TenantContext = {
       tenantId,
-      tenantSlug: tenantId,
-      plan: 'free', // TODO: 从 tenant 表查询实际 plan
+      tenantSlug,
+      plan,
     }
 
     // 注入到 Hono 上下文
