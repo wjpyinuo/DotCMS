@@ -22,14 +22,14 @@
     <!-- 正常态 -->
     <template v-else>
       <a-row :gutter="[16, 16]">
-        <a-col :xs="12" :sm="12" :md="6" v-for="stat in stats" :key="stat.title">
-          <a-card>
+        <a-col :xs="12" :sm="12" :md="6" v-for="(stat, idx) in stats" :key="stat.title">
+          <a-card class="hover-lift animate-fade-in" :style="{ animationDelay: `${idx * 60}ms` }">
             <a-statistic :title="stat.title" :value="stat.value" :prefix="stat.prefix" />
           </a-card>
         </a-col>
       </a-row>
 
-      <a-card class="mt-6" :title="t('dashboard.recentPublish')">
+      <a-card class="mt-6 animate-fade-in" :style="{ animationDelay: '300ms' }" :title="t('dashboard.recentPublish')">
         <a-table :columns="columns" :data-source="articles" :pagination="false" size="small" :loading="articlesLoading" :scroll="{ x: 600 }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'status'">
