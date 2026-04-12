@@ -13,7 +13,7 @@
             :data-source="sessions"
             :loading="loading"
             size="small"
-            :pagination="{ pageSize: 20 }"
+            :pagination="{ pageSize: DEFAULT_PAGE_SIZE }"
           >
             <template #renderItem="{ item }">
               <a-list-item
@@ -100,10 +100,15 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { message } from 'ant-design-vue'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { useI18n } from 'vue-i18n'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import api from '@/api'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import type { TablePagination, TableSorter, TableChangeParams, BaseRecord, ApiResponse } from '../../types/antd'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 
 const { t } = useI18n()
 const loading = ref(false)
