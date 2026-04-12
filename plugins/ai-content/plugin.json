@@ -1,0 +1,47 @@
+{
+  "name": "AI 内容助手",
+  "slug": "ai-content",
+  "version": "1.0.0",
+  "main": "index.ts",
+  "description": "AI 自动生成 SEO 字段、摘要和 slug，支持 OpenAI / DeepSeek / 自定义兼容接口",
+  "hooks": ["article.create", "article.update"],
+  "config": {
+    "provider": {
+      "type": "string",
+      "label": "AI 提供商",
+      "default": "openai",
+      "options": ["openai", "deepseek", "custom"],
+      "description": "选择 AI 接口提供商"
+    },
+    "model": {
+      "type": "string",
+      "label": "模型名称",
+      "default": "gpt-4o-mini",
+      "description": "使用的模型"
+    },
+    "autoSeo": {
+      "type": "boolean",
+      "label": "自动生成 SEO",
+      "default": true,
+      "description": "自动填充 seoTitle / seoKeywords / seoDesc"
+    },
+    "autoExcerpt": {
+      "type": "boolean",
+      "label": "自动生成摘要",
+      "default": true,
+      "description": "文章无摘要时自动生成"
+    },
+    "autoTranslate": {
+      "type": "boolean",
+      "label": "自动翻译 SEO",
+      "default": false,
+      "description": "将 SEO 字段翻译为英文"
+    },
+    "language": {
+      "type": "string",
+      "label": "主要语言",
+      "default": "zh-CN",
+      "description": "文章主要语言"
+    }
+  }
+}
