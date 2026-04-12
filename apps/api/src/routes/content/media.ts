@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE } from '../../config/constants'
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
@@ -137,7 +138,7 @@ function safePath(filename: string): string {
 export const mediaRoutes = new Hono()
   .get('/', authGuard, async (c) => {
     const page = Number(c.req.query('page') ?? 1)
-    const pageSize = Math.min(Number(c.req.query('pageSize') ?? 20), 100)
+    const pageSize = Math.min(Number(c.req.query('pageSize') ?? DEFAULT_PAGE_SIZE), MAX_PAGE_SIZE)
     const type = c.req.query('type') // image, video, doc
 
     const where: Record<string, unknown> = {}
