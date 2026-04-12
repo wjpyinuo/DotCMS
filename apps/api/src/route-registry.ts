@@ -53,6 +53,7 @@ import { importRoutes } from './routes/system/import'
 import { workflowRoutes } from './routes/system/workflow'
 import { abTestRoutes } from './routes/system/ab-test'
 import { siteRoutes } from './routes/system/site'
+import { featureFlagRoutes } from './services/feature-flags'
 
 /** 路由注册项：[路径后缀, Hono 实例] */
 interface RouteEntry {
@@ -111,4 +112,5 @@ export const apiV1Routes: RouteEntry[] = [
   { path: 'workflow', router: workflowRoutes },
   { path: 'ab-test', router: abTestRoutes },
   { path: 'site', router: siteRoutes },
+  { path: 'feature-flag', router: featureFlagRoutes },
 ]
