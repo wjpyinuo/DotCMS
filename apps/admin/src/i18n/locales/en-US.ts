@@ -83,6 +83,13 @@ export default {
     logout: 'Logout',
     toggleDark: 'Switch to dark mode',
     toggleLight: 'Switch to light mode',
+    sidebar: 'Sidebar navigation',
+    openMenu: 'Open menu',
+    expandSidebar: 'Expand sidebar',
+    collapseSidebar: 'Collapse sidebar',
+    userMenu: 'User menu',
+    mainContent: 'Main content area',
+    skipToContent: 'Skip to main content',
   },
   menu: {
     dashboard: 'Dashboard',
