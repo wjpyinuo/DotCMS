@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '../../config/constants'
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
@@ -64,7 +65,7 @@ export const customModelRoutes = new Hono()
   .get('/models/:modelId/entries', authGuard, async (c) => {
     const page = Number(c.req.query('page') ?? 1)
     const result = await contentEntryRepository.findPaginated(c.req.param('modelId'), page)
-    return c.json({ code: 200, data: { items: result.items, pagination: { page, pageSize: 20, total: result.total, totalPages: result.totalPages } } })
+    return c.json({ code: 200, data: { items: result.items, pagination: { page, pageSize: DEFAULT_PAGE_SIZE, total: result.total, totalPages: result.totalPages } } })
   })
   .post('/models/:modelId/entries', authGuard, async (c) => {
     const body = await c.req.json()
