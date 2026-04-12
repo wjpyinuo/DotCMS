@@ -80,6 +80,7 @@ describe('Error handling in routes', () => {
     })
 
     app.get('/error', () => {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       const { AppError } = require('../src/utils/errors')
       throw AppError.notFound('Not found')
     })

@@ -27,6 +27,7 @@ const DEFAULT_TIMEOUT = 5_000
 const DEFAULT_MAX_HEAP = 128 * 1024 * 1024 // 128MB
 
 /** 沙箱白名单模块 — 严格排除网络和文件系统 */
+/* eslint-disable @typescript-eslint/no-require-imports */
 const SAFE_MODULES: Record<string, unknown> = {
   'node:path': require('node:path'),
   'node:crypto': require('node:crypto'),
@@ -36,6 +37,7 @@ const SAFE_MODULES: Record<string, unknown> = {
   'node:buffer': require('node:buffer'),
   'node:querystring': require('node:querystring'),
 }
+/* eslint-enable @typescript-eslint/no-require-imports */
 // ❌ 永不暴露: child_process, fs, net, http, https, dgram, tls, dns, os, cluster, vm, worker_threads, child_process
 
 // ---- 审计日志 ----

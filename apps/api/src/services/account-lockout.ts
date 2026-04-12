@@ -12,19 +12,25 @@ import { logger } from '../utils/logger'
 
 const MAX_USERNAME_ATTEMPTS = 5
 const MAX_IP_ATTEMPTS = 10
-const USERNAME_LOCKOUT_SEC = 30 * 60   // 30 分钟
-const IP_LOCKOUT_SEC = 15 * 60         // 15 分钟
+const USERNAME_LOCKOUT_SEC = 30 * 60 // 30 分钟
+const IP_LOCKOUT_SEC = 15 * 60 // 15 分钟
 
 // ---- 内存降级 ----
-interface MemoryEntry { count: number; lockedUntil: number }
+interface MemoryEntry {
+  count: number
+  lockedUntil: number
+}
 const memoryStore = new Map<string, MemoryEntry>()
 
 function getRedis() {
   try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { getRedisClient } = require('./cache')
     const redis = getRedisClient()
     if (redis && redis.status === 'ready') return redis
-  } catch { /* not available */ }
+  } catch {
+    /* not available */
+  }
   return null
 }
 
@@ -59,7 +65,10 @@ export async function recordFailedAttempt(username: string): Promise<{ locked: b
     logger.warn(`[Lockout] 用户 ${username} 已被锁定（内存模式）`)
   }
   memoryStore.set(key, entry)
-  return { locked: entry.count >= MAX_USERNAME_ATTEMPTS, remainingSeconds: entry.count >= MAX_USERNAME_ATTEMPTS ? USERNAME_LOCKOUT_SEC : 0 }
+  return {
+    locked: entry.count >= MAX_USERNAME_ATTEMPTS,
+    remainingSeconds: entry.count >= MAX_USERNAME_ATTEMPTS ? USERNAME_LOCKOUT_SEC : 0,
+  }
 }
 
 export async function isAccountLocked(username: string): Promise<{ locked: boolean; remainingSeconds: number }> {
@@ -121,7 +130,10 @@ export async function recordIpFailure(ip: string): Promise<{ locked: boolean; re
     entry.lockedUntil = now + IP_LOCKOUT_SEC * 1000
   }
   memoryStore.set(key, entry)
-  return { locked: entry.count >= MAX_IP_ATTEMPTS, remainingSeconds: entry.count >= MAX_IP_ATTEMPTS ? IP_LOCKOUT_SEC : 0 }
+  return {
+    locked: entry.count >= MAX_IP_ATTEMPTS,
+    remainingSeconds: entry.count >= MAX_IP_ATTEMPTS ? IP_LOCKOUT_SEC : 0,
+  }
 }
 
 export async function isIpLocked(ip: string): Promise<{ locked: boolean; remainingSeconds: number }> {
