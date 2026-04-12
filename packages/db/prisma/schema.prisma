@@ -1,5 +1,6 @@
-// DotCMS V3 — Prisma Schema (模块化)
-// 按领域拆分: schema/user.prisma, schema/content.prisma, schema/commerce.prisma, schema/system.prisma
+// DotCMS V3 — Prisma Schema
+// 各领域模型合并于此。子文件 (schema/*.prisma) 保留供参考。
+// 注意：Prisma v7 仅读取此文件，请勿依赖子文件自动加载。
 
 generator client {
   provider = "prisma-client"
@@ -10,6 +11,942 @@ datasource db {
   provider = "mysql"
 }
 
-// 连接池配置（可通过环境变量调整）
-// 默认 connection_limit=10, pool_timeout=10
-// 生产环境建议: DB_POOL_SIZE=20 DB_POOL_TIMEOUT=15
+// ===== tenant =====
+// 多租户支持
+model Tenant {
+  id         String    @id @db.VarChar(26)
+  name       String    @db.VarChar(100)
+  slug       String    @unique @db.VarChar(50)
+  domain     String?   @unique @db.VarChar(200)
+  logo       String    @default("") @db.VarChar(500)
+  status     Int       @default(1) // 0=disabled, 1=active
+  plan       String    @default("free") @db.VarChar(20) // free/pro/enterprise
+  maxUsers   Int       @default(5)
+  maxStorage Int       @default(1073741824) // 1GB in bytes
+  settings   String    @default("{}") @db.Text // JSON
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+
+  users                   User[]
+  articles                Article[]
+  roles                   Role[]
+  permissions             Permission[]
+  rolePermissions         RolePermission[]
+  oauthAccounts           OAuthAccount[]
+  categories              Category[]
+  tags                    Tag[]
+  pages                   Page[]
+  articleRevisions        ArticleRevision[]
+  contentRelations        ContentRelation[]
+  comments                Comment[]
+  favorites               Favorite[]
+  translations            Translation[]
+  productSkus             ProductSku[]
+  productAttributes       ProductAttribute[]
+  inquiries               Inquiry[]
+  messages                Message[]
+  pointLogs               PointLog[]
+  lotteryActivities       LotteryActivity[]
+  lotteryPrizes           LotteryPrize[]
+  lotteryDraws            LotteryDraw[]
+  lotteryRecords          LotteryRecord[]
+  lotteryDrawArchives     LotteryDrawArchive[]
+  medias                  Media[]
+  navigations             Navigation[]
+  redirects               Redirect[]
+  systemConfigs           SystemConfig[]
+  operationLogs           OperationLog[]
+  links                   Link[]
+  forms                   Form[]
+  formSubmissions         FormSubmission[]
+  customerServiceSessions CustomerServiceSession[]
+  customerServiceMessages CustomerServiceMessage[]
+  webhooks                Webhook[]
+  contentModels           ContentModel[]
+  contentModelFields      ContentModelField[]
+  contentEntries          ContentEntry[]
+  plugins                 Plugin[]
+  pluginSubmissions       PluginSubmission[]
+  operationLogArchives    OperationLogArchive[]
+
+  @@index([slug])
+  @@index([domain])
+  @@index([status])
+  @@index([deletedAt])
+  @@map("tenants")
+}
+
+// ===== user =====
+// 用户与权限领域
+model User {
+  id               String    @id @db.VarChar(26)
+  tenantId         String    @default("") @db.VarChar(26)
+  tenant           Tenant?   @relation(fields: [tenantId], references: [id])
+  username         String    @unique @db.VarChar(50)
+  password         String    @db.VarChar(255)
+  nickname         String    @db.VarChar(100)
+  email            String    @unique @default("") @db.VarChar(255)
+  phone            String    @default("") @db.VarChar(20)
+  avatar           String    @default("") @db.VarChar(500)
+  roleId           String    @db.VarChar(26)
+  role             Role      @relation(fields: [roleId], references: [id])
+  status           Int       @default(1)
+  twoFactorEnabled Boolean   @default(false)
+  twoFactorSecret  String?   @db.VarChar(255)
+  deletedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  articles      Article[]
+  comments      Comment[]
+  favorites     Favorite[]
+  messages      Message[]
+  oauthAccounts OAuthAccount[]
+  inquiries     Inquiry[]
+
+  @@index([username])
+  @@index([email])
+  @@index([status])
+  @@index([tenantId])
+  @@index([deletedAt])
+  @@map("users")
+}
+
+model Role {
+  tenantId  String   @default("") @db.VarChar(26)
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+  siteId    String   @default("default") @db.VarChar(50)
+  id        String   @id @db.VarChar(26)
+  name      String   @db.VarChar(50)
+  slug      String   @db.VarChar(50)
+  isSystem  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users           User[]
+  rolePermissions RolePermission[]
+
+  @@unique([name, tenantId, siteId])
+  @@unique([slug, tenantId, siteId])
+  @@index([tenantId])
+  @@index([siteId])
+  @@map("roles")
+}
+
+/// 权限定义（S4: RBAC 关系表）
+model Permission {
+  tenantId  String   @default("") @db.VarChar(26)
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+  id        String   @id @db.VarChar(26)
+  resource  String   @db.VarChar(50) // "article", "user", "system"
+  action    String   @db.VarChar(20) // "read", "write", "delete"
+  label     String   @default("") @db.VarChar(100) // 人类可读标签
+  createdAt DateTime @default(now())
+
+  rolePermissions RolePermission[]
+
+  @@unique([resource, action])
+  @@index([tenantId])
+  @@map("permissions")
+}
+
+/// 角色-权限关联（S4: RBAC 关系表）
+model RolePermission {
+  tenantId     String     @default("") @db.VarChar(26)
+  tenant       Tenant?    @relation(fields: [tenantId], references: [id])
+  id           String     @id @db.VarChar(26)
+  roleId       String     @db.VarChar(26)
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permissionId String     @db.VarChar(26)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  @@unique([roleId, permissionId])
+  @@index([roleId])
+  @@index([permissionId])
+  @@index([tenantId])
+  @@map("role_permissions")
+}
+
+model OAuthAccount {
+  tenantId     String   @default("") @db.VarChar(26)
+  tenant       Tenant?  @relation(fields: [tenantId], references: [id])
+  id           String   @id @db.VarChar(26)
+  userId       String   @db.VarChar(26)
+  user         User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider     String   @db.VarChar(20)
+  providerId   String   @db.VarChar(100)
+  providerData Json     @default("{}")
+  createdAt    DateTime @default(now())
+
+  @@unique([provider, providerId])
+  @@index([userId])
+  @@index([tenantId])
+  @@map("oauth_accounts")
+}
+
+// ===== content =====
+// 内容管理领域
+model Article {
+  id          String    @id @db.VarChar(26)
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
+  siteId      String    @default("default") @db.VarChar(50)
+  title       String    @db.VarChar(200)
+  slug        String    @unique @db.VarChar(200)
+  excerpt     String    @default("") @db.Text
+  content     String    @db.LongText
+  cover       String    @default("") @db.VarChar(500)
+  categoryId  String?   @db.VarChar(26)
+  category    Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  authorId    String    @db.VarChar(26)
+  author      User      @relation(fields: [authorId], references: [id])
+  status      Int       @default(0)
+  isTop       Boolean   @default(false)
+  isRecommend Boolean   @default(false)
+  viewCount   Int       @default(0)
+  seoTitle    String    @default("") @db.VarChar(100)
+  seoKeywords String    @default("") @db.VarChar(200)
+  seoDesc     String    @default("") @db.VarChar(500)
+  publishedAt DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tags      Tag[]
+  comments  Comment[]
+  favorites Favorite[]
+  skus      ProductSku[]
+
+  @@index([status])
+  @@index([deletedAt])
+  @@index([tenantId])
+  @@index([siteId])
+  @@index([categoryId])
+  @@index([authorId])
+  @@index([slug])
+  @@index([isTop, isRecommend])
+  @@index([publishedAt])
+  @@index([deletedAt, status, isTop, publishedAt])
+  @@index([deletedAt, status, categoryId, createdAt])
+  @@map("articles")
+}
+
+model Category {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
+  siteId      String    @default("default") @db.VarChar(50)
+  id          String    @id @db.VarChar(26)
+  name        String    @db.VarChar(100)
+  slug        String    @unique @db.VarChar(100)
+  parentId    String?   @db.VarChar(26)
+  path        String    @default("") @db.VarChar(500)
+  depth       Int       @default(0)
+  type        String    @default("article") @db.VarChar(20)
+  cover       String    @default("") @db.VarChar(500)
+  description String    @default("") @db.Text
+  sortOrder   Int       @default(0)
+  seoTitle    String    @default("") @db.VarChar(100)
+  seoKeywords String    @default("") @db.VarChar(200)
+  seoDesc     String    @default("") @db.VarChar(500)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  articles Article[]
+
+  @@index([type])
+  @@index([parentId])
+  @@index([path])
+  @@index([deletedAt])
+  @@index([tenantId])
+  @@index([siteId])
+  @@map("categories")
+}
+
+model Tag {
+  tenantId  String   @default("") @db.VarChar(26)
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+  siteId    String   @default("default") @db.VarChar(50)
+  id        String   @id @db.VarChar(26)
+  name      String   @unique @db.VarChar(50)
+  slug      String   @unique @db.VarChar(50)
+  color     String   @default("") @db.VarChar(20)
+  createdAt DateTime @default(now())
+
+  articles Article[]
+
+  @@index([tenantId])
+  @@index([siteId])
+  @@map("tags")
+}
+
+model Page {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
+  siteId      String    @default("default") @db.VarChar(50)
+  id          String    @id @db.VarChar(26)
+  title       String    @db.VarChar(200)
+  slug        String    @unique @db.VarChar(200)
+  content     String    @db.LongText
+  cover       String    @default("") @db.VarChar(500)
+  status      Int       @default(0)
+  isHome      Boolean   @default(false)
+  seoTitle    String    @default("") @db.VarChar(100)
+  seoKeywords String    @default("") @db.VarChar(200)
+  seoDesc     String    @default("") @db.VarChar(500)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status])
+  @@index([slug])
+  @@index([deletedAt])
+  @@index([tenantId])
+  @@index([siteId])
+  @@map("pages")
+}
+
+model ArticleRevision {
+  tenantId  String   @default("") @db.VarChar(26)
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+  id        String   @id @db.VarChar(26)
+  articleId String   @db.VarChar(26)
+  version   Int
+  title     String   @db.VarChar(200)
+  content   String   @db.LongText
+  excerpt   String   @default("") @db.Text
+  authorId  String   @db.VarChar(26)
+  createdAt DateTime @default(now())
+
+  @@unique([articleId, version])
+  @@index([articleId])
+  @@index([tenantId])
+  @@map("article_revisions")
+}
+
+model ContentRelation {
+  tenantId     String   @default("") @db.VarChar(26)
+  tenant       Tenant?  @relation(fields: [tenantId], references: [id])
+  id           String   @id @db.VarChar(26)
+  sourceType   String   @db.VarChar(50)
+  sourceId     String   @db.VarChar(26)
+  targetType   String   @db.VarChar(50)
+  targetId     String   @db.VarChar(26)
+  relationType String   @default("related") @db.VarChar(50)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  @@index([sourceType, sourceId])
+  @@index([targetType, targetId])
+  @@index([tenantId])
+  @@map("content_relations")
+}
+
+model Comment {
+  tenantId  String    @default("") @db.VarChar(26)
+  tenant    Tenant?   @relation(fields: [tenantId], references: [id])
+  siteId    String    @default("default") @db.VarChar(50)
+  id        String    @id @db.VarChar(26)
+  articleId String    @db.VarChar(26)
+  article   Article   @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  userId    String    @db.VarChar(26)
+  user      User      @relation(fields: [userId], references: [id])
+  parentId  String?   @db.VarChar(26)
+  content   String    @db.Text
+  status    Int       @default(0)
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([articleId])
+  @@index([userId])
+  @@index([status])
+  @@index([articleId, status, createdAt])
+  @@index([deletedAt])
+  @@index([tenantId])
+  @@index([siteId])
+  @@map("comments")
+}
+
+model Favorite {
+  tenantId  String   @default("") @db.VarChar(26)
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+  id        String   @id @db.VarChar(26)
+  userId    String   @db.VarChar(26)
+  user      User     @relation(fields: [userId], references: [id])
+  articleId String   @db.VarChar(26)
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, articleId])
+  @@index([userId])
+  @@index([articleId])
+  @@index([tenantId])
+  @@map("favorites")
+}
+
+model Translation {
+  tenantId    String   @default("") @db.VarChar(26)
+  tenant      Tenant?  @relation(fields: [tenantId], references: [id])
+  id          String   @id @db.VarChar(26)
+  contentType String   @db.VarChar(50)
+  contentId   String   @db.VarChar(26)
+  locale      String   @db.VarChar(10)
+  title       String   @default("") @db.VarChar(500)
+  content     String   @default("") @db.LongText
+  excerpt     String   @default("") @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([contentType, contentId, locale])
+  @@index([contentType, contentId])
+  @@index([tenantId])
+  @@map("translations")
+}
+
+// ===== commerce =====
+// 产品与商务领域
+model ProductSku {
+  tenantId  String   @default("") @db.VarChar(26)
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+  id        String   @id @db.VarChar(26)
+  articleId String   @db.VarChar(26)
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  name      String   @default("") @db.VarChar(200)
+  price     Decimal  @default(0) @db.Decimal(10, 2)
+  stock     Int      @default(0)
+  attrs     Json     @default("{}")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([articleId])
+  @@index([tenantId])
+  @@map("product_skus")
+}
+
+model ProductAttribute {
+  tenantId  String   @default("") @db.VarChar(26)
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+  id        String   @id @db.VarChar(26)
+  name      String   @db.VarChar(50)
+  type      String   @default("text") @db.VarChar(20)
+  options   Json     @default("[]")
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+  @@map("product_attributes")
+}
+
+model Inquiry {
+  tenantId  String    @default("") @db.VarChar(26)
+  tenant    Tenant?   @relation(fields: [tenantId], references: [id])
+  id        String    @id @db.VarChar(26)
+  userId    String?   @db.VarChar(26)
+  user      User?     @relation(fields: [userId], references: [id])
+  name      String    @db.VarChar(100)
+  phone     String    @db.VarChar(20)
+  email     String    @default("") @db.VarChar(255)
+  company   String    @default("") @db.VarChar(200)
+  content   String    @db.Text
+  articleId String?   @db.VarChar(26)
+  status    Int       @default(0)
+  reply     String    @default("") @db.Text
+  repliedAt DateTime?
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([status])
+  @@index([userId])
+  @@index([status, createdAt])
+  @@index([deletedAt])
+  @@index([tenantId])
+  @@map("inquiries")
+}
+
+// 会员系统
+model Message {
+  tenantId  String   @default("") @db.VarChar(26)
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+  id        String   @id @db.VarChar(26)
+  userId    String   @db.VarChar(26)
+  user      User     @relation(fields: [userId], references: [id])
+  title     String   @db.VarChar(200)
+  content   String   @db.Text
+  type      String   @default("system") @db.VarChar(20)
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+  @@index([tenantId])
+  @@map("messages")
+}
+
+model PointLog {
+  tenantId  String   @default("") @db.VarChar(26)
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+  id        String   @id @db.VarChar(26)
+  userId    String   @db.VarChar(26)
+  amount    Int
+  reason    String   @db.VarChar(200)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([tenantId])
+  @@map("point_logs")
+}
+
+// 抽奖系统
+model LotteryActivity {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
+  id          String    @id @db.VarChar(26)
+  name        String    @db.VarChar(200)
+  description String    @default("") @db.Text
+  type        String    @default("wheel") @db.VarChar(20)
+  cover       String    @default("") @db.VarChar(500)
+  status      Int       @default(0)
+  startTime   DateTime?
+  endTime     DateTime?
+  dailyLimit  Int       @default(0)
+  totalLimit  Int       @default(0)
+  sortOrder   Int       @default(0)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  prizes  LotteryPrize[]
+  draws   LotteryDraw[]
+  records LotteryRecord[]
+
+  @@index([status])
+  @@index([deletedAt])
+  @@index([tenantId])
+  @@map("lottery_activities")
+}
+
+model LotteryPrize {
+  tenantId    String          @default("") @db.VarChar(26)
+  tenant      Tenant?         @relation(fields: [tenantId], references: [id])
+  id          String          @id @db.VarChar(26)
+  activityId  String          @db.VarChar(26)
+  activity    LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  name        String          @db.VarChar(100)
+  image       String          @default("") @db.VarChar(500)
+  level       String          @default("") @db.VarChar(20)
+  type        String          @default("virtual") @db.VarChar(20)
+  value       String          @default("") @db.VarChar(200)
+  probability Float           @default(0)
+  stock       Int             @default(0)
+  drawn       Int             @default(0)
+  dailyLimit  Int             @default(0)
+  sortOrder   Int             @default(0)
+  isActive    Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  records LotteryRecord[]
+
+  @@index([activityId])
+  @@index([tenantId])
+  @@map("lottery_prizes")
+}
+
+model LotteryDraw {
+  tenantId   String          @default("") @db.VarChar(26)
+  tenant     Tenant?         @relation(fields: [tenantId], references: [id])
+  id         String          @id @db.VarChar(26)
+  activityId String          @db.VarChar(26)
+  activity   LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  userId     String          @db.VarChar(26)
+  drawCount  Int             @default(1)
+  prizeId    String?         @db.VarChar(26)
+  prizeName  String          @default("") @db.VarChar(100)
+  isWin      Boolean         @default(false)
+  ip         String          @default("") @db.VarChar(50)
+  createdAt  DateTime        @default(now())
+
+  @@index([activityId, userId])
+  @@index([userId])
+  @@index([tenantId])
+  @@map("lottery_draws")
+}
+
+model LotteryRecord {
+  tenantId   String          @default("") @db.VarChar(26)
+  tenant     Tenant?         @relation(fields: [tenantId], references: [id])
+  id         String          @id @db.VarChar(26)
+  activityId String          @db.VarChar(26)
+  activity   LotteryActivity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  prizeId    String?         @db.VarChar(26)
+  prize      LotteryPrize?   @relation(fields: [prizeId], references: [id], onDelete: SetNull)
+  userId     String          @db.VarChar(26)
+  prizeName  String          @default("") @db.VarChar(100)
+  prizeType  String          @default("") @db.VarChar(20)
+  prizeValue String          @default("") @db.VarChar(200)
+  status     Int             @default(0)
+  createdAt  DateTime        @default(now())
+
+  @@index([activityId, status])
+  @@index([userId])
+  @@index([tenantId])
+  @@map("lottery_records")
+}
+
+// 归档表：90 天前的抽奖记录自动迁移到此表
+model LotteryDrawArchive {
+  tenantId   String   @default("") @db.VarChar(26)
+  tenant     Tenant?  @relation(fields: [tenantId], references: [id])
+  id         String   @id @db.VarChar(26)
+  activityId String   @db.VarChar(26)
+  userId     String   @db.VarChar(26)
+  drawCount  Int      @default(1)
+  prizeId    String?  @db.VarChar(26)
+  prizeName  String   @default("") @db.VarChar(100)
+  isWin      Boolean  @default(false)
+  ip         String   @default("") @db.VarChar(50)
+  createdAt  DateTime @default(now())
+  archivedAt DateTime @default(now())
+
+  @@index([activityId, userId])
+  @@index([userId])
+  @@index([archivedAt])
+  @@index([tenantId])
+  @@map("lottery_draws_archive")
+}
+
+// ===== system =====
+// 系统与基础设施领域
+model Media {
+  tenantId     String    @default("") @db.VarChar(26)
+  tenant       Tenant?   @relation(fields: [tenantId], references: [id])
+  id           String    @id @db.VarChar(26)
+  filename     String    @db.VarChar(255)
+  originalName String    @db.VarChar(255)
+  mimeType     String    @db.VarChar(100)
+  size         Int
+  url          String    @db.VarChar(500)
+  width        Int?
+  height       Int?
+  uploaderId   String    @db.VarChar(26)
+  deletedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([mimeType])
+  @@index([uploaderId])
+  @@index([deletedAt])
+  @@index([tenantId])
+  @@map("media")
+}
+
+model Navigation {
+  tenantId  String    @default("") @db.VarChar(26)
+  tenant    Tenant?   @relation(fields: [tenantId], references: [id])
+  id        String    @id @db.VarChar(26)
+  name      String    @db.VarChar(50)
+  location  String    @default("header") @db.VarChar(20)
+  items     Json      @default("[]")
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([deletedAt])
+  @@index([tenantId])
+  @@map("navigations")
+}
+
+model Redirect {
+  tenantId   String   @default("") @db.VarChar(26)
+  tenant     Tenant?  @relation(fields: [tenantId], references: [id])
+  id         String   @id @db.VarChar(26)
+  source     String   @unique @db.VarChar(500)
+  target     String   @db.VarChar(500)
+  statusCode Int      @default(301)
+  isActive   Boolean  @default(true)
+  hitCount   Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([isActive])
+  @@index([tenantId])
+  @@map("redirects")
+}
+
+model SystemConfig {
+  tenantId  String   @default("") @db.VarChar(26)
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+  id        String   @id @db.VarChar(26)
+  key       String   @unique @db.VarChar(100)
+  value     String   @db.Text
+  group     String   @default("general") @db.VarChar(50)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([group])
+  @@index([tenantId])
+  @@map("system_configs")
+}
+
+model OperationLog {
+  tenantId  String   @default("") @db.VarChar(26)
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+  id        String   @id @db.VarChar(26)
+  userId    String?  @db.VarChar(26)
+  module    String   @db.VarChar(50)
+  action    String   @db.VarChar(50)
+  detail    String   @default("") @db.Text
+  ip        String   @default("") @db.VarChar(50)
+  userAgent String   @default("") @db.VarChar(500)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([module])
+  @@index([createdAt])
+  @@index([module, createdAt])
+  @@index([tenantId])
+  @@map("operation_logs")
+}
+
+model Link {
+  tenantId  String    @default("") @db.VarChar(26)
+  tenant    Tenant?   @relation(fields: [tenantId], references: [id])
+  id        String    @id @db.VarChar(26)
+  name      String    @db.VarChar(100)
+  url       String    @db.VarChar(500)
+  logo      String    @default("") @db.VarChar(500)
+  sortOrder Int       @default(0)
+  status    Int       @default(1)
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([deletedAt])
+  @@index([tenantId])
+  @@map("links")
+}
+
+// 表单系统
+model Form {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
+  id          String    @id @db.VarChar(26)
+  name        String    @db.VarChar(200)
+  slug        String    @unique @db.VarChar(100)
+  description String    @default("") @db.Text
+  fields      Json      @default("[]")
+  isActive    Boolean   @default(true)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  submissions FormSubmission[]
+
+  @@index([deletedAt])
+  @@index([tenantId])
+  @@map("forms")
+}
+
+model FormSubmission {
+  tenantId  String   @default("") @db.VarChar(26)
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+  id        String   @id @db.VarChar(26)
+  formId    String   @db.VarChar(26)
+  form      Form     @relation(fields: [formId], references: [id], onDelete: Cascade)
+  data      Json
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([formId])
+  @@index([tenantId])
+  @@map("form_submissions")
+}
+
+// 在线客服
+model CustomerServiceSession {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
+  id          String    @id @db.VarChar(26)
+  visitorName String    @default("") @db.VarChar(100)
+  visitorIp   String    @default("") @db.VarChar(50)
+  visitorInfo Json      @default("{}")
+  userId      String?   @db.VarChar(26)
+  status      Int       @default(0)
+  channel     String    @default("web") @db.VarChar(20)
+  aiEnabled   Boolean   @default(true)
+  aiProvider  String    @default("mimo") @db.VarChar(20)
+  agentId     String?   @db.VarChar(26)
+  rating      Int?
+  closedAt    DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  messages CustomerServiceMessage[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([tenantId])
+  @@map("customer_service_sessions")
+}
+
+model CustomerServiceMessage {
+  tenantId  String                 @default("") @db.VarChar(26)
+  tenant    Tenant?                @relation(fields: [tenantId], references: [id])
+  id        String                 @id @db.VarChar(26)
+  sessionId String                 @db.VarChar(26)
+  session   CustomerServiceSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sender    String                 @db.VarChar(20)
+  content   String                 @db.Text
+  msgType   String                 @default("text") @db.VarChar(20)
+  metadata  Json                   @default("{}")
+  createdAt DateTime               @default(now())
+
+  @@index([sessionId, createdAt])
+  @@index([tenantId])
+  @@map("customer_service_messages")
+}
+
+// Webhook
+model Webhook {
+  tenantId  String    @default("") @db.VarChar(26)
+  tenant    Tenant?   @relation(fields: [tenantId], references: [id])
+  id        String    @id @db.VarChar(26)
+  name      String    @db.VarChar(100)
+  url       String    @db.VarChar(500)
+  secret    String    @default("") @db.VarChar(255)
+  events    Json      @default("[]")
+  isActive  Boolean   @default(true)
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([deletedAt])
+  @@index([tenantId])
+  @@map("webhooks")
+}
+
+// 自定义内容模型
+model ContentModel {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
+  id          String    @id @db.VarChar(26)
+  name        String    @db.VarChar(100)
+  slug        String    @unique @db.VarChar(100)
+  description String    @default("") @db.Text
+  icon        String    @default("") @db.VarChar(50)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  fields  ContentModelField[]
+  entries ContentEntry[]
+
+  @@index([deletedAt])
+  @@index([tenantId])
+  @@map("content_models")
+}
+
+model ContentModelField {
+  tenantId  String       @default("") @db.VarChar(26)
+  tenant    Tenant?      @relation(fields: [tenantId], references: [id])
+  id        String       @id @db.VarChar(26)
+  modelId   String       @db.VarChar(26)
+  model     ContentModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  name      String       @db.VarChar(50)
+  label     String       @db.VarChar(100)
+  type      String       @default("text") @db.VarChar(20)
+  required  Boolean      @default(false)
+  options   Json         @default("{}")
+  sortOrder Int          @default(0)
+  createdAt DateTime     @default(now())
+
+  @@index([modelId])
+  @@index([tenantId])
+  @@map("content_model_fields")
+}
+
+model ContentEntry {
+  tenantId  String       @default("") @db.VarChar(26)
+  tenant    Tenant?      @relation(fields: [tenantId], references: [id])
+  id        String       @id @db.VarChar(26)
+  modelId   String       @db.VarChar(26)
+  model     ContentModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  data      Json
+  status    Int          @default(1)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([modelId])
+  @@index([status])
+  @@index([tenantId])
+  @@map("content_entries")
+}
+
+// 插件
+model Plugin {
+  tenantId  String   @default("") @db.VarChar(26)
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id])
+  id        String   @id @db.VarChar(26)
+  name      String   @db.VarChar(100)
+  slug      String   @unique @db.VarChar(100)
+  version   String   @default("4.0.0") @db.VarChar(20)
+  config    Json     @default("{}")
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+  @@map("plugins")
+}
+
+// 插件提交记录（插件市场开放化）
+model PluginSubmission {
+  tenantId    String    @default("") @db.VarChar(26)
+  tenant      Tenant?   @relation(fields: [tenantId], references: [id])
+  id          String    @id @db.VarChar(26)
+  slug        String    @db.VarChar(100)
+  name        String    @db.VarChar(100)
+  version     String    @default("1.0.0") @db.VarChar(20)
+  description String    @db.Text
+  author      String    @db.VarChar(100)
+  homepage    String    @default("") @db.VarChar(500)
+  repoUrl     String    @default("") @db.VarChar(500)
+  sourceCode  String    @default("") @db.Text
+  status      String    @default("pending") @db.VarChar(20) // pending | approved | rejected
+  reviewNote  String    @default("") @db.Text
+  submittedBy String?   @db.VarChar(26)
+  reviewedBy  String?   @db.VarChar(26)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  reviewedAt  DateTime?
+
+  @@index([tenantId])
+  @@index([status])
+  @@index([slug])
+  @@map("plugin_submissions")
+}
+
+// 归档表：180 天前的操作日志自动迁移到此表
+model OperationLogArchive {
+  tenantId   String   @default("") @db.VarChar(26)
+  tenant     Tenant?  @relation(fields: [tenantId], references: [id])
+  id         String   @id @db.VarChar(26)
+  userId     String?  @db.VarChar(26)
+  module     String   @db.VarChar(50)
+  action     String   @db.VarChar(50)
+  detail     String   @default("") @db.Text
+  ip         String   @default("") @db.VarChar(50)
+  userAgent  String   @default("") @db.VarChar(500)
+  createdAt  DateTime @default(now())
+  archivedAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([module])
+  @@index([archivedAt])
+  @@index([tenantId])
+  @@map("operation_logs_archive")
+}
