@@ -8,6 +8,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { logger } from './utils/logger'
 
 /**
  * 递归扫描路由文件（含子目录）
@@ -63,8 +64,8 @@ export function discoverRouteModules(routesDir: string): Array<{ file: string; e
           exportName,
         })
       }
-    } catch {
-      /* skip unreadable files */
+    } catch (err) {
+      logger.debug('[ModuleRegistry] 跳过不可读文件:', err)
     }
   }
 
