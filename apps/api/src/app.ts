@@ -38,6 +38,7 @@ import { sanitizeInput } from './middleware/sanitize'
 import { apiVersionMiddleware, versionRoutes } from './middleware/api-version'
 import { auditLog } from './middleware/audit'
 import { tenantMiddleware, createTenantPrismaMiddleware } from './middleware/tenant'
+import { siteMiddleware, createSitePrismaMiddleware } from './services/multi-site'
 
 // ====== 服务 ======
 import { validateEnv } from './config/env'
@@ -105,6 +106,7 @@ app.use('*', sentryMiddleware()) // [2] Sentry：捕获后续所有异常
 app.use('*', otelMiddleware()) // [2.5] OTel：分布式追踪（需在 Sentry 后，requestId 前）
 app.use('*', requestId()) // [3] 请求 ID：后续中间件/logger 依赖 c.get('requestId')
 app.use('*', tenantMiddleware()) // [3.5] 租户解析：注入 tenantId 到上下文
+app.use('*', siteMiddleware) // [3.6] 站点解析：注入 siteId 到上下文
 app.use('*', async (c, next) => {
   // [4] 日志上下文：绑定 requestId + traceId + spanId + IP 到 AsyncLocalStorage
   const reqId = c.get('requestId') || c.req.header('x-request-id') || ''
@@ -324,6 +326,12 @@ async function bootstrap() {
   const { getCache, getRedisClient } = await import('./services/cache')
   container.registerInstance(Tokens.cache, getCache())
   container.registerInstance(Tokens.redis, getRedisClient())
+
+  // 注册 Prisma 站点隔离中间件
+  const { prisma } = await import('@dotcms/db')
+  const { createSitePrismaMiddleware: sitePrismaMid } = await import('./services/multi-site')
+  prisma.$use(sitePrismaMid())
+  logger.info('[Prisma] 站点隔离中间件已注册')
 
   startCleanupScheduler()
 

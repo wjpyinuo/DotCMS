@@ -11,6 +11,7 @@ import { prisma } from '../utils/prisma-client'
 import { authGuard, requirePermission } from '../middleware/auth'
 import { logger } from '../utils/logger'
 import { AppError } from '../utils/errors'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Context, Next } from 'hono'
 
 // ===== 站点上下文 =====
@@ -19,6 +20,14 @@ declare module 'hono' {
   interface ContextVariableMap {
     siteId: string | null
   }
+}
+
+/** 站点 AsyncLocalStorage — Prisma 中间件可全局访问 */
+export const siteContext = new AsyncLocalStorage<{ siteId: string }>()
+
+/** 获取当前请求的站点 ID */
+export function getCurrentSiteId(): string | undefined {
+  return siteContext.getStore()?.siteId
 }
 
 const SITE_HEADER = 'x-site-id'
@@ -53,18 +62,97 @@ export async function siteMiddleware(c: Context, next: Next) {
     }
   }
 
-  c.set('siteId', siteId || 'default')
-  await next()
+  const resolved = siteId || 'default'
+  c.set('siteId', resolved)
+
+  // 在 AsyncLocalStorage 中执行后续中间件
+  await siteContext.run({ siteId: resolved }, async () => {
+    await next()
+  })
 }
 
 /**
  * 构建站点级查询条件
+ *
+ * 为所有含 siteId 的模型自动注入 WHERE siteId = ?。
+ * 默认站点（'default'）不添加过滤，兼容单站点模式。
  */
 export function siteWhere(c: Context, extra: Record<string, any> = {}): Record<string, any> {
   const siteId = c.get('siteId')
   if (!siteId || siteId === 'default') return extra
-  // 文章/页面等通过 JSON 字段存储站点列表
-  return { ...extra }
+  return { ...extra, siteId }
+}
+
+/**
+ * 含 siteId 字段的模型列表
+ */
+const SITE_MODELS = [
+  'Article',
+  'Category',
+  'Tag',
+  'Page',
+  'Comment',
+]
+
+/**
+ * Prisma 站点隔离中间件
+ * 自动为所有站点级查询追加 siteId 条件
+ *
+ * 使用方式：prisma.$use(createSitePrismaMiddleware())
+ */
+export function createSitePrismaMiddleware() {
+  return async (params: any, next: any) => {
+    const siteId = getCurrentSiteId()
+    if (!siteId || siteId === 'default') {
+      return next(params)
+    }
+
+    if (!SITE_MODELS.includes(params.model)) {
+      return next(params)
+    }
+
+    // 查询操作：追加 siteId 条件
+    if (['findMany', 'findFirst', 'findFirstOrThrow', 'findUniqueOrThrow', 'count', 'aggregate', 'groupBy'].includes(params.action)) {
+      params.args = params.args || {}
+      params.args.where = { ...params.args.where, siteId }
+    }
+
+    // findUnique 重写为 findFirst（确保 siteId 生效）
+    if (params.action === 'findUnique') {
+      params.action = 'findFirst'
+      params.args = params.args || {}
+      params.args.where = { ...params.args.where, siteId }
+    }
+
+    // 写入操作：注入 siteId
+    if (['create', 'createMany'].includes(params.action)) {
+      params.args = params.args || {}
+      if (params.args.data) {
+        if (Array.isArray(params.args.data)) {
+          params.args.data = params.args.data.map((d: any) => ({ ...d, siteId }))
+        } else {
+          params.args.data = { ...params.args.data, siteId }
+        }
+      }
+    }
+
+    // 更新/删除：追加 siteId 到 where
+    if (['update', 'updateMany', 'delete', 'deleteMany'].includes(params.action)) {
+      params.args = params.args || {}
+      params.args.where = { ...params.args.where, siteId }
+    }
+
+    // Upsert：where + create 注入 siteId
+    if (params.action === 'upsert') {
+      params.args = params.args || {}
+      params.args.where = { ...params.args.where, siteId }
+      if (params.args.create) {
+        params.args.create = { ...params.args.create, siteId }
+      }
+    }
+
+    return next(params)
+  }
 }
 
 // ===== 站点 CRUD =====

@@ -3,6 +3,7 @@ model Article {
   id           String    @id @db.VarChar(26)
   tenantId     String    @default("") @db.VarChar(26)
   tenant       Tenant?   @relation(fields: [tenantId], references: [id])
+  siteId       String    @default("default") @db.VarChar(50)
   title        String    @db.VarChar(200)
   slug         String    @unique @db.VarChar(200)
   excerpt      String    @default("") @db.Text
@@ -32,6 +33,7 @@ model Article {
   @@index([status])
   @@index([deletedAt])
   @@index([tenantId])
+  @@index([siteId])
   @@index([categoryId])
   @@index([authorId])
   @@index([slug])
@@ -45,6 +47,7 @@ model Article {
 model Category {
   tenantId    String    @default("") @db.VarChar(26)
   tenant      Tenant?   @relation(fields: [tenantId], references: [id])
+  siteId      String    @default("default") @db.VarChar(50)
   id          String     @id @db.VarChar(26)
   name        String     @db.VarChar(100)
   slug        String     @unique @db.VarChar(100)
@@ -70,11 +73,13 @@ model Category {
   @@index([deletedAt])
   @@map("categories")
   @@index([tenantId])
+  @@index([siteId])
 }
 
 model Tag {
   tenantId    String    @default("") @db.VarChar(26)
   tenant      Tenant?   @relation(fields: [tenantId], references: [id])
+  siteId      String    @default("default") @db.VarChar(50)
   id        String   @id @db.VarChar(26)
   name      String   @unique @db.VarChar(50)
   slug      String   @unique @db.VarChar(50)
@@ -85,11 +90,13 @@ model Tag {
 
   @@map("tags")
   @@index([tenantId])
+  @@index([siteId])
 }
 
 model Page {
   tenantId    String    @default("") @db.VarChar(26)
   tenant      Tenant?   @relation(fields: [tenantId], references: [id])
+  siteId      String    @default("default") @db.VarChar(50)
   id          String   @id @db.VarChar(26)
   title       String   @db.VarChar(200)
   slug        String   @unique @db.VarChar(200)
@@ -109,6 +116,7 @@ model Page {
   @@index([deletedAt])
   @@map("pages")
   @@index([tenantId])
+  @@index([siteId])
 }
 
 model ArticleRevision {
@@ -150,6 +158,7 @@ model ContentRelation {
 model Comment {
   tenantId    String    @default("") @db.VarChar(26)
   tenant      Tenant?   @relation(fields: [tenantId], references: [id])
+  siteId      String    @default("default") @db.VarChar(50)
   id        String   @id @db.VarChar(26)
   articleId String   @db.VarChar(26)
   article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
@@ -169,6 +178,7 @@ model Comment {
   @@index([deletedAt])
   @@map("comments")
   @@index([tenantId])
+  @@index([siteId])
 }
 
 model Favorite {
