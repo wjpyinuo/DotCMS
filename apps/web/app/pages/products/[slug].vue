@@ -26,7 +26,7 @@
           </a-table>
         </div>
         <!-- 内容 -->
-        <div class="prose max-w-none" v-html="article.content"></div>
+        <div class="prose max-w-none" :innerHTML="safeHtml(article.content)"></div>
         <!-- 询价按钮 -->
         <div class="mt-8 pt-6 border-t">
           <a-button type="primary" size="large" @click="showInquiry = true">
@@ -57,7 +57,8 @@
   </div>
 </template>
 
-<script setup lang="ts">
+<script>
+import { useSafeHtml } from '~/composables/useSafeHtml' setup lang="ts">
 definePageMeta({ name: 'products-detail' })
 
 const route = useRoute()
