@@ -22,7 +22,7 @@
  *     SECRETS_VAULT_TOKEN=hvs.xxx  (或通过 VAULT_TOKEN 环境变量)
  *     SECRETS_VAULT_PATH=secret/data/dotcms
  */
-import { AppError } from '../utils/errors'
+import { AppError, errorMessage } from '../utils/errors'
 import { logger } from '../utils/logger'
 
 interface SecretsConfig {
@@ -94,7 +94,7 @@ async function loadFromAws(config: SecretsConfig['aws']): Promise<Record<string,
       }
       logger.info(`[Secrets] AWS 已加载: ${name}`)
     } catch (err) {
-      logger.error(`[Secrets] AWS 加载失败 ${name}: ${(err as Error).message}`)
+      logger.error(`[Secrets] AWS 加载失败 ${name}: ${errorMessage(err)}`)
     }
   }
 
@@ -124,7 +124,7 @@ async function loadFromVault(config: SecretsConfig['vault']): Promise<Record<str
     logger.info(`[Secrets] Vault 已加载: ${Object.keys(secrets).length} 个密钥`)
     return secrets
   } catch (err) {
-    logger.error(`[Secrets] Vault 加载失败: ${(err as Error).message}`)
+    logger.error(`[Secrets] Vault 加载失败: ${errorMessage(err)}`)
     return {}
   }
 }
