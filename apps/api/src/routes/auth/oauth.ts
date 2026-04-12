@@ -117,7 +117,7 @@ function githubConfig(): OAuthConfig | null {
         body: JSON.stringify({ client_id: clientId, client_secret: clientSecret, code, redirect_uri: redirectUri }),
       })
       if (!res.ok) throw AppError.unauthorized(`GitHub 认证失败:  ${res.status}`)
-      const data = (await res.json()) as unknown
+      const data: unknown = await res.json()
       if (data.error) throw AppError.unauthorized(`GitHub OAuth 错误:  ${data.error_description || data.error}`)
       return { accessToken: data.access_token }
     },
@@ -131,10 +131,10 @@ function githubConfig(): OAuthConfig | null {
         }),
       ])
       if (!userRes.ok) throw AppError.unauthorized(`GitHub 用户信息获取失败:  ${userRes.status}`)
-      const user = (await userRes.json()) as unknown
+      const user: unknown = await userRes.json()
       let email = user.email || ''
       if (!email && emailRes.ok) {
-        const emails = (await emailRes.json()) as unknown[]
+        const emails: unknown[] = await emailRes.json()
         const primary = emails.find((e: Record<string, unknown>) => e.primary && e.verified)
         email = primary?.email || emails[0]?.email || ''
       }
@@ -174,7 +174,7 @@ function googleConfig(): OAuthConfig | null {
         }),
       })
       if (!res.ok) throw AppError.unauthorized(`Google 认证失败:  ${res.status}`)
-      const data = (await res.json()) as unknown
+      const data: unknown = await res.json()
       if (data.error) throw AppError.unauthorized(`Google OAuth 错误:  ${data.error_description || data.error}`)
       return { accessToken: data.access_token }
     },
@@ -183,7 +183,7 @@ function googleConfig(): OAuthConfig | null {
         headers: { Authorization: `Bearer ${accessToken}` },
       })
       if (!res.ok) throw AppError.unauthorized(`Google 用户信息获取失败:  ${res.status}`)
-      const user = (await res.json()) as unknown
+      const user: unknown = await res.json()
       return {
         providerId: String(user.id),
         nickname: user.name || user.given_name || '',
@@ -211,7 +211,7 @@ function wechatConfig(): OAuthConfig | null {
       const url = `https://api.weixin.qq.com/sns/oauth2/access_token?appid=${clientId}&secret=${clientSecret}&code=${code}&grant_type=authorization_code`
       const res = await fetch(url)
       if (!res.ok) throw AppError.unauthorized(`微信认证失败:  ${res.status}`)
-      const data = (await res.json()) as unknown
+      const data: unknown = await res.json()
       if (data.errcode) throw AppError.unauthorized(`微信 OAuth 错误:  ${data.errmsg || data.errcode}`)
       return { accessToken: data.access_token }
     },
@@ -356,12 +356,12 @@ export const oauthRoutes = new Hono()
         // 重新请求一次以获取完整信息
         const tokenUrl = `https://api.weixin.qq.com/sns/oauth2/access_token?appid=${config.clientId}&secret=${config.clientSecret}&code=${code}&grant_type=authorization_code`
         const tokenRes = await fetch(tokenUrl)
-        const tokenData = (await tokenRes.json()) as unknown
+        const tokenData: unknown = await tokenRes.json()
         if (tokenData.errcode) throw AppError.unauthorized(`微信错误:  ${tokenData.errmsg}`)
 
         const userInfoUrl = `https://api.weixin.qq.com/sns/userinfo?access_token=${tokenData.access_token}&openid=${tokenData.openid}&lang=zh_CN`
         const userRes = await fetch(userInfoUrl)
-        const userData = (await userRes.json()) as unknown
+        const userData: unknown = await userRes.json()
         if (userData.errcode) throw AppError.unauthorized(`微信用户信息错误:  ${userData.errmsg}`)
 
         userInfo = {
