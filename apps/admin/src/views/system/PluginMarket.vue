@@ -173,6 +173,7 @@ import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { SafetyOutlined } from '@ant-design/icons-vue'
 import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import api from '@/api'
+import { errorMessage } from '@/utils/error'
 import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import PluginSubmitModal from './PluginSubmitModal.vue'
 import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
@@ -260,8 +261,8 @@ async function installPlugin(slug: string) {
     await api.post('/plugin-registry/install', { slug })
     message.success(t('pluginMarket.installSuccess'))
     await fetchPlugins()
-  } catch (e: Error) {
-    message.error((e as Record<string, any>)?.response?.data?.message || (e as Error)?.message || t('pluginMarket.installFailed'))
+  } catch (e: unknown) {
+    message.error(errorMessage(e) || t('pluginMarket.installFailed'))
   } finally { installing.value = '' }
 }
 
