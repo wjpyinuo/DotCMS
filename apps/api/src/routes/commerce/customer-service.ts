@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '../../config/constants'
 import { Hono } from 'hono'
 import { authGuard, optionalAuth, requirePermission } from '../../middleware/auth'
 import { AppError } from '../../utils/errors'
@@ -42,7 +43,7 @@ export const customerServiceRoutes = new Hono()
       customerServiceRepository.findSessions(where, (page - 1) * 20, 20),
       customerServiceRepository.countSessions(where),
     ])
-    return c.json({ code: 200, data: { items, pagination: { page, pageSize: 20, total, totalPages: Math.ceil(total / 20) } } })
+    return c.json({ code: 200, data: { items, pagination: { page, pageSize: DEFAULT_PAGE_SIZE, total, totalPages: Math.ceil(total / DEFAULT_PAGE_SIZE) } } })
   })
   .get('/providers', async (c) => {
     const providers = [
