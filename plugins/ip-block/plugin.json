@@ -1,7 +1,7 @@
 {
   "name": "IP 黑名单",
   "slug": "ip-block",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "main": "index.ts",
   "description": "基于 IP 地址的访问控制",
   "hooks": ["request.start"]

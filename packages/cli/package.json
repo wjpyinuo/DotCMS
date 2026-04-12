@@ -1,6 +1,6 @@
 {
   "name": "create-dotcms",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "description": "DotCMS 项目脚手架 — 一键创建企业级建站项目",
   "bin": {
     "create-dotcms": "./index.mjs"
