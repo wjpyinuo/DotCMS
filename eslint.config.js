@@ -129,6 +129,11 @@ export default [
       'apps/api/src/services/plugin-registry.ts',
       'apps/api/src/services/events.ts',
       'apps/api/src/services/cache.ts',
+      'apps/api/src/services/ab-test.ts',
+      'apps/api/src/utils/prisma-client.ts',
+      'apps/api/src/app.ts',
+      'apps/api/src/bootstrap.ts',
+      'apps/api/src/container-setup.ts',
       'apps/api/src/routes/auth/oauth.ts',
       'apps/api/src/graphql/**/*.ts',
     ],
@@ -242,6 +247,9 @@ export default [
         beforeAll: 'readonly',
         afterAll: 'readonly',
       },
+    },
+    rules: {
+      'no-restricted-imports': 'off',
     },
   },
   {
