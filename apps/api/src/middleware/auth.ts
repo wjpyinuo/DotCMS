@@ -15,7 +15,6 @@ import { prisma } from '@dotcms/db'
 import type { Context, Next } from 'hono'
 import jwt from 'jsonwebtoken'
 import crypto from 'node:crypto'
-import { AppError } from '../utils/errors'
 import { logger } from '../utils/logger'
 import { extractAccessToken, parseExpiry } from '../services/auth-cookies'
 
