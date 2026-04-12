@@ -8,7 +8,7 @@
  *   - 索引同步（启动时全量同步 + 运行时增量更新）
  *   - 优雅降级（MeiliSearch 不可用时回退 SQL LIKE）
  */
-import { AppError } from '../utils/errors'
+import { AppError, errorMessage } from '../utils/errors'
 import { logger } from '../utils/logger'
 
 const MEILI_URL = process.env.MEILI_URL || 'http://localhost:7700'
@@ -157,7 +157,7 @@ export async function initSearchIndex(): Promise<void> {
 
     logger.info('[Search] 所有索引配置完成')
   } catch (err: unknown) {
-    logger.error('[Search] 索引初始化失败:', (err as Error).message)
+    logger.error('[Search] 索引初始化失败:', errorMessage(err))
     throw err
   }
 }
@@ -514,7 +514,7 @@ export async function fullSyncArticles(): Promise<number> {
     )
     return total
   } catch (err: unknown) {
-    logger.error('[Search] 全量同步失败:', (err as Error).message)
+    logger.error('[Search] 全量同步失败:', errorMessage(err))
     return 0
   }
 }
