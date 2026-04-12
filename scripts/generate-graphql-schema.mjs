@@ -142,7 +142,6 @@ function generateGraphQL(models, enums) {
     lines.push(`  type ${model.name} {`)
     for (const f of model.fields) {
       const nullSuffix = f.isOptional ? '' : '!'
-      const listSuffix = f.isArray ? '!' : ''
       lines.push(`    ${f.name}: ${f.type}${nullSuffix}${f.isArray ? `[${f.type}!]!` : ''}`)
     }
     for (const r of model.relations) {

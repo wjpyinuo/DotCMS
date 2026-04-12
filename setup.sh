@@ -24,12 +24,12 @@ if [ ! -f .env ]; then
   JWT_SC=$(cat secrets/jwt_secret.txt)
   ENC_KEY=$(openssl rand -hex 32)
 
-  sed -i "s/DATABASE_URL=.*/DATABASE_URL=\"mysql:\/\/dotcms:${MYSQL_PW}@db:3306\/cms?charset=utf8mb4\"/" .env
-  sed -i "s/^MYSQL_PASSWORD=.*/MYSQL_PASSWORD=${MYSQL_PW}/" .env
-  sed -i "s/^REDIS_PASSWORD=.*/REDIS_PASSWORD=${REDIS_PW}/" .env
-  sed -i "s/^REDIS_URL=.*/REDIS_URL=redis:\/\/:${REDIS_PW}@redis:6379\/0/" .env
-  sed -i "s/^JWT_SECRET=.*/JWT_SECRET=${JWT_SC}/" .env
-  sed -i "s/^ENCRYPTION_KEY=.*/ENCRYPTION_KEY=${ENC_KEY}/" .env
+  sed -i "s|DATABASE_URL=.*|DATABASE_URL=\"mysql://dotcms:${MYSQL_PW}@db:3306/cms?charset=utf8mb4\"|" .env
+  sed -i "s|^MYSQL_PASSWORD=.*|MYSQL_PASSWORD=${MYSQL_PW}|" .env
+  sed -i "s|^REDIS_PASSWORD=.*|REDIS_PASSWORD=${REDIS_PW}|" .env
+  sed -i "s|^REDIS_URL=.*|REDIS_URL=redis://:${REDIS_PW}@redis:6379/0|" .env
+  sed -i "s|^JWT_SECRET=.*|JWT_SECRET=${JWT_SC}|" .env
+  sed -i "s|^ENCRYPTION_KEY=.*|ENCRYPTION_KEY=${ENC_KEY}|" .env
   echo "  ✓ .env 已生成（请检查并修改 SITE_URL 等站点配置）"
 else
   echo "  ⊘ .env 已存在，跳过"
