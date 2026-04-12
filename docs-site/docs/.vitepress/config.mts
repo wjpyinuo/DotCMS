@@ -26,6 +26,7 @@ export default defineConfig({
                 { text: '安装', link: '/guide/installation' },
                 { text: '项目结构', link: '/guide/structure' },
                 { text: '开发指南', link: '/guide/development' },
+                { text: '主题开发', link: '/guide/theme-development' },
               ],
             },
             {
@@ -45,6 +46,7 @@ export default defineConfig({
                 { text: '认证', link: '/api/auth' },
                 { text: '文章', link: '/api/articles' },
                 { text: '分类', link: '/api/categories' },
+                { text: '版本管理', link: '/api/versioning' },
               ],
             },
           ],
@@ -54,6 +56,7 @@ export default defineConfig({
               items: [
                 { text: '概述', link: '/plugin/' },
                 { text: '快速上手', link: '/plugin/quickstart' },
+                { text: '开发指南', link: '/plugin/development' },
                 { text: '钩子系统', link: '/plugin/hooks' },
                 { text: '沙箱安全', link: '/plugin/sandbox' },
                 { text: '配置规范', link: '/plugin/config' },

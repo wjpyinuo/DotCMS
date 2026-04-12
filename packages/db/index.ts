@@ -19,24 +19,52 @@ let _getSiteId: () => string | undefined = () => undefined
  * 注入租户/站点 ID 获取函数
  * 在 API 启动时调用：setIsolationGetters(() => getCurrentTenantId(), () => getCurrentSiteId())
  */
-export function setIsolationGetters(
-  tenantFn: () => string | undefined,
-  siteFn: () => string | undefined,
-) {
+export function setIsolationGetters(tenantFn: () => string | undefined, siteFn: () => string | undefined) {
   _getTenantId = tenantFn
   _getSiteId = siteFn
 }
 
 /** 含租户隔离的模型 */
 const TENANT_MODELS = new Set([
-  'User', 'Role', 'Permission', 'RolePermission', 'OAuthAccount',
-  'Article', 'Category', 'Tag', 'Page', 'ArticleRevision', 'ContentRelation',
-  'Comment', 'Favorite', 'Translation',
-  'ProductSku', 'ProductAttribute', 'Inquiry', 'Message', 'PointLog',
-  'LotteryActivity', 'LotteryPrize', 'LotteryDraw', 'LotteryRecord', 'LotteryDrawArchive',
-  'Media', 'Navigation', 'Redirect', 'SystemConfig', 'OperationLog', 'Link',
-  'Form', 'FormSubmission', 'CustomerServiceSession', 'CustomerServiceMessage',
-  'Webhook', 'ContentModel', 'ContentModelField', 'ContentEntry', 'Plugin',
+  'User',
+  'Role',
+  'Permission',
+  'RolePermission',
+  'OAuthAccount',
+  'Article',
+  'Category',
+  'Tag',
+  'Page',
+  'ArticleRevision',
+  'ContentRelation',
+  'Comment',
+  'Favorite',
+  'Translation',
+  'ProductSku',
+  'ProductAttribute',
+  'Inquiry',
+  'Message',
+  'PointLog',
+  'LotteryActivity',
+  'LotteryPrize',
+  'LotteryDraw',
+  'LotteryRecord',
+  'LotteryDrawArchive',
+  'Media',
+  'Navigation',
+  'Redirect',
+  'SystemConfig',
+  'OperationLog',
+  'Link',
+  'Form',
+  'FormSubmission',
+  'CustomerServiceSession',
+  'CustomerServiceMessage',
+  'Webhook',
+  'ContentModel',
+  'ContentModelField',
+  'ContentEntry',
+  'Plugin',
   'OperationLogArchive',
 ])
 
@@ -44,7 +72,15 @@ const TENANT_MODELS = new Set([
 const SITE_MODELS = new Set(['Article', 'Category', 'Tag', 'Page', 'Comment'])
 
 // 查询操作列表
-const READ_ACTIONS = new Set(['findMany', 'findFirst', 'findFirstOrThrow', 'findUniqueOrThrow', 'count', 'aggregate', 'groupBy'])
+const READ_ACTIONS = new Set([
+  'findMany',
+  'findFirst',
+  'findFirstOrThrow',
+  'findUniqueOrThrow',
+  'count',
+  'aggregate',
+  'groupBy',
+])
 const WRITE_ACTIONS = new Set(['create', 'createMany'])
 const UPDATE_DELETE_ACTIONS = new Set(['update', 'updateMany', 'delete', 'deleteMany'])
 
@@ -242,31 +278,34 @@ function siteExtension() {
  */
 export const prisma: PrismaClient =
   globalForPrisma.prisma ??
-  (basePrisma.$extends({
-    query: {
-      $allModels: {
-        async create({ args, query }) {
-          // 如果模型有 id 字段且未提供值，自动生成 ULID
-          if (args.data && typeof args.data === 'object' && !('id' in args.data)) {
-            ;(args.data as Record<string, unknown>).id = generateUlid()
-          }
-          return query(args)
-        },
-        async createMany({ args, query }) {
-          if (Array.isArray(args.data)) {
-            for (const item of args.data) {
-              if (typeof item === 'object' && item && !('id' in item)) {
-                ;(item as Record<string, unknown>).id = generateUlid()
-              }
+  (basePrisma
+    .$extends({
+      query: {
+        $allModels: {
+          async create({ args, query }) {
+            // 如果模型有 id 字段且未提供值，自动生成 ULID
+            if (args.data && typeof args.data === 'object' && !('id' in args.data)) {
+              ;(args.data as Record<string, unknown>).id = generateUlid()
             }
-          } else if (args.data && typeof args.data === 'object' && !('id' in args.data)) {
-            ;(args.data as Record<string, unknown>).id = generateUlid()
-          }
-          return query(args)
+            return query(args)
+          },
+          async createMany({ args, query }) {
+            if (Array.isArray(args.data)) {
+              for (const item of args.data) {
+                if (typeof item === 'object' && item && !('id' in item)) {
+                  ;(item as Record<string, unknown>).id = generateUlid()
+                }
+              }
+            } else if (args.data && typeof args.data === 'object' && !('id' in args.data)) {
+              ;(args.data as Record<string, unknown>).id = generateUlid()
+            }
+            return query(args)
+          },
         },
       },
-    },
-  }).$extends(tenantExtension()).$extends(siteExtension()) as unknown as PrismaClient)
+    })
+    .$extends(tenantExtension() as any)
+    .$extends(siteExtension() as any) as unknown as PrismaClient)
 
 if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma
 
