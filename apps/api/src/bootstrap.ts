@@ -1,3 +1,4 @@
+import { errorMessage } from './utils/errors'
 /**
  * 应用启动引导 — 初始化全部子系统
  */
@@ -65,7 +66,7 @@ export async function bootstrap(): Promise<void> {
       logger.warn('[Search] MeiliSearch 不可用，全文搜索将回退到 SQL LIKE')
     }
   } catch (err: unknown) {
-    logger.warn('[Search] 搜索引擎初始化跳过:', (err as Error).message)
+    logger.warn('[Search] 搜索引擎初始化跳过:', errorMessage(err))
   }
 
   logger.info('🚀 DotCMS v4 全部子系统已就绪')
