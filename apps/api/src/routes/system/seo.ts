@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '../../config/constants'
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
@@ -12,7 +13,7 @@ export const seoRoutes = new Hono()
       seoRepository.findRedirects(where, (page - 1) * 20, 20),
       seoRepository.countRedirects(where),
     ])
-    return c.json({ code: 200, data: { items, pagination: { page, pageSize: 20, total, totalPages: Math.ceil(total / 20) } } })
+    return c.json({ code: 200, data: { items, pagination: { page, pageSize: DEFAULT_PAGE_SIZE, total, totalPages: Math.ceil(total / DEFAULT_PAGE_SIZE) } } })
   })
   .post('/redirects', authGuard, requirePermission('seo:manage'),
     zValidator('json', z.object({ source: z.string().min(1), target: z.string().min(1), statusCode: z.number().default(301) })),
