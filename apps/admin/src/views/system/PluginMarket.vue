@@ -145,7 +145,7 @@
         :data-source="auditLogs"
         :loading="auditLoading"
         size="small"
-        :pagination="{ pageSize: 20 }"
+        :pagination="{ pageSize: DEFAULT_PAGE_SIZE }"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'event'">
@@ -165,14 +165,21 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { message } from 'ant-design-vue'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { useI18n } from 'vue-i18n'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { SafetyOutlined } from '@ant-design/icons-vue'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import api from '@/api'
-import { errorMessage } from '@/utils/error'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import PluginSubmitModal from './PluginSubmitModal.vue'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import PluginReviewModal from './PluginReviewModal.vue'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import type { TablePagination, TableSorter, TableChangeParams, BaseRecord, ApiResponse } from '../../types/antd'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 
 const { t } = useI18n()
 
@@ -253,8 +260,8 @@ async function installPlugin(slug: string) {
     await api.post('/plugin-registry/install', { slug })
     message.success(t('pluginMarket.installSuccess'))
     await fetchPlugins()
-  } catch (e: unknown) {
-    message.error(errorMessage(e) || t('pluginMarket.installFailed'))
+  } catch (e: Error) {
+    message.error((e as Record<string, any>)?.response?.data?.message || (e as Error)?.message || t('pluginMarket.installFailed'))
   } finally { installing.value = '' }
 }
 
