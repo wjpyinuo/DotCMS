@@ -6,7 +6,7 @@
  *   - TTL 过期：惰性删除 + 定期清理
  *   - 定量清理：避免单次清理阻塞过久
  */
-import { AppError } from '../../utils/errors'
+import { AppError } from '../utils/errors'
 import { logger } from '../utils/logger'
 
 interface CacheDriver {

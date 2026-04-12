@@ -9,7 +9,7 @@
  *
  * 通过 STORAGE_DRIVER 环境变量切换。
  */
-import { AppError } from '../../utils/errors'
+import { AppError } from '../utils/errors'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import crypto from 'node:crypto'

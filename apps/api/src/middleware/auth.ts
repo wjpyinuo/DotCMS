@@ -10,7 +10,7 @@
  *   - Refresh Token 由 Redis Set 追踪，支持即时吊销 + Rotation
  *   - 无 Redis 时拒绝启动 Token 服务（fail-fast，不提供不安全的降级）
  */
-import { AppError } from '../../utils/errors'
+import { AppError } from '../utils/errors'
 import { prisma } from '@dotcms/db'
 import type { Context, Next } from 'hono'
 import jwt from 'jsonwebtoken'

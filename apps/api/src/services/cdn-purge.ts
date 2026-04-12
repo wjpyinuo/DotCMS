@@ -14,7 +14,7 @@
  *   // 分类变更时
  *   await purgeByTags(['categories', 'articles']) // 文章页可能显示分类名
  */
-import { AppError } from '../../utils/errors'
+import { AppError } from '../utils/errors'
 import { logger } from '../utils/logger'
 
 /** CDN 提供商类型 */

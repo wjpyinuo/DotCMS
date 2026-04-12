@@ -1,7 +1,7 @@
 /**
  * AI 客服服务 — MiMo / 通义千问 / DeepSeek
  */
-import { AppError } from '../../utils/errors'
+import { AppError } from '../utils/errors'
 import { logger } from '../utils/logger'
 
 interface ChatMessage {

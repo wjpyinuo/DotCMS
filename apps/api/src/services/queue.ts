@@ -13,7 +13,7 @@
  *   - 任务状态可查询
  *   - 优雅关闭（等待进行中任务完成）
  */
-import { AppError } from '../../utils/errors'
+import { AppError } from '../utils/errors'
 import { logger } from '../utils/logger'
 import { EventEmitter } from 'node:events'
 

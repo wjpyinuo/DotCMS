@@ -8,7 +8,7 @@
  *   - 索引同步（启动时全量同步 + 运行时增量更新）
  *   - 优雅降级（MeiliSearch 不可用时回退 SQL LIKE）
  */
-import { AppError } from '../../utils/errors'
+import { AppError } from '../utils/errors'
 import { logger } from '../utils/logger'
 
 const MEILI_URL = process.env.MEILI_URL || 'http://localhost:7700'

@@ -22,7 +22,7 @@
  *     SECRETS_VAULT_TOKEN=hvs.xxx  (或通过 VAULT_TOKEN 环境变量)
  *     SECRETS_VAULT_PATH=secret/data/dotcms
  */
-import { AppError } from '../../utils/errors'
+import { AppError } from '../utils/errors'
 import { logger } from '../utils/logger'
 
 interface SecretsConfig {
