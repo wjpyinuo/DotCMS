@@ -107,11 +107,17 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, computed } from 'vue'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { message } from 'ant-design-vue'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { useI18n } from 'vue-i18n'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { ExportOutlined, EyeOutlined } from '@ant-design/icons-vue'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import api from '@/api'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import type { TablePagination, TableSorter, TableChangeParams, BaseRecord, ApiResponse } from '../../types/antd'
+import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 
 const { t } = useI18n()
 const loading = ref(false)
@@ -122,7 +128,7 @@ const filter = reactive({
   ip: '',
   dateRange: null as unknown,
 })
-const pagination = reactive({ current: 1, pageSize: 20, total: 0 })
+const pagination = reactive({ current: 1, pageSize: DEFAULT_PAGE_SIZE, total: 0 })
 
 const modules = ['auth', 'article', 'user', 'config', 'media', 'member', 'system', 'seo', 'plugin']
 const actions = ['create', 'update', 'delete', 'login', 'logout', 'export', 'import', 'config_change']
