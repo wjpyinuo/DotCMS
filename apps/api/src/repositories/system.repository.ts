@@ -23,10 +23,10 @@ export class SystemRepository {
   }
 
   async getDbSize() {
-    const result = await this._prisma.$queryRawUnsafe<Array<{ size: string }>>(
-      `SELECT ROUND(SUM(data_length + index_length) / 1024 / 1024, 2) AS size
-       FROM information_schema.tables WHERE table_schema = DATABASE()`,
-    )
+    const result = await this._prisma.$queryRaw<Array<{ size: string }>>`
+      SELECT ROUND(SUM(data_length + index_length) / 1024 / 1024, 2) AS size
+      FROM information_schema.tables WHERE table_schema = DATABASE()
+    `
     return result[0]?.size ?? '0'
   }
 

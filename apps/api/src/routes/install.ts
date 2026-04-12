@@ -257,6 +257,7 @@ async function testDatabase(): Promise<{
     const latency = Date.now() - start
 
     // 检查核心表是否存在（使用 information_schema 防注入）
+    // $queryRawUnsafe: 安全 — coreTables 是硬编码常量，无用户输入
     const coreTables = ['users', 'roles', 'articles', 'categories', 'system_configs']
     const placeholders = coreTables.map(() => '?').join(',')
     const existingTables = await prisma.$queryRawUnsafe<Array<{ TABLE_NAME: string }>>(
