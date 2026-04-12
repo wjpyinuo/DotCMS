@@ -68,7 +68,7 @@ export function tenantMiddleware() {
     let tenantId: string | undefined
 
     // 策略 1: JWT 中的 tenantId（auth 中间件设置）
-    tenantId = c.get('tenantId' as any)
+    tenantId = c.get('tenantId' as never as string)
 
     // 策略 2: 请求头
     if (!tenantId) {
@@ -113,7 +113,7 @@ export function tenantMiddleware() {
     }
 
     // 注入到 Hono 上下文
-    c.set('tenantId' as any, tenantId)
+    c.set('tenantId' as never as string, tenantId)
 
     // 在 AsyncLocalStorage 中执行后续中间件
     await tenantContext.run(ctx, async () => {

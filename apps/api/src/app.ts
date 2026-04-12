@@ -293,7 +293,7 @@ function validateMiddlewareOrder(app: Hono): void {
   //   timing [1] → requestId [3] → logContext [4] → rateLimiter [9] → sanitize [10] → csrf [11]
   //
   // 实际校验方式：检查注册的中间件数组顺序
-  const middlewares = (app as any).router?.rules?.('GET', '/') ?? []
+  const middlewares = (app as unknown as Record<string, any>).router?.rules?.('GET', '/') ?? []
   if (process.env.NODE_ENV === 'production' || middlewares.length === 0) return
 
   // 简单断言：requestId 必须在 rateLimiter/sanitize/csrf 之前

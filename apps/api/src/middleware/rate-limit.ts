@@ -199,7 +199,7 @@ export function tenantRateLimiter(maxPerMinute = 200) {
     max: maxPerMinute,
     prefix: 'tenant',
     keyGenerator: (c: Context) => {
-      const tenantId = (c.get as any)('tenantId') || 'default'
+      const tenantId = c.get('tenantId' as never as string) || 'default'
       return `tenant:${tenantId}`
     },
   })

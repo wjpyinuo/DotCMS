@@ -13,7 +13,8 @@ export const importExportRoutes = new Hono()
     return c.json(articles)
   })
   .get('/categories/export', authGuard, requirePermission('category:read'), async (c) => {
-    const cats = await categoryRepository.findMany({})
+    // 导出上限 10000 条，防止 OOM
+    const cats = await categoryRepository.findMany({ take: 10000 })
     c.header('Content-Type', 'application/json')
     c.header('Content-Disposition', 'attachment; filename=categories-export.json')
     return c.json(cats)

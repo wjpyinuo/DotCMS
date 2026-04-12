@@ -149,7 +149,7 @@ async function purgeCloudflareByTags(tags: string[]): Promise<void> {
     headers: { Authorization: `Bearer ${config.apiToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ tags }),
   })
-  const data = (await res.json()) as any
+  const data = (await res.json()) as Record<string, unknown>
   if (!data.success) {
     throw AppError.internal('Cloudflare CDN 缓存清除失败')
   }
@@ -161,7 +161,7 @@ async function purgeCloudflareByUrls(urls: string[]): Promise<void> {
     headers: { Authorization: `Bearer ${config.apiToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ files: urls }),
   })
-  const data = (await res.json()) as any
+  const data = (await res.json()) as Record<string, unknown>
   if (!data.success) {
     throw AppError.internal('Cloudflare CDN 缓存清除失败')
   }

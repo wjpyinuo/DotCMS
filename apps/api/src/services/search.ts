@@ -279,7 +279,7 @@ async function searchAll(params: SearchParams): Promise<SearchResult> {
 
   for (const result of results) {
     if (result.status === 'fulfilled') {
-      const data = result.value as any
+      const data = result.value as Record<string, unknown>
       allHits.push(...(data.hits || []).map((h: any) => ({ ...h, _index: data.indexUid || 'unknown' })))
       totalHits += data.estimatedTotalHits || 0
       maxTime = Math.max(maxTime, data.processingTimeMs || 0)
@@ -336,7 +336,7 @@ export async function suggest(q: string, limit: number = 8): Promise<string[]> {
     const suggestions = new Set<string>()
     for (const result of results) {
       if (result.status === 'fulfilled') {
-        for (const hit of (result.value as any).hits || []) {
+        for (const hit of (result.value as Record<string, unknown>).hits || []) {
           const text = hit.title || hit.name
           if (text) suggestions.add(text)
           if (suggestions.size >= limit) break
@@ -555,7 +555,7 @@ export async function removeArticleFromIndex(id: string) {
 export async function isSearchHealthy(): Promise<boolean> {
   try {
     const res = await meiliFetch('/health')
-    return (res as any).status === 'available'
+    return (res as Record<string, unknown>).status === 'available'
   } catch {
     return false
   }

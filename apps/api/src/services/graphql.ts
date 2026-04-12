@@ -67,8 +67,8 @@ export const graphqlRoutes = new Hono()
           const extensions: Record<string, unknown> = {
             ...(e.extensions || {}),
           }
-          if (appErr && 'errorCode' in (appErr as any)) {
-            extensions.error = (appErr as any).errorCode
+          if (appErr && 'errorCode' in appErr) {
+            extensions.error = (appErr as Record<string, unknown>).errorCode
           } else {
             extensions.error = 'INTERNAL_ERROR'
           }
