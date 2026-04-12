@@ -1,20 +1,20 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-600 to-indigo-700">
-    <a-card class="w-[400px] shadow-xl">
-      <h2 class="text-2xl font-bold text-center mb-8">{{ t('login.title') }}</h2>
-      <a-form :model="form" @finish="handleLogin" layout="vertical">
+  <div class="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-600 to-indigo-700" role="main">
+    <a-card class="w-[400px] shadow-xl" :aria-label="t('login.title')">
+      <h2 class="text-2xl font-bold text-center mb-8" id="login-heading">{{ t('login.title') }}</h2>
+      <a-form :model="form" @finish="handleLogin" layout="vertical" aria-labelledby="login-heading">
         <a-form-item name="username" :rules="[{ required: true, message: t('login.usernameRequired') }]">
-          <a-input v-model:value="form.username" :placeholder="t('login.username')" size="large">
+          <a-input v-model:value="form.username" :placeholder="t('login.username')" size="large" :aria-label="t('login.username')" autocomplete="username">
             <template #prefix><UserOutlined /></template>
           </a-input>
         </a-form-item>
         <a-form-item name="password" :rules="[{ required: true, message: t('login.passwordRequired') }]">
-          <a-input-password v-model:value="form.password" :placeholder="t('login.password')" size="large">
+          <a-input-password v-model:value="form.password" :placeholder="t('login.password')" size="large" :aria-label="t('login.password')" autocomplete="current-password">
             <template #prefix><LockOutlined /></template>
           </a-input-password>
         </a-form-item>
         <a-form-item>
-          <a-button type="primary" html-type="submit" size="large" block :loading="loading">
+          <a-button type="primary" html-type="submit" size="large" block :loading="loading" :aria-label="t('login.login')">
             {{ t('login.login') }}
           </a-button>
         </a-form-item>
