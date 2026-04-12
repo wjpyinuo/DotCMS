@@ -69,5 +69,5 @@ export async function bootstrap(): Promise<void> {
     logger.warn('[Search] 搜索引擎初始化跳过:', errorMessage(err))
   }
 
-  logger.info('🚀 DotCMS v4 全部子系统已就绪')
+  logger.info('🚀 DotCMS v3 全部子系统已就绪')
 }
