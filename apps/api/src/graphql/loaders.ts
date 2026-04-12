@@ -85,7 +85,7 @@ export const categoryChildrenLoader = new DataLoader<
     for (const child of children) {
       const key = child.parentId ?? ''
       if (!grouped.has(key)) grouped.set(key, [])
-      grouped.get(key)!.push(child)
+      grouped.get(key)?.push(child)
     }
     return parentIds.map((id) => grouped.get(id) ?? [])
   },
@@ -201,7 +201,7 @@ export function createLoaders() {
         for (const reply of replies) {
           const key = reply.parentId ?? ''
           if (!grouped.has(key)) grouped.set(key, [])
-          grouped.get(key)!.push(reply)
+          grouped.get(key)?.push(reply)
         }
         return parentIds.map((id) => grouped.get(id) ?? [])
       },
@@ -218,7 +218,7 @@ export function createLoaders() {
         const grouped = new Map<string, typeof messages>()
         for (const msg of messages) {
           if (!grouped.has(msg.sessionId)) grouped.set(msg.sessionId, [])
-          grouped.get(msg.sessionId)!.push(msg)
+          grouped.get(msg.sessionId)?.push(msg)
         }
         return sessionIds.map((id) => grouped.get(id) ?? [])
       },
