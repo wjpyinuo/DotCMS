@@ -58,12 +58,17 @@
               </div>
             </template>
             <template #extra>
-              <a-tooltip v-if="plugin.health !== undefined" :title="plugin.health ? t('pluginMarket.healthy') : t('pluginMarket.unhealthy')">
+              <a-tooltip
+                v-if="plugin.health !== undefined"
+                :title="plugin.health ? t('pluginMarket.healthy') : t('pluginMarket.unhealthy')"
+              >
                 <a-badge :status="plugin.health ? 'success' : 'error'" />
               </a-tooltip>
             </template>
 
-            <p class="text-gray-500 text-sm mb-3 min-h-[40px]">{{ plugin.description || t('pluginMarket.noDescription') }}</p>
+            <p class="text-gray-500 text-sm mb-3 min-h-[40px]">
+              {{ plugin.description || t('pluginMarket.noDescription') }}
+            </p>
 
             <div class="flex items-center justify-between text-xs text-gray-400 mb-1">
               <span>v{{ plugin.version }}</span>
@@ -96,10 +101,7 @@
                 >
                   {{ plugin.active ? t('pluginMarket.disable') : t('pluginMarket.enable') }}
                 </a-button>
-                <a-popconfirm
-                  :title="t('pluginMarket.uninstallConfirm')"
-                  @confirm="uninstallPlugin(plugin.slug)"
-                >
+                <a-popconfirm :title="t('pluginMarket.uninstallConfirm')" @confirm="uninstallPlugin(plugin.slug)">
                   <a-button size="small" danger>{{ t('pluginMarket.uninstall') }}</a-button>
                 </a-popconfirm>
               </template>
@@ -117,18 +119,24 @@
         <a-descriptions :column="1" bordered size="small">
           <a-descriptions-item :label="t('pluginMarket.slug')">{{ selectedPlugin.slug }}</a-descriptions-item>
           <a-descriptions-item :label="t('pluginMarket.version')">v{{ selectedPlugin.version }}</a-descriptions-item>
-          <a-descriptions-item :label="t('pluginMarket.author')">{{ selectedPlugin.author || '-' }}</a-descriptions-item>
+          <a-descriptions-item :label="t('pluginMarket.author')">{{
+            selectedPlugin.author || '-'
+          }}</a-descriptions-item>
           <a-descriptions-item :label="t('pluginMarket.status')">
             <a-tag :color="getStatusColor(selectedPlugin)">{{ getStatusLabel(selectedPlugin) }}</a-tag>
           </a-descriptions-item>
-          <a-descriptions-item :label="t('pluginMarket.description')">{{ selectedPlugin.description || '-' }}</a-descriptions-item>
-          <a-descriptions-item :label="t('pluginMarket.source')">{{ selectedPlugin.source || 'local' }}</a-descriptions-item>
+          <a-descriptions-item :label="t('pluginMarket.description')">{{
+            selectedPlugin.description || '-'
+          }}</a-descriptions-item>
+          <a-descriptions-item :label="t('pluginMarket.source')">{{
+            selectedPlugin.source || 'local'
+          }}</a-descriptions-item>
           <a-descriptions-item :label="t('pluginMarket.hooks')">
-            <a-tag v-for="h in (selectedPlugin.hooks || [])" :key="h" size="small">{{ h }}</a-tag>
+            <a-tag v-for="h in selectedPlugin.hooks || []" :key="h" size="small">{{ h }}</a-tag>
             <span v-if="!selectedPlugin.hooks?.length">-</span>
           </a-descriptions-item>
           <a-descriptions-item :label="t('pluginMarket.permissions')">
-            <a-tag v-for="p in (selectedPlugin.permissions || [])" :key="p" size="small" color="orange">{{ p }}</a-tag>
+            <a-tag v-for="p in selectedPlugin.permissions || []" :key="p" size="small" color="orange">{{ p }}</a-tag>
             <span v-if="!selectedPlugin.permissions?.length">-</span>
           </a-descriptions-item>
           <a-descriptions-item :label="t('pluginMarket.loadedAt')">
@@ -167,20 +175,13 @@
 import { ref, computed, onMounted } from 'vue'
 import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { message } from 'ant-design-vue'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { useI18n } from 'vue-i18n'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { SafetyOutlined } from '@ant-design/icons-vue'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import api from '@/api'
 import { errorMessage } from '@/utils/error'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import PluginSubmitModal from './PluginSubmitModal.vue'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import PluginReviewModal from './PluginReviewModal.vue'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import type { TablePagination, TableSorter, TableChangeParams, BaseRecord, ApiResponse } from '../../types/antd'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 
 const { t } = useI18n()
 
@@ -210,9 +211,9 @@ const auditVisible = ref(false)
 const auditLoading = ref(false)
 const auditLogs = ref<any[]>([])
 
-const activeCount = computed(() => plugins.value.filter(p => p.active).length)
-const installedCount = computed(() => plugins.value.filter(p => p.installed).length)
-const healthyCount = computed(() => plugins.value.filter(p => p.installed && p.health !== false).length)
+const activeCount = computed(() => plugins.value.filter((p) => p.active).length)
+const installedCount = computed(() => plugins.value.filter((p) => p.installed).length)
+const healthyCount = computed(() => plugins.value.filter((p) => p.installed && p.health !== false).length)
 
 const auditColumns = [
   { title: 'Time', dataIndex: 'timestamp', key: 'timestamp', width: 180 },
@@ -236,11 +237,16 @@ function getStatusLabel(p: PluginEntry) {
 
 function getEventColor(event: string) {
   switch (event) {
-    case 'success': return 'green'
-    case 'error': return 'red'
-    case 'timeout': return 'orange'
-    case 'blocked_module': return 'volcano'
-    default: return 'default'
+    case 'success':
+      return 'green'
+    case 'error':
+      return 'red'
+    case 'timeout':
+      return 'orange'
+    case 'blocked_module':
+      return 'volcano'
+    default:
+      return 'default'
   }
 }
 
@@ -252,7 +258,8 @@ async function fetchPlugins() {
   } catch {
     message.error(t('pluginMarket.loadFailed'))
   } finally {
-    loading.value = false }
+    loading.value = false
+  }
 }
 
 async function installPlugin(slug: string) {
@@ -263,7 +270,9 @@ async function installPlugin(slug: string) {
     await fetchPlugins()
   } catch (e: unknown) {
     message.error(errorMessage(e) || t('pluginMarket.installFailed'))
-  } finally { installing.value = '' }
+  } finally {
+    installing.value = ''
+  }
 }
 
 async function uninstallPlugin(slug: string) {
@@ -271,7 +280,9 @@ async function uninstallPlugin(slug: string) {
     await api.post('/plugin-registry/uninstall', { slug })
     message.success(t('pluginMarket.uninstallSuccess'))
     await fetchPlugins()
-  } catch { message.error(t('pluginMarket.uninstallFailed')) }
+  } catch {
+    message.error(t('pluginMarket.uninstallFailed'))
+  }
 }
 
 async function togglePlugin(slug: string, active: boolean) {
@@ -280,8 +291,11 @@ async function togglePlugin(slug: string, active: boolean) {
     await api.post('/plugin-registry/toggle', { slug, active })
     message.success(active ? t('pluginMarket.enableSuccess') : t('pluginMarket.disableSuccess'))
     await fetchPlugins()
-  } catch { message.error(t('pluginMarket.toggleFailed')) }
-  finally { toggling.value = '' }
+  } catch {
+    message.error(t('pluginMarket.toggleFailed'))
+  } finally {
+    toggling.value = ''
+  }
 }
 
 function showDetail(plugin: PluginEntry) {
@@ -295,8 +309,11 @@ async function showSandboxAudit() {
   try {
     const res = await api.get('/sandbox/audit', { params: { count: 100 } })
     auditLogs.value = res.data || res || []
-  } catch { /* empty */ }
-  finally { auditLoading.value = false }
+  } catch {
+    /* empty */
+  } finally {
+    auditLoading.value = false
+  }
 }
 
 // ─── 提交/审核（子组件）───

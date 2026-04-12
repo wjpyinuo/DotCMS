@@ -29,7 +29,7 @@ export const systemRoutes = new Hono()
   })
   .post('/cleanup/:job', authGuard, requirePermission('config:manage'), async (c) => {
     const job = c.req.param('job')
-    let cleaned = 0
+    let cleaned: number
 
     switch (job) {
       case 'old-logs': {

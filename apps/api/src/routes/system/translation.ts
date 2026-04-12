@@ -88,9 +88,10 @@ export const translationRoutes = new Hono()
 
     // 回退到原始内容
     const select = { title: true, content: true, excerpt: true }
-    let original = contentType === 'article'
-      ? await translationRepository.findArticle(contentId, select)
-      : await translationRepository.findPage(contentId, { title: true, content: true })
+    const original =
+      contentType === 'article'
+        ? await translationRepository.findArticle(contentId, select)
+        : await translationRepository.findPage(contentId, { title: true, content: true })
 
     return c.json({
       code: 200,

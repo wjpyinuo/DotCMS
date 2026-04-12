@@ -32,13 +32,12 @@
       >
         <a-select-option v-for="r in roles" :key="r.id" :value="r.id">{{ r.name }}</a-select-option>
       </a-select>
-      <a-button type="primary" @click="showCreateModal">
-        <PlusOutlined /> {{ t('user.createUser') }}
-      </a-button>
+      <a-button type="primary" @click="showCreateModal"> <PlusOutlined /> {{ t('user.createUser') }} </a-button>
     </div>
 
     <!-- 用户表格 -->
-    <a-table :scroll="{ x: 'max-content' }"
+    <a-table
+      :scroll="{ x: 'max-content' }"
       :columns="columns"
       :data-source="users"
       :loading="loading"
@@ -58,7 +57,10 @@
           </a-tag>
         </template>
         <template v-if="column.key === 'status'">
-          <a-badge :status="record.status === 1 ? 'success' : 'default'" :text="record.status === 1 ? t('common.enabled') : t('common.disabled')" />
+          <a-badge
+            :status="record.status === 1 ? 'success' : 'default'"
+            :text="record.status === 1 ? t('common.enabled') : t('common.disabled')"
+          />
         </template>
         <template v-if="column.key === 'twoFactor'">
           <a-tag :color="record.twoFactorEnabled ? 'green' : 'default'">
@@ -121,21 +123,20 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { message } from 'ant-design-vue'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { useI18n } from 'vue-i18n'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { SearchOutlined, PlusOutlined, EditOutlined } from '@ant-design/icons-vue'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import api from '@/api'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import type { TablePagination, TableSorter, TableChangeParams, BaseRecord, ApiResponse } from '../../types/antd'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 
 const { t } = useI18n()
 const loading = ref(false)
 const users = ref<any[]>([])
 const roles = ref<any[]>([])
-const filter = reactive({ keyword: '', status: undefined as number | undefined, roleId: undefined as string | undefined })
+const filter = reactive({
+  keyword: '',
+  status: undefined as number | undefined,
+  roleId: undefined as string | undefined,
+})
 const pagination = reactive({ current: 1, pageSize: DEFAULT_PAGE_SIZE, total: 0 })
 
 const modalVisible = ref(false)
@@ -170,33 +171,52 @@ async function loadData() {
     const res = await api.get('/users', { params })
     users.value = res.items || []
     pagination.total = res.pagination?.total || 0
-  } catch { message.error(t('user.loadFailed')) }
-  finally { loading.value = false }
+  } catch {
+    message.error(t('user.loadFailed'))
+  } finally {
+    loading.value = false
+  }
 }
 
 async function loadRoles() {
   try {
     const res = await api.get('/roles')
     roles.value = res.items || res || []
-  } catch { /* empty */ }
+  } catch {
+    /* empty */
+  }
 }
 
 function handleTableChange(params: TableChangeParams) {
-  pagination.current = p.current
-  pagination.pageSize = p.pageSize
+  pagination.current = params.current
+  pagination.pageSize = params.pageSize
   loadData()
 }
 
 function showCreateModal() {
   editingUser.value = null
-  Object.assign(form, { username: '', nickname: '', email: '', phone: '', roleId: roles.value[0]?.id || '', password: '' })
+  Object.assign(form, {
+    username: '',
+    nickname: '',
+    email: '',
+    phone: '',
+    roleId: roles.value[0]?.id || '',
+    password: '',
+  })
   formStatus.value = 1
   modalVisible.value = true
 }
 
 function editUser(record: BaseRecord) {
   editingUser.value = record
-  Object.assign(form, { username: record.username, nickname: record.nickname, email: record.email, phone: record.phone, roleId: record.roleId, password: '' })
+  Object.assign(form, {
+    username: record.username,
+    nickname: record.nickname,
+    email: record.email,
+    phone: record.phone,
+    roleId: record.roleId,
+    password: '',
+  })
   formStatus.value = record.status
   modalVisible.value = true
 }
@@ -209,24 +229,38 @@ async function handleSubmit() {
   submitting.value = true
   try {
     if (editingUser.value) {
-      await api.put(`/users/${editingUser.value.id}`, { nickname: form.nickname, email: form.email, phone: form.phone, roleId: form.roleId, status: formStatus.value })
+      await api.put(`/users/${editingUser.value.id}`, {
+        nickname: form.nickname,
+        email: form.email,
+        phone: form.phone,
+        roleId: form.roleId,
+        status: formStatus.value,
+      })
       message.success(t('common.updateSuccess'))
     } else {
-      if (!form.password) { message.warning(t('user.passwordRequired')); return }
+      if (!form.password) {
+        message.warning(t('user.passwordRequired'))
+        return
+      }
       await api.post('/users', { ...form, status: formStatus.value })
       message.success(t('common.createSuccess'))
     }
     modalVisible.value = false
     await loadData()
-  } catch { message.error(t('common.saveFailed')) }
-  finally { submitting.value = false }
+  } catch {
+    message.error(t('common.saveFailed'))
+  } finally {
+    submitting.value = false
+  }
 }
 
 async function resetPassword(id: string) {
   try {
     await api.post(`/users/${id}/reset-password`)
     message.success(t('user.resetPasswordSuccess'))
-  } catch { message.error(t('common.operationFailed')) }
+  } catch {
+    message.error(t('common.operationFailed'))
+  }
 }
 
 async function deleteUser(id: string) {
@@ -234,6 +268,8 @@ async function deleteUser(id: string) {
     await api.delete(`/users/${id}`)
     message.success(t('common.deleteSuccess'))
     await loadData()
-  } catch { message.error(t('common.deleteFailed')) }
+  } catch {
+    message.error(t('common.deleteFailed'))
+  }
 }
 </script>

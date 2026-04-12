@@ -161,8 +161,8 @@ function detectPackageManager() {
   if (userAgent.startsWith('yarn')) return 'yarn'
   if (userAgent.startsWith('bun')) return 'bun'
   // 检测全局安装
-  try { execSync('pnpm --version', { stdio: 'ignore' }); return 'pnpm' } catch {}
-  try { execSync('yarn --version', { stdio: 'ignore' }); return 'yarn' } catch {}
+  try { execSync('pnpm --version', { stdio: 'ignore' }); return 'pnpm' } catch { /* not installed */ }
+  try { execSync('yarn --version', { stdio: 'ignore' }); return 'yarn' } catch { /* not installed */ }
   return 'npm'
 }
 

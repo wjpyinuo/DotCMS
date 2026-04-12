@@ -17,7 +17,7 @@ const TEST_USER = {
   nickname: `E2E测试用户_${uniqueId}`,
 }
 
-let accessToken = ''
+const _accessToken = ''
 let categoryId = ''
 let articleId = ''
 

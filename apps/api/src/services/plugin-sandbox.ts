@@ -124,7 +124,7 @@ export function createSandboxContext(pluginDir: string, extraModules?: Record<st
     throw new Error(`[Sandbox] 模块 "${id}" 在沙箱中不可用（不在白名单中）`)
   }
 
-  return vm.createContext({
+  const ctx = vm.createContext({
     require: sandboxRequire,
     module: { exports: {} },
     exports: {},
@@ -133,11 +133,11 @@ export function createSandboxContext(pluginDir: string, extraModules?: Record<st
       warn: (...args: unknown[]) => logger.warn(`[Plugin:${pluginName}]`, ...args),
       error: (...args: unknown[]) => logger.error(`[Plugin:${pluginName}]`, ...args),
     },
-    setTimeout: (fn: Function, ms: number) => {
+    setTimeout: (fn: (...args: unknown[]) => void, ms: number) => {
       if (ms > 30_000) throw new Error('[Sandbox] setTimeout 最大 30 秒')
       return setTimeout(fn, ms)
     },
-    setInterval: (_fn: Function, _ms: number) => {
+    setInterval: (_fn: (...args: unknown[]) => void, _ms: number) => {
       throw new Error('[Sandbox] setInterval 在沙箱中被禁止（使用 setTimeout 替代）')
     },
     clearTimeout,

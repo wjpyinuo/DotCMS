@@ -12,10 +12,7 @@ import { z } from 'zod'
  * 项目使用 ULID 替代 UUID（见 uuid_to_ulid 迁移），
  * 所有 ID 字段必须使用此 schema，禁止 z.string().uuid()。
  */
-export const ulidSchema = z.string().regex(
-  /^[0-9A-HJKMNP-TV-Z]{26}$/,
-  'ID 格式无效（需要 26 字符的 ULID）',
-)
+export const ulidSchema = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/, 'ID 格式无效（需要 26 字符的 ULID）')
 
 /** 可选 ULID */
 export const optionalUlidSchema = ulidSchema.optional()
@@ -40,7 +37,7 @@ export const passwordSchema = z
   .regex(/[A-Z]/, '密码需包含至少 1 个大写字母')
   .regex(/[a-z]/, '密码需包含至少 1 个小写字母')
   .regex(/[0-9]/, '密码需包含至少 1 个数字')
-  .regex(/[!@#$%^&*()_+\-=\[\]{}|;:,.<>?]/, '密码需包含至少 1 个特殊字符')
+  .regex(/[!@#$%^&*()_+\-=[\]{}|;:,.<>?]/, '密码需包含至少 1 个特殊字符')
 
 // ========== 用户 ==========
 export const loginSchema = z.object({
@@ -49,17 +46,29 @@ export const loginSchema = z.object({
 })
 
 export const registerSchema = z.object({
-  username: z.string().min(3).max(50).regex(/^[a-zA-Z0-9_]+$/),
+  username: z
+    .string()
+    .min(3)
+    .max(50)
+    .regex(/^[a-zA-Z0-9_]+$/),
   password: passwordSchema, // 注册强制密码强度
   nickname: z.string().min(1).max(50),
   email: z.string().email().optional(),
-  phone: z.string().regex(/^1[3-9]\d{9}$/).optional(),
+  phone: z
+    .string()
+    .regex(/^1[3-9]\d{9}$/)
+    .optional(),
 })
 
 // ========== 文章 ==========
 export const createArticleSchema = z.object({
   title: z.string().min(1).max(200),
-  slug: z.string().min(1).max(200).regex(/^[a-z0-9-]+$/).optional(),
+  slug: z
+    .string()
+    .min(1)
+    .max(200)
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
   excerpt: z.string().max(500).optional(),
   content: z.string().min(1),
   cover: z.string().url().optional().or(z.literal('')),
@@ -88,7 +97,12 @@ export const articleQuerySchema = z.object({
 // ========== 分类 ==========
 export const createCategorySchema = z.object({
   name: z.string().min(1).max(50),
-  slug: z.string().min(1).max(50).regex(/^[a-z0-9-]+$/).optional(),
+  slug: z
+    .string()
+    .min(1)
+    .max(50)
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
   parentId: ulidSchema.nullable().optional(),
   type: z.enum(['article', 'product']).default('article'),
   cover: z.string().url().optional().or(z.literal('')),
@@ -99,7 +113,12 @@ export const createCategorySchema = z.object({
 // ========== 页面 ==========
 export const createPageSchema = z.object({
   title: z.string().min(1).max(200),
-  slug: z.string().min(1).max(200).regex(/^[a-z0-9-]+$/).optional(),
+  slug: z
+    .string()
+    .min(1)
+    .max(200)
+    .regex(/^[a-z0-9-]+$/)
+    .optional(),
   content: z.string().min(1),
   cover: z.string().url().optional().or(z.literal('')),
   status: z.coerce.number().int().min(0).max(1).default(0),

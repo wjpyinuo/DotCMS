@@ -9,12 +9,7 @@
           <template #extra>
             <a-badge :count="activeSessions.length" :color="'green'" />
           </template>
-          <a-list
-            :data-source="sessions"
-            :loading="loading"
-            size="small"
-            :pagination="{ pageSize: DEFAULT_PAGE_SIZE }"
-          >
+          <a-list :data-source="sessions" :loading="loading" size="small" :pagination="{ pageSize: DEFAULT_PAGE_SIZE }">
             <template #renderItem="{ item }">
               <a-list-item
                 :class="{ 'bg-blue-50': selectedSession?.id === item.id }"
@@ -47,7 +42,10 @@
 
       <!-- 聊天窗口 -->
       <a-col :span="16">
-        <a-card size="small" :title="selectedSession ? (selectedSession.visitorName || selectedSession.visitorId) : t('cs.selectSession')">
+        <a-card
+          size="small"
+          :title="selectedSession ? selectedSession.visitorName || selectedSession.visitorId : t('cs.selectSession')"
+        >
           <template #extra v-if="selectedSession">
             <a-space>
               <a-tag :color="selectedSession.status === 1 ? 'green' : 'gray'">
@@ -102,13 +100,9 @@
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { message } from 'ant-design-vue'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { useI18n } from 'vue-i18n'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import api from '@/api'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import type { TablePagination, TableSorter, TableChangeParams, BaseRecord, ApiResponse } from '../../types/antd'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 
 const { t } = useI18n()
 const loading = ref(false)
@@ -120,7 +114,7 @@ const messagesContainer = ref<HTMLElement>()
 
 let refreshTimer: ReturnType<typeof setInterval> | null = null
 
-const activeSessions = computed(() => sessions.value.filter(s => s.status === 1))
+const activeSessions = computed(() => sessions.value.filter((s) => s.status === 1))
 
 function formatTime(dateStr: string) {
   if (!dateStr) return ''
@@ -148,8 +142,11 @@ async function loadSessions() {
   try {
     const res = await api.get('/customer-service/sessions', { params: { pageSize: 50 } })
     sessions.value = res.items || []
-  } catch { /* empty */ }
-  finally { loading.value = false }
+  } catch {
+    /* empty */
+  } finally {
+    loading.value = false
+  }
 }
 
 async function selectSession(session: BaseRecord) {
@@ -171,7 +168,9 @@ async function sendReply() {
     replyContent.value = ''
     await nextTick()
     scrollToBottom()
-  } catch { message.error(t('cs.sendFailed')) }
+  } catch {
+    message.error(t('cs.sendFailed'))
+  }
 }
 
 async function closeSession() {
@@ -181,7 +180,9 @@ async function closeSession() {
     selectedSession.value.status = 0
     message.success(t('cs.sessionClosed'))
     await loadSessions()
-  } catch { message.error(t('cs.closeFailed')) }
+  } catch {
+    message.error(t('cs.closeFailed'))
+  }
 }
 
 function scrollToBottom() {

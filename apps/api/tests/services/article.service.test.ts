@@ -37,7 +37,13 @@ vi.mock('../../src/services/search', () => ({
 }))
 
 vi.mock('../../src/utils/safe-async', () => ({
-  fireAndForget: (fn: any) => { try { fn?.() } catch {} },
+  fireAndForget: (fn: any) => {
+    try {
+      fn?.()
+    } catch {
+      /* test mock */
+    }
+  },
 }))
 
 import { articleService } from '../../src/services/domain/article.service'

@@ -39,7 +39,8 @@
             <PlusOutlined /> {{ t('seo.addRedirect') }}
           </a-button>
         </div>
-        <a-table :scroll="{ x: 'max-content' }"
+        <a-table
+          :scroll="{ x: 'max-content' }"
           :columns="redirectColumns"
           :data-source="redirects"
           :loading="redirectLoading"
@@ -107,15 +108,10 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { message } from 'ant-design-vue'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { useI18n } from 'vue-i18n'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import api from '@/api'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import type { TablePagination, TableSorter, TableChangeParams, BaseRecord, ApiResponse } from '../../types/antd'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 
 const { t } = useI18n()
 
@@ -168,7 +164,9 @@ async function loadSettings() {
       if (cfg.key === 'seo.gaCode') globalSettings.gaCode = cfg.value
       if (cfg.key === 'seo.baiduToken') globalSettings.baiduToken = cfg.value
     }
-  } catch { /* 首次可能无数据 */ }
+  } catch {
+    /* 首次可能无数据 */
+  }
 }
 
 async function saveGlobalSettings() {
@@ -195,8 +193,11 @@ async function loadRedirects() {
     })
     redirects.value = res.items || []
     redirectPagination.total = res.pagination?.total || 0
-  } catch { /* empty */ }
-  finally { redirectLoading.value = false }
+  } catch {
+    /* empty */
+  } finally {
+    redirectLoading.value = false
+  }
 }
 
 async function createRedirect() {
@@ -228,8 +229,8 @@ async function deleteRedirect(id: string) {
 }
 
 function handleRedirectTableChange(params: TableChangeParams) {
-  redirectPagination.current = p.current
-  redirectPagination.pageSize = p.pageSize
+  redirectPagination.current = params.current
+  redirectPagination.pageSize = params.pageSize
   loadRedirects()
 }
 

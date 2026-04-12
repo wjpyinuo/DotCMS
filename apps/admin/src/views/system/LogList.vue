@@ -16,7 +16,8 @@
       <a-range-picker v-model:value="filter.dateRange" @change="loadData" />
     </div>
 
-    <a-table :scroll="{ x: 'max-content' }"
+    <a-table
+      :scroll="{ x: 'max-content' }"
       :columns="columns"
       :data-source="logs"
       :loading="loading"
@@ -37,11 +38,8 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { message } from 'ant-design-vue'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { useI18n } from 'vue-i18n'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import api from '@/api'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 
 const { t } = useI18n()
 const loading = ref(false)
@@ -81,8 +79,8 @@ async function loadData() {
 }
 
 function handleTableChange(p: unknown) {
-  pagination.current = p.current
-  pagination.pageSize = p.pageSize
+  pagination.current = params.current
+  pagination.pageSize = params.pageSize
   loadData()
 }
 </script>

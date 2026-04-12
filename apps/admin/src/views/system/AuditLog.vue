@@ -30,9 +30,7 @@
         @pressEnter="loadData"
       />
       <a-range-picker v-model:value="filter.dateRange" @change="loadData" />
-      <a-button @click="exportCsv">
-        <ExportOutlined /> {{ t('common.export') }}
-      </a-button>
+      <a-button @click="exportCsv"> <ExportOutlined /> {{ t('common.export') }} </a-button>
     </div>
 
     <!-- 统计卡片 -->
@@ -60,7 +58,8 @@
     </a-row>
 
     <!-- 审计日志表 -->
-    <a-table :scroll="{ x: 'max-content' }"
+    <a-table
+      :scroll="{ x: 'max-content' }"
       :columns="columns"
       :data-source="logs"
       :loading="loading"
@@ -94,7 +93,11 @@
         <a-descriptions-item :label="t('common.user')">{{ selectedLog.userId || '-' }}</a-descriptions-item>
         <a-descriptions-item :label="t('common.ip')">{{ selectedLog.ip }}</a-descriptions-item>
         <a-descriptions-item :label="t('audit.userAgent')">
-          <a-typography-text :ellipsis="{ tooltip: selectedLog.userAgent }" :content="selectedLog.userAgent || '-'" style="max-width: 500px" />
+          <a-typography-text
+            :ellipsis="{ tooltip: selectedLog.userAgent }"
+            :content="selectedLog.userAgent || '-'"
+            style="max-width: 500px"
+          />
         </a-descriptions-item>
         <a-descriptions-item :label="t('audit.detail')">{{ selectedLog.detail }}</a-descriptions-item>
         <a-descriptions-item :label="t('audit.requestBody')" v-if="selectedLog.requestBody">
@@ -109,15 +112,10 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { message } from 'ant-design-vue'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { useI18n } from 'vue-i18n'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import { ExportOutlined, EyeOutlined } from '@ant-design/icons-vue'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import api from '@/api'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 import type { TablePagination, TableSorter, TableChangeParams, BaseRecord, ApiResponse } from '../../types/antd'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
 
 const { t } = useI18n()
 const loading = ref(false)
@@ -151,15 +149,21 @@ const columns = computed(() => [
 
 function getRiskColor(level: string) {
   switch (level) {
-    case 'high': return 'red'
-    case 'medium': return 'orange'
-    default: return 'green'
+    case 'high':
+      return 'red'
+    case 'medium':
+      return 'orange'
+    default:
+      return 'green'
   }
 }
 
 function formatJson(data: unknown) {
-  try { return JSON.stringify(typeof data === 'string' ? JSON.parse(data) : data, null, 2) }
-  catch { return String(data) }
+  try {
+    return JSON.stringify(typeof data === 'string' ? JSON.parse(data) : data, null, 2)
+  } catch {
+    return String(data)
+  }
 }
 
 onMounted(loadData)
@@ -193,8 +197,8 @@ async function loadData() {
 }
 
 function handleTableChange(params: TableChangeParams) {
-  pagination.current = p.current
-  pagination.pageSize = p.pageSize
+  pagination.current = params.current
+  pagination.pageSize = params.pageSize
   loadData()
 }
 
@@ -205,7 +209,11 @@ function showDetail(record: BaseRecord) {
 
 function exportCsv() {
   const headers = ['Time', 'Module', 'Action', 'User', 'IP', 'Detail']
-  const rows = logs.value.map((l: BaseRecord) => [l.createdAt, l.module, l.action, l.userId, l.ip, l.detail].map(v => `"${(v || '').replace(/"/g, '""')}"`).join(','))
+  const rows = logs.value.map((l: BaseRecord) =>
+    [l.createdAt, l.module, l.action, l.userId, l.ip, l.detail]
+      .map((v) => `"${(v || '').replace(/"/g, '""')}"`)
+      .join(','),
+  )
   const csv = [headers.join(','), ...rows].join('\n')
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)

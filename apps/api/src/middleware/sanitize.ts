@@ -42,7 +42,11 @@ const XSS_PATTERNS: DetectionPattern[] = [
     desc: 'event handler attribute',
   },
   // <tag/onxxx=...> 分隔符变体（用 / 代替空格）
-  { regex: /<(?:svg|img|iframe|embed|object|math|body|input|textarea|select|details)[\s/][^>]*on\w+\s*=/i, severity: 'critical', desc: 'tag with / separator + event handler' },
+  {
+    regex: /<(?:svg|img|iframe|embed|object|math|body|input|textarea|select|details)[\s/][^>]*on\w+\s*=/i,
+    severity: 'critical',
+    desc: 'tag with / separator + event handler',
+  },
 
   // —— Critical：危险标签 ——
   { regex: /<iframe/i, severity: 'critical', desc: 'iframe tag' },
@@ -67,6 +71,7 @@ const XSS_PATTERNS: DetectionPattern[] = [
     desc: 'HTML entity encoded dangerous chars',
   },
   { regex: /\\u00[0-3]\d/i, severity: 'critical', desc: 'unicode control chars' },
+  // eslint-disable-next-line no-control-regex
   { regex: /\x00/, severity: 'critical', desc: 'null byte' },
 
   // —— Critical：模板注入（Angular/Vue/Handlebars）——
