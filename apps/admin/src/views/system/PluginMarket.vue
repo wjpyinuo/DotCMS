@@ -169,6 +169,7 @@ import { message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { SafetyOutlined } from '@ant-design/icons-vue'
 import api from '@/api'
+import { errorMessage } from '@/utils/error'
 import PluginSubmitModal from './PluginSubmitModal.vue'
 import PluginReviewModal from './PluginReviewModal.vue'
 import type { TablePagination, TableSorter, TableChangeParams, BaseRecord, ApiResponse } from '../../types/antd'
@@ -252,8 +253,8 @@ async function installPlugin(slug: string) {
     await api.post('/plugin-registry/install', { slug })
     message.success(t('pluginMarket.installSuccess'))
     await fetchPlugins()
-  } catch (e: Error) {
-    message.error((e as Record<string, any>)?.response?.data?.message || (e as Error)?.message || t('pluginMarket.installFailed'))
+  } catch (e: unknown) {
+    message.error(errorMessage(e) || t('pluginMarket.installFailed'))
   } finally { installing.value = '' }
 }
 
