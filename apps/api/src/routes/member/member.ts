@@ -1,3 +1,4 @@
+import { DEFAULT_PAGE_SIZE } from '../../config/constants'
 import { Hono } from 'hono'
 import { authGuard } from '../../middleware/auth'
 import { AppError } from '../../utils/errors'
@@ -16,8 +17,8 @@ export const memberRoutes = new Hono()
   .get('/favorites', authGuard, async (c) => {
     const user = c.get('user')
     const page = Number(c.req.query('page') ?? 1)
-    const result = await favoriteRepository.findManyPaginated(user.id, { page, pageSize: 20 })
-    return c.json({ code: 200, data: { items: result.items, pagination: { page, pageSize: 20, total: result.total, totalPages: result.totalPages } } })
+    const result = await favoriteRepository.findManyPaginated(user.id, { page, pageSize: DEFAULT_PAGE_SIZE })
+    return c.json({ code: 200, data: { items: result.items, pagination: { page, pageSize: DEFAULT_PAGE_SIZE, total: result.total, totalPages: result.totalPages } } })
   })
   .post('/favorites/toggle', authGuard, async (c) => {
     const user = c.get('user')
@@ -33,8 +34,8 @@ export const memberRoutes = new Hono()
   .get('/messages', authGuard, async (c) => {
     const user = c.get('user')
     const page = Number(c.req.query('page') ?? 1)
-    const result = await messageRepository.findManyPaginated(user.id, { page, pageSize: 20 })
-    return c.json({ code: 200, data: { items: result.items, pagination: { page, pageSize: 20, total: result.total, totalPages: result.totalPages } } })
+    const result = await messageRepository.findManyPaginated(user.id, { page, pageSize: DEFAULT_PAGE_SIZE })
+    return c.json({ code: 200, data: { items: result.items, pagination: { page, pageSize: DEFAULT_PAGE_SIZE, total: result.total, totalPages: result.totalPages } } })
   })
   .put('/messages/:id/read', authGuard, async (c) => {
     await messageRepository.markAsRead(c.req.param('id'))
@@ -61,8 +62,8 @@ export const memberRoutes = new Hono()
   .get('/points', authGuard, async (c) => {
     const user = c.get('user')
     const page = Number(c.req.query('page') ?? 1)
-    const result = await pointLogRepository.findManyPaginated(user.id, { page, pageSize: 20 })
-    return c.json({ code: 200, data: { items: result.items, pagination: { page, pageSize: 20, total: result.total, totalPages: result.totalPages } } })
+    const result = await pointLogRepository.findManyPaginated(user.id, { page, pageSize: DEFAULT_PAGE_SIZE })
+    return c.json({ code: 200, data: { items: result.items, pagination: { page, pageSize: DEFAULT_PAGE_SIZE, total: result.total, totalPages: result.totalPages } } })
   })
   .get('/inquiries', authGuard, async (c) => {
     const user = c.get('user')
