@@ -253,7 +253,7 @@ async function installPlugin(slug: string) {
     message.success(t('pluginMarket.installSuccess'))
     await fetchPlugins()
   } catch (e: Error) {
-    message.error(((e as any)?.response?.data?.message || (e as Error)?.message) || t('pluginMarket.installFailed'))
+    message.error((e as Record<string, any>)?.response?.data?.message || (e as Error)?.message || t('pluginMarket.installFailed'))
   } finally { installing.value = '' }
 }
 

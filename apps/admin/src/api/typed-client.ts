@@ -84,7 +84,7 @@ export const typedApi = {
   // Articles
   articles: {
     list: (params?: { page?: number; pageSize?: number; categoryId?: string; status?: number; keyword?: string }) =>
-      request<{ items: unknown[]; pagination: unknown }>('/articles', { params: params as Record<string, any> }),
+      request<{ items: unknown[]; pagination: unknown }>('/articles', { params: params as Record<string, unknown> }),
     get: (id: string) =>
       request<unknown>(`/articles/${id}`),
     getBySlug: (slug: string) =>
@@ -100,7 +100,7 @@ export const typedApi = {
   // Users
   users: {
     list: (params?: { page?: number; pageSize?: number }) =>
-      request<{ items: unknown[]; pagination: unknown }>('/users', { params: params as Record<string, any> }),
+      request<{ items: unknown[]; pagination: unknown }>('/users', { params: params as Record<string, unknown> }),
     get: (id: string) =>
       request<unknown>(`/users/${id}`),
     create: (data: Record<string, unknown>) =>
@@ -128,7 +128,7 @@ export const typedApi = {
   // Categories
   categories: {
     list: (params?: { type?: string }) =>
-      request<unknown[]>('/categories', { params: params as Record<string, any> }),
+      request<unknown[]>('/categories', { params: params as Record<string, unknown> }),
     create: (data: Record<string, unknown>) =>
       request<unknown>('/categories', { method: 'POST', body: data }),
     update: (id: string, data: Record<string, unknown>) =>
@@ -140,7 +140,7 @@ export const typedApi = {
   // Media
   media: {
     list: (params?: { page?: number; pageSize?: number }) =>
-      request<{ items: unknown[]; pagination: unknown }>('/media', { params: params as Record<string, any> }),
+      request<{ items: unknown[]; pagination: unknown }>('/media', { params: params as Record<string, unknown> }),
     upload: async (file: File) => {
       const formData = new FormData()
       formData.append('file', file)
@@ -158,7 +158,7 @@ export const typedApi = {
     overview: () =>
       request<unknown>('/dashboard/overview'),
     trends: (params?: { days?: number }) =>
-      request<unknown>('/dashboard/trends', { params: params as Record<string, any> }),
+      request<unknown>('/dashboard/trends', { params: params as Record<string, unknown> }),
   },
 
   // Plugins
@@ -170,7 +170,7 @@ export const typedApi = {
   },
 
   // 通用请求（兜底）
-  get: <T>(path: string, params?: Record<string, any>) =>
+  get: <T>(path: string, params?: Record<string, unknown>) =>
     request<T>(path, { params }),
   post: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: 'POST', body }),
