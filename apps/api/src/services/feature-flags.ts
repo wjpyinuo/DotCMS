@@ -88,8 +88,8 @@ async function loadFlags(): Promise<Map<string, FeatureFlag>> {
       try {
         const flag = JSON.parse(cfg.value) as FeatureFlag
         flagCache.set(flag.name, flag)
-      } catch {
-        /* skip corrupt */
+      } catch (err) {
+        logger.debug('[FeatureFlags] 跳过损坏配置:', err)
       }
     }
     cacheExpiry = Date.now() + CACHE_TTL_MS
