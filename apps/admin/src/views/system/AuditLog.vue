@@ -111,6 +111,7 @@ import { message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { ExportOutlined, EyeOutlined } from '@ant-design/icons-vue'
 import api from '@/api'
+import type { TablePagination, TableSorter, TableChangeParams, BaseRecord, ApiResponse } from '../../types/antd'
 
 const { t } = useI18n()
 const loading = ref(false)
@@ -175,9 +176,9 @@ async function loadData() {
     // 统计
     stats.total = pagination.total
     const today = new Date().toISOString().slice(0, 10)
-    stats.today = logs.value.filter((l: any) => l.createdAt?.startsWith(today)).length
-    stats.uniqueUsers = new Set(logs.value.map((l: any) => l.userId).filter(Boolean)).size
-    stats.uniqueIPs = new Set(logs.value.map((l: any) => l.ip).filter(Boolean)).size
+    stats.today = logs.value.filter((l: BaseRecord) => l.createdAt?.startsWith(today)).length
+    stats.uniqueUsers = new Set(logs.value.map((l: BaseRecord) => l.userId).filter(Boolean)).size
+    stats.uniqueIPs = new Set(logs.value.map((l: BaseRecord) => l.ip).filter(Boolean)).size
   } catch {
     message.error(t('audit.loadFailed'))
   } finally {
@@ -185,20 +186,20 @@ async function loadData() {
   }
 }
 
-function handleTableChange(p: any) {
+function handleTableChange(params: TableChangeParams) {
   pagination.current = p.current
   pagination.pageSize = p.pageSize
   loadData()
 }
 
-function showDetail(record: any) {
+function showDetail(record: BaseRecord) {
   selectedLog.value = record
   detailVisible.value = true
 }
 
 function exportCsv() {
   const headers = ['Time', 'Module', 'Action', 'User', 'IP', 'Detail']
-  const rows = logs.value.map((l: any) => [l.createdAt, l.module, l.action, l.userId, l.ip, l.detail].map(v => `"${(v || '').replace(/"/g, '""')}"`).join(','))
+  const rows = logs.value.map((l: BaseRecord) => [l.createdAt, l.module, l.action, l.userId, l.ip, l.detail].map(v => `"${(v || '').replace(/"/g, '""')}"`).join(','))
   const csv = [headers.join(','), ...rows].join('\n')
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)

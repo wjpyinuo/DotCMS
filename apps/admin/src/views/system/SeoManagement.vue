@@ -109,6 +109,7 @@ import { message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import api from '@/api'
+import type { TablePagination, TableSorter, TableChangeParams, BaseRecord, ApiResponse } from '../../types/antd'
 
 const { t } = useI18n()
 
@@ -220,7 +221,7 @@ async function deleteRedirect(id: string) {
   }
 }
 
-function handleRedirectTableChange(p: any) {
+function handleRedirectTableChange(params: TableChangeParams) {
   redirectPagination.current = p.current
   redirectPagination.pageSize = p.pageSize
   loadRedirects()

@@ -103,6 +103,7 @@ import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import api from '@/api'
+import type { TablePagination, TableSorter, TableChangeParams, BaseRecord, ApiResponse } from '../../types/antd'
 
 const { t } = useI18n()
 const loading = ref(false)
@@ -122,7 +123,7 @@ function formatTime(dateStr: string) {
   return d.toLocaleString()
 }
 
-function getLastMessage(session: any) {
+function getLastMessage(session: BaseRecord) {
   const msgs = session.messages || []
   if (msgs.length === 0) return t('cs.noMessages')
   return msgs[msgs.length - 1]?.content || ''
@@ -146,7 +147,7 @@ async function loadSessions() {
   finally { loading.value = false }
 }
 
-async function selectSession(session: any) {
+async function selectSession(session: BaseRecord) {
   selectedSession.value = session
   messages.value = session.messages || []
   await nextTick()

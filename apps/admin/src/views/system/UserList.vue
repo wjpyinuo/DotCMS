@@ -123,6 +123,7 @@ import { message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { SearchOutlined, PlusOutlined, EditOutlined } from '@ant-design/icons-vue'
 import api from '@/api'
+import type { TablePagination, TableSorter, TableChangeParams, BaseRecord, ApiResponse } from '../../types/antd'
 
 const { t } = useI18n()
 const loading = ref(false)
@@ -174,7 +175,7 @@ async function loadRoles() {
   } catch { /* empty */ }
 }
 
-function handleTableChange(p: any) {
+function handleTableChange(params: TableChangeParams) {
   pagination.current = p.current
   pagination.pageSize = p.pageSize
   loadData()
@@ -187,7 +188,7 @@ function showCreateModal() {
   modalVisible.value = true
 }
 
-function editUser(record: any) {
+function editUser(record: BaseRecord) {
   editingUser.value = record
   Object.assign(form, { username: record.username, nickname: record.nickname, email: record.email, phone: record.phone, roleId: record.roleId, password: '' })
   formStatus.value = record.status

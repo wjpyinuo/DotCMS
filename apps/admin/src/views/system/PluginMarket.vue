@@ -157,6 +157,7 @@ import { message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { SafetyOutlined } from '@ant-design/icons-vue'
 import api from '@/api'
+import type { TablePagination, TableSorter, TableChangeParams, BaseRecord, ApiResponse } from '../../types/antd'
 
 const { t } = useI18n()
 
@@ -237,7 +238,7 @@ async function installPlugin(slug: string) {
     await api.post('/plugin-registry/install', { slug })
     message.success(t('pluginMarket.installSuccess'))
     await fetchPlugins()
-  } catch (e: any) {
+  } catch (e: Error) {
     message.error(e?.response?.data?.message || t('pluginMarket.installFailed'))
   } finally { installing.value = '' }
 }

@@ -27,6 +27,7 @@
  *   <DataTable :columns="cols" :data="list" :loading="loading" />
  */
 import { computed } from 'vue'
+import type { TablePagination, TableSorter, TableChangeParams, BaseRecord, ApiResponse } from '../../types/antd'
 
 interface Column {
   title: string
@@ -34,9 +35,9 @@ interface Column {
   key?: string
   width?: number | string
   align?: 'left' | 'center' | 'right'
-  sorter?: boolean | ((a: any, b: any) => number)
-  customRender?: (record: any) => any
-  [key: string]: any
+  sorter?: boolean | ((a: BaseRecord, b: BaseRecord) => number)
+  customRender?: (record: BaseRecord) => any
+  [key: string]: unknown
 }
 
 interface PaginationConfig {
@@ -47,13 +48,13 @@ interface PaginationConfig {
   showTotal?: (total: number) => string
 }
 
-type RowKey = string | ((record: any) => string)
+type RowKey = string | ((record: BaseRecord) => string)
 
 const props = withDefaults(defineProps<{
   /** 列定义 */
   columns: Column[]
   /** 数据源 */
-  data: any[]
+  data: BaseRecord[]
   /** 加载状态 */
   loading?: boolean
   /** 行 key 字段 */
@@ -73,7 +74,7 @@ const props = withDefaults(defineProps<{
 })
 
 const emit = defineEmits<{
-  change: [pagination: any, filters: any, sorter: any]
+  change: [pagination: TablePagination, filters: Record<string, unknown> | null, sorter: TableSorter | TableSorter[]]
 }>()
 
 const mergedPagination = computed(() => {
@@ -85,7 +86,7 @@ const mergedPagination = computed(() => {
   }
 })
 
-function handleChange(pagination: any, filters: any, sorter: any) {
+function handleChange(pagination: TablePagination, filters: Record<string, unknown> | null, sorter: TableSorter | TableSorter[]) {
   emit('change', pagination, filters, sorter)
 }
 </script>

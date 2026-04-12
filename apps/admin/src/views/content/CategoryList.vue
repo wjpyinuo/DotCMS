@@ -56,6 +56,7 @@ import { ref, reactive, onMounted, computed } from 'vue'
 import { message } from 'ant-design-vue'
 import { useI18n } from 'vue-i18n'
 import { rpcApi } from '@/api'
+import type { TablePagination, TableSorter, TableChangeParams, BaseRecord, ApiResponse } from '../../types/antd'
 
 const { t } = useI18n()
 const loading = ref(false)
@@ -75,13 +76,13 @@ async function fetchCategories() {
   loading.value = true
   try {
     const res = await rpcApi.category.$get()
-    categories.value = (res as any)?.data ?? res ?? []
+    categories.value = (res as ApiResponse)?.data ?? res ?? []
   } finally {
     loading.value = false
   }
 }
 
-function showModal(record?: any) {
+function showModal(record?: BaseRecord) {
   editingId.value = record?.id || null
   Object.assign(form, record || { name: '', slug: '', type: 'article', description: '' })
   modalVisible.value = true
