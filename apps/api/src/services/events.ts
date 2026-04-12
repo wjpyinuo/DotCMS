@@ -55,15 +55,16 @@ class EventBus {
 
   on(event: string, id: string, handler: EventHandler, priority = 10) {
     if (!this.listeners.has(event)) this.listeners.set(event, [])
-    this.listeners.get(event)!.push({ id, handler, priority, failures: 0 })
-    this.listeners.get(event)!.sort((a, b) => a.priority - b.priority)
+    const list = this.listeners.get(event)!
+    list.push({ id, handler, priority, failures: 0 })
+    list.sort((a, b) => a.priority - b.priority)
   }
 
   once(event: string, id: string, handler: EventHandler, priority = 10) {
     if (!this.onceListeners.has(event)) this.onceListeners.set(event, [])
-    this.onceListeners.get(event)!.push({ id, handler, priority, failures: 0 })
-    // once 监听器也按优先级排序
-    this.onceListeners.get(event)!.sort((a, b) => a.priority - b.priority)
+    const list = this.onceListeners.get(event)!
+    list.push({ id, handler, priority, failures: 0 })
+    list.sort((a, b) => a.priority - b.priority)
   }
 
   off(event: string, id: string) {
