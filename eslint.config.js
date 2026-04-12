@@ -251,6 +251,7 @@ export default [
       '**/.nuxt/**',
       '**/.output/**',
       '**/coverage/**',
+      '**/nuxt.config.*',
     ],
   },
 ]
