@@ -1,11 +1,18 @@
 import { PrismaClient } from './prisma/generated/client/client'
 import { generateUlid } from '@dotcms/shared/id'
+import { PrismaMariaDb } from '@prisma/adapter-mariadb'
 
 export { PrismaClient }
 
 const globalForPrisma = globalThis as unknown as { prisma: PrismaClient }
 
+function createAdapter() {
+  const url = process.env.DATABASE_URL ?? ''
+  return new PrismaMariaDb(url)
+}
+
 const basePrisma = new PrismaClient({
+  adapter: createAdapter(),
   log: process.env.NODE_ENV === 'development' ? ['query', 'warn', 'error'] : ['error'],
 })
 
@@ -282,14 +289,14 @@ export const prisma: PrismaClient =
     .$extends({
       query: {
         $allModels: {
-          async create({ args, query }) {
+          async create({ args, query }: any) {
             // 如果模型有 id 字段且未提供值，自动生成 ULID
             if (args.data && typeof args.data === 'object' && !('id' in args.data)) {
               ;(args.data as Record<string, unknown>).id = generateUlid()
             }
             return query(args)
           },
-          async createMany({ args, query }) {
+          async createMany({ args, query }: any) {
             if (Array.isArray(args.data)) {
               for (const item of args.data) {
                 if (typeof item === 'object' && item && !('id' in item)) {
@@ -303,7 +310,7 @@ export const prisma: PrismaClient =
           },
         },
       },
-    })
+    } as any)
     .$extends(tenantExtension() as any)
     .$extends(siteExtension() as any) as unknown as PrismaClient)
 

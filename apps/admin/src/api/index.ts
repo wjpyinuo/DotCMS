@@ -32,7 +32,7 @@ async function getCsrfToken(): Promise<string> {
   csrfFetching = api
     .get('/csrf-token')
     .then((res) => {
-      csrfToken = res as { token?: string }.token || ''
+      csrfToken = (res as { token?: string }).token || ''
       csrfFetching = null
       return csrfToken
     })
@@ -44,7 +44,9 @@ async function getCsrfToken(): Promise<string> {
   return csrfFetching
 }
 
-function resetCsrfToken() { csrfToken = null }
+function resetCsrfToken() {
+  csrfToken = null
+}
 
 // ==================== 请求拦截器 ====================
 
@@ -68,7 +70,9 @@ function onTokenRefreshed() {
 }
 
 function addRefreshSubscriber(): Promise<void> {
-  return new Promise((resolve) => { refreshSubscribers.push(resolve) })
+  return new Promise((resolve) => {
+    refreshSubscribers.push(resolve)
+  })
 }
 
 api.interceptors.response.use(
@@ -89,7 +93,10 @@ api.interceptors.response.use(
       config._csrfRetried = true
       resetCsrfToken()
       const csrf = await getCsrfToken()
-      if (csrf) { config.headers['X-CSRF-Token'] = csrf; return api(config) }
+      if (csrf) {
+        config.headers['X-CSRF-Token'] = csrf
+        return api(config)
+      }
     }
 
     if (err.response?.status === 401 && !config._retry) {
@@ -118,7 +125,11 @@ api.interceptors.response.use(
 // ==================== 登出 ====================
 
 export async function logout() {
-  try { await api.post('/auth/logout') } catch { /* ignore */ }
+  try {
+    await api.post('/auth/logout')
+  } catch {
+    /* ignore */
+  }
   window.location.href = '/admin/login'
 }
 
