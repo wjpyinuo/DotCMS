@@ -1,5 +1,5 @@
 /**
- * DotCMS v4 — Hono API 主入口
+ * DotCMS v3 — Hono API 主入口
  *
  * 中间件注册 → middleware-stack.ts
  * 启动引导   → bootstrap.ts
