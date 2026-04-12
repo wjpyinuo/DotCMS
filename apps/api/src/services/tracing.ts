@@ -25,7 +25,7 @@ interface Span {
   end(): void
   setAttribute(key: string, value: unknown): void
   setStatus(code: 'ok' | 'error', message?: string): void
-  recordException(err: Error): void
+  recordException(err: unknown): void
 }
 
 class SimpleSpan implements Span {
@@ -61,9 +61,12 @@ class SimpleSpan implements Span {
     if (message) this.attributes['status_message'] = message
   }
 
-  recordException(err: Error) {
-    this.setStatus('error', err.message)
-    this.attributes['exception'] = { type: err.name, message: err.message, stack: err.stack }
+  recordException(err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err)
+    this.setStatus('error', msg)
+    this.attributes['exception'] = err instanceof Error
+      ? { type: err.name, message: err.message, stack: err.stack }
+      : { type: 'Unknown', message: msg }
   }
 }
 
@@ -114,7 +117,7 @@ class Tracer {
       span.setStatus('ok')
       return result
     } catch (err) {
-      span.recordException(err as Error)
+      span.recordException(err)
       throw err
     } finally {
       span.end()
