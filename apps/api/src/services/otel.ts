@@ -126,13 +126,16 @@ class SimpleTracer {
   }
 
   /** 结束 span */
-  endSpan(span: Span, error?: Error): void {
+  endSpan(span: Span, error?: unknown): void {
     span.endTime = Date.now()
-    if (error) {
+    if (error instanceof Error) {
       span.status = 'error'
       span.statusMessage = error.message
       span.attributes['error.type'] = error.constructor.name
       span.attributes['error.message'] = error.message
+    } else if (error) {
+      span.status = 'error'
+      span.statusMessage = String(error)
     }
   }
 
@@ -278,7 +281,7 @@ export function otelMiddleware() {
         span.statusMessage = `HTTP ${c.res.status}`
       }
     } catch (err) {
-      tracer.endSpan(span, err as Error)
+      tracer.endSpan(span, err)
       throw err
     } finally {
       tracer.endSpan(span)
