@@ -1,5 +1,5 @@
 /**
- * DotCMS v4 — 共享包入口
+ * DotCMS V3 — 共享包入口
  *
  * 子路径导出（按需导入，减少 bundle 体积）：
  *   @dotcms/shared          → 全部类型 + DTO

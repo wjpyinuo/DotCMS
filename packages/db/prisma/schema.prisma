@@ -1,4 +1,4 @@
-// DotCMS v4 — Prisma Schema (模块化)
+// DotCMS V3 — Prisma Schema (模块化)
 // 按领域拆分: schema/user.prisma, schema/content.prisma, schema/commerce.prisma, schema/system.prisma
 
 generator client {

@@ -79,7 +79,7 @@ export default defineConfig({
           { icon: 'github', link: 'https://github.com/wjpyinuo/DotCMS' },
         ],
         footer: {
-          message: 'DotCMS V4 — MIT License',
+          message: 'DotCMS V3 — MIT License',
         },
       },
     },

@@ -2,7 +2,7 @@ import { errorMessage } from '../../utils/errors'
 import { prisma, PrismaClient } from '@dotcms/db'
 
 /**
- * DotCMS V4 安装向导
+ * DotCMS V3 安装向导
  *
  * 安全、可靠、专业、智能、稳定的首次部署流程
  *

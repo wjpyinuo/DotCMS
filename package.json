@@ -2,7 +2,7 @@
   "name": "dotcms",
   "version": "3.0.0",
   "private": true,
-  "description": "DotCMS — 企业级智能建站系统 v4 (Nuxt 4 + Vue Router 5 + Pinia 3)",
+  "description": "DotCMS — 企业级智能建站系统 (Hono + Nuxt + Vue 3 + Prisma)",
   "type": "module",
   "scripts": {
     "dev": "turbo dev",
