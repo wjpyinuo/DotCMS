@@ -5,6 +5,11 @@
 set -e
 cd "$(dirname "$0")"
 
+# URL encode（处理密码中的特殊字符如 +, /, @, =）
+urlencode() {
+  python3 -c "import urllib.parse, sys; print(urllib.parse.quote(sys.argv[1], safe=''))" "$1"
+}
+
 echo "🔐 生成密钥文件..."
 mkdir -p secrets
 openssl rand -base64 48 | tr -d '\n' > secrets/mysql_root_password.txt
@@ -26,13 +31,13 @@ if [ ! -f .env ]; then
   JWT_SC=$(cat secrets/jwt_secret.txt)
   ENC_KEY=$(openssl rand -hex 32)
 
-  sed -i "s|DATABASE_URL=.*|DATABASE_URL=\"mysql://dotcms:${MYSQL_PW}@db:3306/cms?charset=utf8mb4\"|" .env
+  sed -i "s|DATABASE_URL=.*|DATABASE_URL=\"mysql://dotcms:$(urlencode "${MYSQL_PW}")@db:3306/cms?charset=utf8mb4\"|" .env
   sed -i "s|^MYSQL_PASSWORD=.*|MYSQL_PASSWORD=${MYSQL_PW}|" .env
   # 同步 MYSQL_ROOT_PASSWORD（Docker secrets 优先，但本地开发也需要）
   MYSQL_ROOT_PW=$(cat secrets/mysql_root_password.txt)
   sed -i "s|^MYSQL_ROOT_PASSWORD=.*|MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PW}|" .env
   sed -i "s|^REDIS_PASSWORD=.*|REDIS_PASSWORD=${REDIS_PW}|" .env
-  sed -i "s|^REDIS_URL=.*|REDIS_URL=redis://:${REDIS_PW}@redis:6379/0|" .env
+  sed -i "s|^REDIS_URL=.*|REDIS_URL=redis://:$(urlencode "${REDIS_PW}")@redis:6379/0|" .env
   sed -i "s|^JWT_SECRET=.*|JWT_SECRET=${JWT_SC}|" .env
   sed -i "s|^ENCRYPTION_KEY=.*|ENCRYPTION_KEY=${ENC_KEY}|" .env
   echo "  ✓ .env 已生成（请检查并修改 SITE_URL 等站点配置）"
