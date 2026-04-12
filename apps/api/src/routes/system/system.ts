@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
-import { authGuard, requirePermission } from '../middleware/auth'
-import { logger } from '../utils/logger'
-import { systemRepository } from '../repositories/system.repository'
+import { authGuard, requirePermission } from '../../middleware/auth'
+import { logger } from '../../utils/logger'
+import { systemRepository } from '../../repositories/system.repository'
 
 export const systemRoutes = new Hono()
   .get('/info', authGuard, requirePermission('config:manage'), async (c) => {

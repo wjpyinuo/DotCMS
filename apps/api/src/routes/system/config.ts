@@ -1,5 +1,5 @@
 import { Hono } from 'hono'
-import { authGuard, requirePermission } from '../middleware/auth'
+import { authGuard, requirePermission } from '../../middleware/auth'
 import { getService } from '../../container-setup'
 const configService = getService('configService')
 

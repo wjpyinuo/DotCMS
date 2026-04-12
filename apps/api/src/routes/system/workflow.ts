@@ -9,4 +9,4 @@
  *
  * 文章状态: 0=草稿, 1=已发布, 2=待审核, 3=已驳回
  */
-export { workflowRoutes } from '../services/workflow'
+export { workflowRoutes } from '../../services/workflow'

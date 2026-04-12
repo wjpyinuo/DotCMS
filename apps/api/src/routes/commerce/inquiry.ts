@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { ulidSchema } from '@dotcms/shared/schemas'
-import { authGuard, optionalAuth, requirePermission } from '../middleware/auth'
+import { authGuard, optionalAuth, requirePermission } from '../../middleware/auth'
 import { getService } from '../../container-setup'
 const inquiryService = getService('inquiryService')
 

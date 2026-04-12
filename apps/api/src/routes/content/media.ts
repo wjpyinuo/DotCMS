@@ -1,11 +1,11 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
-import { authGuard, requirePermission } from '../middleware/auth'
-import { logger } from '../utils/logger'
-import { AppError } from '../utils/errors'
-import { getStorageDriver, generateSafeFilename } from '../services/storage'
-import { mediaRepository } from '../repositories/media.repository'
+import { authGuard, requirePermission } from '../../middleware/auth'
+import { logger } from '../../utils/logger'
+import { AppError } from '../../utils/errors'
+import { getStorageDriver, generateSafeFilename } from '../../services/storage'
+import { mediaRepository } from '../../repositories/media.repository'
 
 // ==================== 上传安全配置 ====================
 

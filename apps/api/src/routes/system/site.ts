@@ -7,4 +7,4 @@
  * DELETE /api/v1/sites/:slug     — 删除站点
  * GET    /api/v1/sites/current   — 当前站点信息
  */
-export { siteRoutes, siteMiddleware } from '../services/multi-site'
+export { siteRoutes, siteMiddleware } from '../../services/multi-site'

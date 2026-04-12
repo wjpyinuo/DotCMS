@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
-import { authGuard, requirePermission } from '../middleware/auth'
+import { authGuard, requirePermission } from '../../middleware/auth'
 import { getService } from '../../container-setup'
 import { cacheGuard } from '../../services/cache-guard'
 const linkService = getService('linkService')

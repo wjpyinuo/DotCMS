@@ -7,13 +7,13 @@
 import { Hono } from "hono"
 import { zValidator } from "@hono/zod-validator"
 import { loginSchema, registerSchema } from "@dotcms/shared/schemas"
-import { authGuard, getSecret } from "../middleware/auth"
-import { setAuthCookies, clearAuthCookies, getCookie, generateDeviceFingerprint } from "../services/auth-cookies"
-import { strictRateLimiter } from "../middleware/rate-limit"
-import { isAccountLocked, recordFailedAttempt, clearFailedAttempts, isIpLocked, recordIpFailure } from "../services/account-lockout"
+import { authGuard, getSecret } from "../../middleware/auth"
+import { setAuthCookies, clearAuthCookies, getCookie, generateDeviceFingerprint } from "../../services/auth-cookies"
+import { strictRateLimiter } from "../../middleware/rate-limit"
+import { isAccountLocked, recordFailedAttempt, clearFailedAttempts, isIpLocked, recordIpFailure } from "../../services/account-lockout"
 import { getService } from '../../container-setup'
 const authService = getService('authService')
-import { AppError } from "../utils/errors"
+import { AppError } from "../../utils/errors"
 import type { ApiResponse, LoginResponse } from "@dotcms/shared"
 
 /** 从请求中提取客户端 IP */

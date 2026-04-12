@@ -1,8 +1,8 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
-import { authGuard, requirePermission } from '../middleware/auth'
-import { contentModelRepository, contentModelFieldRepository, contentEntryRepository } from '../repositories/custom-model.repository'
+import { authGuard, requirePermission } from '../../middleware/auth'
+import { contentModelRepository, contentModelFieldRepository, contentEntryRepository } from '../../repositories/custom-model.repository'
 
 export const customModelRoutes = new Hono()
   .get('/models', authGuard, requirePermission('model:manage'), async (c) => {

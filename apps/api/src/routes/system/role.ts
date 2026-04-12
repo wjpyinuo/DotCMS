@@ -2,8 +2,8 @@ import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
 import { ulidSchema } from '@dotcms/shared/schemas'
-import { authGuard, requirePermission, invalidatePermCache } from '../middleware/auth'
-import { permissionRepository, roleRepository } from '../repositories/role.repository'
+import { authGuard, requirePermission, invalidatePermCache } from '../../middleware/auth'
+import { permissionRepository, roleRepository } from '../../repositories/role.repository'
 
 export const roleRoutes = new Hono()
   .get('/permissions', authGuard, async (c) => {

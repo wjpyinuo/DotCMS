@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
-import { authGuard, requirePermission } from '../middleware/auth'
-import { AppError } from '../utils/errors'
-import { lotteryActivityRepository, lotteryPrizeRepository, lotteryDrawRepository, lotteryRecordRepository } from '../repositories/lottery.repository'
+import { authGuard, requirePermission } from '../../middleware/auth'
+import { AppError } from '../../utils/errors'
+import { lotteryActivityRepository, lotteryPrizeRepository, lotteryDrawRepository, lotteryRecordRepository } from '../../repositories/lottery.repository'
 
 export const lotteryRoutes = new Hono()
   .get('/active', async (c) => {

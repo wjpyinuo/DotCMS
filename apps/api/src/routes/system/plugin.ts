@@ -1,8 +1,8 @@
 import { Hono } from 'hono'
-import { authGuard, requirePermission } from '../middleware/auth'
-import { getLoadedPlugins } from '../services/plugin-loader'
-import { logger } from '../utils/logger'
-import { pluginRepository } from '../repositories/plugin.repository'
+import { authGuard, requirePermission } from '../../middleware/auth'
+import { getLoadedPlugins } from '../../services/plugin-loader'
+import { logger } from '../../utils/logger'
+import { pluginRepository } from '../../repositories/plugin.repository'
 
 export const pluginRoutes = new Hono()
   .get('/', authGuard, requirePermission('plugin:manage'), async (c) => {

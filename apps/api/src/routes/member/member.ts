@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
-import { authGuard } from '../middleware/auth'
-import { AppError } from '../utils/errors'
-import { favoriteRepository, messageRepository, pointLogRepository, memberInquiryRepository } from '../repositories/member.repository'
+import { authGuard } from '../../middleware/auth'
+import { AppError } from '../../utils/errors'
+import { favoriteRepository, messageRepository, pointLogRepository, memberInquiryRepository } from '../../repositories/member.repository'
 
 export const memberRoutes = new Hono()
   .get('/dashboard', authGuard, async (c) => {

@@ -8,10 +8,10 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { zValidator } from '@hono/zod-validator'
 import { ulidSchema } from '@dotcms/shared/schemas'
-import { authGuard } from '../middleware/auth'
-import { AppError } from '../utils/errors'
-import { logger } from '../utils/logger'
-import { translationRepository } from '../repositories/translation.repository'
+import { authGuard } from '../../middleware/auth'
+import { AppError } from '../../utils/errors'
+import { logger } from '../../utils/logger'
+import { translationRepository } from '../../repositories/translation.repository'
 
 const upsertSchema = z.object({
   contentType: z.enum(['article', 'page']),

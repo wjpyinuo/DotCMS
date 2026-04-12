@@ -1,8 +1,8 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
-import { authGuard, requirePermission } from '../middleware/auth'
-import { seoRepository } from '../repositories/seo.repository'
+import { authGuard, requirePermission } from '../../middleware/auth'
+import { seoRepository } from '../../repositories/seo.repository'
 
 export const seoRoutes = new Hono()
   .get('/redirects', authGuard, requirePermission('seo:manage'), async (c) => {

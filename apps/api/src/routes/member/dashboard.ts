@@ -1,6 +1,6 @@
 import { Hono } from 'hono'
-import { authGuard } from '../middleware/auth'
-import { dashboardRepository } from '../repositories/dashboard.repository'
+import { authGuard } from '../../middleware/auth'
+import { dashboardRepository } from '../../repositories/dashboard.repository'
 
 export const dashboardRoutes = new Hono()
   .get('/overview', authGuard, async (c) => {

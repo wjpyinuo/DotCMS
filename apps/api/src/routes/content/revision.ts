@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
-import { authGuard, requirePermission } from '../middleware/auth'
-import { AppError } from '../utils/errors'
-import { revisionRepository } from '../repositories/revision.repository'
+import { authGuard, requirePermission } from '../../middleware/auth'
+import { AppError } from '../../utils/errors'
+import { revisionRepository } from '../../repositories/revision.repository'
 
 export const revisionRoutes = new Hono()
   .get('/article/:articleId', authGuard, async (c) => {

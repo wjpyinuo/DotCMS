@@ -7,4 +7,4 @@
  * POST /api/v1/plugin-registry/uninstall — 卸载
  * POST /api/v1/plugin-registry/toggle    — 启用/禁用
  */
-export { pluginRegistryRoutes } from '../services/plugin-registry'
+export { pluginRegistryRoutes } from '../../services/plugin-registry'

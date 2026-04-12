@@ -10,4 +10,4 @@
  * GET    /api/v1/ab-tests/:slug/results  — 查看结果
  * DELETE /api/v1/ab-tests/:slug          — 删除
  */
-export { abTestRoutes } from '../services/ab-test'
+export { abTestRoutes } from '../../services/ab-test'

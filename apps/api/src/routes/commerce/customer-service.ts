@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
-import { authGuard, optionalAuth, requirePermission } from '../middleware/auth'
-import { AppError } from '../utils/errors'
-import { customerServiceRepository } from '../repositories/customer-service.repository'
+import { authGuard, optionalAuth, requirePermission } from '../../middleware/auth'
+import { AppError } from '../../utils/errors'
+import { customerServiceRepository } from '../../repositories/customer-service.repository'
 
 export const customerServiceRoutes = new Hono()
   .post('/session', optionalAuth, async (c) => {

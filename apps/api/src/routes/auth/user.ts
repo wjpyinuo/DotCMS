@@ -1,12 +1,12 @@
 import { Hono } from 'hono'
 import { zValidator } from '@hono/zod-validator'
 import { z } from 'zod'
-import { authGuard, requirePermission, revokeAllUserTokens } from '../middleware/auth'
-import { AppError } from '../utils/errors'
-import { sanitizeText } from '../utils/sanitize'
+import { authGuard, requirePermission, revokeAllUserTokens } from '../../middleware/auth'
+import { AppError } from '../../utils/errors'
+import { sanitizeText } from '../../utils/sanitize'
 import { passwordSchema, ulidSchema } from '@dotcms/shared/schemas'
 import bcrypt from 'bcrypt'
-import { userRepository } from '../repositories/user.repository'
+import { userRepository } from '../../repositories/user.repository'
 
 const createUserSchema = z.object({
   username: z.string().min(3).max(50).regex(/^[a-zA-Z0-9_]+$/),

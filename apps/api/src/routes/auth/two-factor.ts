@@ -8,7 +8,7 @@
  * POST /api/v1/2fa/verify-login  — 登录时 2FA 验证
  */
 import { Hono } from 'hono'
-import { twoFactorRoutes, twoFactorLoginRoutes } from '../services/two-factor'
+import { twoFactorRoutes, twoFactorLoginRoutes } from '../../services/two-factor'
 
 export const twoFactorApiRoutes = new Hono()
   .route('/', twoFactorRoutes)

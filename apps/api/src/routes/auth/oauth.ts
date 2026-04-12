@@ -11,10 +11,10 @@
 import { AppError } from '../../utils/errors'
 import { Hono } from 'hono'
 import crypto from 'node:crypto'
-import { authGuard, generateToken, trackRefreshToken } from '../middleware/auth'
-import { setAuthCookies, generateDeviceFingerprint } from '../services/auth-cookies'
-import { logger } from '../utils/logger'
-import { oauthRepository } from '../repositories/oauth.repository'
+import { authGuard, generateToken, trackRefreshToken } from '../../middleware/auth'
+import { setAuthCookies, generateDeviceFingerprint } from '../../services/auth-cookies'
+import { logger } from '../../utils/logger'
+import { oauthRepository } from '../../repositories/oauth.repository'
 
 // ===== State 存储（Redis 优先，内存降级） =====
 
