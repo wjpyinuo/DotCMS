@@ -1,3 +1,4 @@
+import { errorMessage } from './utils/errors'
 /**
  * Redis Pub/Sub — 跨实例消息广播
  *
@@ -72,7 +73,7 @@ class RedisPubSub {
           if (msg.instanceId === this.instanceId) return
           this.dispatchLocal(channel, msg.data)
         } catch (err) {
-          logger.error(`[PubSub] 消息解析失败: ${(err as Error).message}`)
+          logger.error(`[PubSub] 消息解析失败: ${errorMessage(err)}`)
         }
       })
 
@@ -103,7 +104,7 @@ class RedisPubSub {
         await (this.pub as { publish(ch: string, msg: string): Promise<number> })
           .publish(channel, JSON.stringify(msg))
       } catch (err) {
-        logger.error(`[PubSub] 发布失败: ${(err as Error).message}`)
+        logger.error(`[PubSub] 发布失败: ${errorMessage(err)}`)
       }
     }
   }
@@ -120,7 +121,7 @@ class RedisPubSub {
         try {
           await (this.sub as { subscribe(...ch: string[]): Promise<void> }).subscribe(channel)
         } catch (err) {
-          logger.error(`[PubSub] 订阅失败 ${channel}: ${(err as Error).message}`)
+          logger.error(`[PubSub] 订阅失败 ${channel}: ${errorMessage(err)}`)
         }
       }
     }
@@ -159,7 +160,7 @@ class RedisPubSub {
       try {
         handler(data)
       } catch (err) {
-        logger.error(`[PubSub] Handler 错误 ${channel}: ${(err as Error).message}`)
+        logger.error(`[PubSub] Handler 错误 ${channel}: ${errorMessage(err)}`)
       }
     }
   }
