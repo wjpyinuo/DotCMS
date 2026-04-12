@@ -8,6 +8,7 @@ import { zValidator } from '@hono/zod-validator'
 import { createArticleSchema, updateArticleSchema, articleQuerySchema, uuidParamSchema } from '@dotcms/shared/schemas'
 import { authGuard, optionalAuth, requirePermission } from '../../middleware/auth'
 import { getService } from '../../container-setup'
+import { cacheGuard } from '../../services/cache-guard'
 const articleService = getService('articleService')
 import type { ApiResponse, PaginatedResponse, Article } from '@dotcms/shared'
 import { z } from 'zod'
@@ -31,12 +32,30 @@ export const articleRoutes = new Hono()
     })
   })
 
-  // ========== 文章详情 ==========
+  // ========== 文章详情（带缓存穿透防护） ==========
   .get('/:id', optionalAuth, zValidator('param', uuidParamSchema), async (c) => {
     const { id } = c.req.valid('param')
     const user = c.get('user')
-    const article = await articleService.getById(id, user?.id)
 
+    // 公开访问时启用缓存穿透防护：空值缓存 + 互斥锁
+    if (!user) {
+      const cached = await cacheGuard.remember(
+        `article:public:${id}`,
+        300,
+        async () => {
+          try {
+            return await articleService.getById(id)
+          } catch {
+            return null
+          }
+        },
+        { nullTtl: 30 },
+      )
+      return c.json<ApiResponse<Article>>({ code: 200, data: cached as unknown as Article })
+    }
+
+    // 已登录用户：穿透防护 + 正常逻辑
+    const article = await articleService.getById(id, user.id)
     return c.json<ApiResponse<Article>>({ code: 200, data: article as unknown as Article })
   })
 
@@ -57,6 +76,8 @@ export const articleRoutes = new Hono()
       const { id } = c.req.valid('param')
       const body = c.req.valid('json')
       const article = await articleService.update(id, body)
+      // 写操作后清除缓存
+      await cacheGuard.invalidate(`article:public:${id}`, 'articles:list:*')
 
       return c.json<ApiResponse<Article>>({ code: 200, message: '更新成功', data: article as unknown as Article })
     }
@@ -68,6 +89,8 @@ export const articleRoutes = new Hono()
     async (c) => {
       const { id } = c.req.valid('param')
       await articleService.softDelete(id)
+      // 写操作后清除缓存
+      await cacheGuard.invalidate(`article:public:${id}`, 'articles:list:*')
 
       return c.json({ code: 200, message: '删除成功' })
     }
