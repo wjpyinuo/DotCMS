@@ -83,6 +83,13 @@ export default {
     logout: '退出登录',
     toggleDark: '切换暗色模式',
     toggleLight: '切换亮色模式',
+    sidebar: '侧边栏导航',
+    openMenu: '打开菜单',
+    expandSidebar: '展开侧边栏',
+    collapseSidebar: '收起侧边栏',
+    userMenu: '用户菜单',
+    mainContent: '主要内容区域',
+    skipToContent: '跳转到主要内容',
   },
   menu: {
     dashboard: '仪表盘',
