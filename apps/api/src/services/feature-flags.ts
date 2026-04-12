@@ -29,7 +29,11 @@ import crypto from 'node:crypto'
 // ===== Schema =====
 
 const featureFlagSchema = z.object({
-  name: z.string().min(1).max(50).regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, '名称须以字母开头，仅含字母数字_-'),
+  name: z
+    .string()
+    .min(1)
+    .max(50)
+    .regex(/^[a-zA-Z][a-zA-Z0-9_-]*$/, '名称须以字母开头，仅含字母数字_-'),
   description: z.string().max(200).optional(),
   enabled: z.boolean().default(false),
   /** 全局百分比（0-100），0=全关，100=全开 */
@@ -84,7 +88,9 @@ async function loadFlags(): Promise<Map<string, FeatureFlag>> {
       try {
         const flag = JSON.parse(cfg.value) as FeatureFlag
         flagCache.set(flag.name, flag)
-      } catch { /* skip corrupt */ }
+      } catch {
+        /* skip corrupt */
+      }
     }
     cacheExpiry = Date.now() + CACHE_TTL_MS
   } catch {
@@ -98,16 +104,13 @@ async function loadFlags(): Promise<Map<string, FeatureFlag>> {
  */
 function hashPercentage(userId: string, flagName: string): number {
   const h = crypto.createHash('md5').update(`${flagName}:${userId}`).digest()
-  return (h[0] << 8 | h[1]) % 100 // 0-99
+  return ((h[0] << 8) | h[1]) % 100 // 0-99
 }
 
 /**
  * 检查 feature flag 是否对当前上下文启用
  */
-export async function isEnabled(
-  flagName: string,
-  ctx: { userId?: string; tenantId?: string },
-): Promise<boolean> {
+export async function isEnabled(flagName: string, ctx: { userId?: string; tenantId?: string }): Promise<boolean> {
   const flags = await loadFlags()
   const flag = flags.get(flagName)
 
@@ -119,16 +122,22 @@ export async function isEnabled(
   if (flag.startsAt && now < new Date(flag.startsAt).getTime()) return false
   if (flag.endsAt && now > new Date(flag.endsAt).getTime()) return false
 
+  // 数组字段兜底
+  const enabledUsers = flag.enabledUsers || []
+  const disabledUsers = flag.disabledUsers || []
+  const enabledTenants = flag.enabledTenants || []
+  const disabledTenants = flag.disabledTenants || []
+
   // 用户定向（优先级最高）
   if (ctx.userId) {
-    if (flag.disabledUsers.includes(ctx.userId)) return false
-    if (flag.enabledUsers.includes(ctx.userId)) return true
+    if (disabledUsers.includes(ctx.userId)) return false
+    if (enabledUsers.includes(ctx.userId)) return true
   }
 
   // 租户定向
   if (ctx.tenantId) {
-    if (flag.disabledTenants.includes(ctx.tenantId)) return false
-    if (flag.enabledTenants.includes(ctx.tenantId)) return true
+    if (disabledTenants.includes(ctx.tenantId)) return false
+    if (enabledTenants.includes(ctx.tenantId)) return true
   }
 
   // 百分比灰度
@@ -143,9 +152,10 @@ export async function isEnabled(
 /**
  * 批量检查（一次加载缓存，避免多次 DB 查询）
  */
-export async function getFlagsForContext(
-  ctx: { userId?: string; tenantId?: string },
-): Promise<Record<string, boolean>> {
+export async function getFlagsForContext(ctx: {
+  userId?: string
+  tenantId?: string
+}): Promise<Record<string, boolean>> {
   const flags = await loadFlags()
   const result: Record<string, boolean> = {}
 
@@ -191,9 +201,15 @@ export const featureFlagRoutes = new Hono()
       where: { group: 'feature-flags' },
       orderBy: { createdAt: 'desc' },
     })
-    const flags = configs.map(cfg => {
-      try { return JSON.parse(cfg.value) } catch { return null }
-    }).filter(Boolean)
+    const flags = configs
+      .map((cfg) => {
+        try {
+          return JSON.parse(cfg.value)
+        } catch {
+          return null
+        }
+      })
+      .filter(Boolean)
     return c.json({ code: 200, data: { items: flags, total: flags.length } })
   })
 
@@ -222,29 +238,35 @@ export const featureFlagRoutes = new Hono()
   })
 
   // 更新
-  .put('/:name', authGuard, requirePermission('config:manage'), zValidator('json', updateFeatureFlagSchema), async (c) => {
-    const name = c.req.param('name')
-    const body = c.req.valid('json')
+  .put(
+    '/:name',
+    authGuard,
+    requirePermission('config:manage'),
+    zValidator('json', updateFeatureFlagSchema),
+    async (c) => {
+      const name = c.req.param('name')
+      const body = c.req.valid('json')
 
-    const existing = await prisma.systemConfig.findFirst({
-      where: { key: `feature:${name}`, group: 'feature-flags' },
-    })
-    if (!existing) {
-      return c.json({ code: 404, message: 'Feature flag 不存在' }, 404)
-    }
+      const existing = await prisma.systemConfig.findFirst({
+        where: { key: `feature:${name}`, group: 'feature-flags' },
+      })
+      if (!existing) {
+        return c.json({ code: 404, message: 'Feature flag 不存在' }, 404)
+      }
 
-    const old = JSON.parse(existing.value)
-    const updated = { ...old, ...body, name }
+      const old = JSON.parse(existing.value)
+      const updated = { ...old, ...body, name }
 
-    await prisma.systemConfig.update({
-      where: { id: existing.id },
-      data: { value: JSON.stringify(updated) },
-    })
+      await prisma.systemConfig.update({
+        where: { id: existing.id },
+        data: { value: JSON.stringify(updated) },
+      })
 
-    invalidateFlagCache()
-    logger.info(`[FeatureFlag] 更新: ${name}`)
-    return c.json({ code: 200, message: '已更新', data: updated })
-  })
+      invalidateFlagCache()
+      logger.info(`[FeatureFlag] 更新: ${name}`)
+      return c.json({ code: 200, message: '已更新', data: updated })
+    },
+  )
 
   // 删除
   .delete('/:name', authGuard, requirePermission('config:manage'), async (c) => {
