@@ -21,7 +21,7 @@
     "build": "tsc -p tsconfig.json"
   },
   "prisma": {
-    "schema": "prisma/schema.prisma"
+    "schema": "prisma/schema/*.prisma"
   },
   "dependencies": {
     "@dotcms/shared": "workspace:*",
