@@ -1,3 +1,4 @@
+import { errorMessage } from './utils/errors'
 /**
  * 插件加载器（A5 重构）— VM 沙箱 + 热重载 + 生命周期控制
  *
@@ -113,7 +114,7 @@ function startWatcher(dir: string) {
           await loadSinglePlugin(pluginDir, slug)
           logger.info(`[Plugins][HMR] ✓ ${slug} 热重载成功`)
         } catch (err: unknown) {
-          logger.error(`[Plugins][HMR] ✗ ${slug} 热重载失败: ${(err as Error).message}`)
+          logger.error(`[Plugins][HMR] ✗ ${slug} 热重载失败: ${errorMessage(err)}`)
         }
       })
       watchers.set(slug, w)
@@ -152,7 +153,7 @@ async function loadSinglePlugin(pluginDir: string, slug?: string): Promise<Loade
     meta = pluginMetaSchema.parse(raw)
   } catch (err: unknown) {
     const isZod = err instanceof z.ZodError
-    const errorMsg = isZod ? (err as z.ZodError).issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; ') : (err as Error).message
+    const errorMsg = isZod ? (err as z.ZodError).issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; ') : errorMessage(err)
     const failed: LoadedPlugin = {
       meta: { name: slug || path.basename(pluginDir), slug: slug || path.basename(pluginDir), version: '0.0.0', main: '?' } as PluginMeta,
       path: pluginDir,
@@ -243,9 +244,9 @@ async function loadSinglePlugin(pluginDir: string, slug?: string): Promise<Loade
     logger.info(`[Plugins] ✓ ${meta.name} v${meta.version}`)
     return entry
   } catch (err: unknown) {
-    const failed: LoadedPlugin = { meta, path: pluginDir, status: 'error', error: (err as Error).message }
+    const failed: LoadedPlugin = { meta, path: pluginDir, status: 'error', error: errorMessage(err) }
     loadedPlugins.push(failed)
-    logger.error(`[Plugins] ✗ ${meta.name}: ${(err as Error).message}`)
+    logger.error(`[Plugins] ✗ ${meta.name}: ${errorMessage(err)}`)
     return failed
   }
 }
@@ -292,7 +293,7 @@ export async function unloadPlugin(slug: string): Promise<boolean> {
     try {
       await withTimeout(Promise.resolve(module.uninstall()), INSTALL_TIMEOUT_MS, `${slug}.uninstall()`)
     } catch (err: unknown) {
-      logger.warn(`[Plugins] ${slug} 卸载钩子异常: ${(err as Error).message}`)
+      logger.warn(`[Plugins] ${slug} 卸载钩子异常: ${errorMessage(err)}`)
     }
   }
 
@@ -321,7 +322,7 @@ export async function pausePlugin(slug: string): Promise<boolean> {
   const module = pluginModules.get(slug)
   if (module?.pause) {
     try { await withTimeout(Promise.resolve(module.pause()), 5000, `${slug}.pause()`) }
-    catch (err: unknown) { logger.warn(`[Plugins] ${slug} pause 异常: ${(err as Error).message}`) }
+    catch (err: unknown) { logger.warn(`[Plugins] ${slug} pause 异常: ${errorMessage(err)}`) }
   }
 
   // 保留 hook 信息但暂不移除监听（pause 是轻量操作）
@@ -340,7 +341,7 @@ export async function resumePlugin(slug: string): Promise<boolean> {
   const module = pluginModules.get(slug)
   if (module?.resume) {
     try { await withTimeout(Promise.resolve(module.resume()), 5000, `${slug}.resume()`) }
-    catch (err: unknown) { logger.warn(`[Plugins] ${slug} resume 异常: ${(err as Error).message}`) }
+    catch (err: unknown) { logger.warn(`[Plugins] ${slug} resume 异常: ${errorMessage(err)}`) }
   }
 
   pausedHooks.delete(slug)
@@ -378,7 +379,7 @@ export async function healthCheckPlugins(): Promise<Map<string, { healthy: boole
         const result = await withTimeout(Promise.resolve(module.healthCheck()), 5000, `${slug}.healthCheck()`)
         results.set(slug, result)
       } catch (err: unknown) {
-        results.set(slug, { healthy: false, details: (err as Error).message })
+        results.set(slug, { healthy: false, details: errorMessage(err) })
       }
     } else {
       results.set(slug, { healthy: true })
