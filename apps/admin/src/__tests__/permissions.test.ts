@@ -17,7 +17,7 @@ describe('permissions - filterMenus', () => {
     const result = filterMenus(MENU_CONFIG, ['article:*'])
     const contentMenu = result.find(m => m.key === 'content')
     expect(contentMenu).toBeDefined()
-    expect(contentMenu!.children?.some(c => c.key === 'articles')).toBe(true)
+    expect(contentMenu?.children?.some(c => c.key === 'articles')).toBe(true)
   })
 
   it('有 config:* 权限应看到系统管理菜单', () => {
