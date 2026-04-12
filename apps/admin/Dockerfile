@@ -10,6 +10,7 @@ RUN pnpm install --frozen-lockfile
 
 COPY apps/admin ./apps/admin
 COPY packages/shared ./packages/shared
+RUN pnpm --filter @dotcms/shared build
 RUN pnpm --filter @dotcms/admin build
 
 # ---- Production Stage ----

@@ -7,9 +7,11 @@ cd "$(dirname "$0")"
 
 echo "🔐 生成密钥文件..."
 mkdir -p secrets
+openssl rand -base64 48 | tr -d '\n' > secrets/mysql_root_password.txt
 openssl rand -base64 48 | tr -d '\n' > secrets/mysql_password.txt
 openssl rand -base64 24 | tr -d '\n' > secrets/redis_password.txt
 openssl rand -base64 48 | tr -d '\n' > secrets/jwt_secret.txt
+echo "  ✓ secrets/mysql_root_password.txt"
 echo "  ✓ secrets/mysql_password.txt"
 echo "  ✓ secrets/redis_password.txt"
 echo "  ✓ secrets/jwt_secret.txt"
