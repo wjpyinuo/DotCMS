@@ -121,8 +121,8 @@ services:
       --appendonly yes
       --maxmemory 128mb
       --maxmemory-policy allkeys-lru
-      --masterauth "$(cat /run/secrets/redis_password)"
-      --requirepass "$(cat /run/secrets/redis_password)"
+      
+      
     secrets:
       - redis_password
     healthcheck:
