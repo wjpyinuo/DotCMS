@@ -535,7 +535,7 @@ export const installRoutes = new Hono()
               content: `<h2>欢迎使用 ${body.siteName}</h2><p>这是一套企业级智能建站系统，开始创建您的内容吧。</p>`,
               status: 1, isTop: true,
               categoryId: uncategorized?.id,
-              authorId: admin!.id,
+              authorId: admin?.id ?? "",
             },
           })
 
