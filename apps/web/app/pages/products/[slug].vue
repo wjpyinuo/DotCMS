@@ -57,18 +57,17 @@
   </div>
 </template>
 
-<script>
-import { useSafeHtml } from '~/composables/useSafeHtml' setup lang="ts">
+<script setup lang="ts">
+import { useSafeHtml } from '~/composables/useSafeHtml'
 definePageMeta({ name: 'products-detail' })
 
 const route = useRoute()
 const config = useRuntimeConfig()
 const slug = computed(() => route.params.slug as string)
 
-const { data } = await useFetch<unknown>(
-  () => `${config.public.apiBase}/api/products/${slug.value}`,
-  { onResponseError() {} },
-)
+const { data } = await useFetch<unknown>(() => `${config.public.apiBase}/api/products/${slug.value}`, {
+  onResponseError() {},
+})
 const article = computed(() => data.value?.data)
 const skus = computed(() => article.value?.skus || [])
 

@@ -7,7 +7,11 @@
         v-if="block.type === 'heading'"
         :style="{ textAlign: block.data.align || 'left' }"
         class="font-bold my-4"
-        :class="{ 'text-3xl': block.data.level === 1, 'text-2xl': block.data.level === 2, 'text-xl': block.data.level === 3 }"
+        :class="{
+          'text-3xl': block.data.level === 1,
+          'text-2xl': block.data.level === 2,
+          'text-xl': block.data.level === 3,
+        }"
       >
         {{ block.data.text }}
       </component>
@@ -70,23 +74,16 @@
       />
 
       <!-- 间距 -->
-      <div
-        v-else-if="block.type === 'spacer'"
-        :style="{ height: block.data.height || '48px' }"
-      />
+      <div v-else-if="block.type === 'spacer'" :style="{ height: block.data.height || '48px' }" />
 
       <!-- 自定义 HTML -->
-      <div
-        v-else-if="block.type === 'html'"
-        :innerHTML="safeHtml(block.data.code)"
-        class="my-4"
-      />
+      <div v-else-if="block.type === 'html'" :innerHTML="safeHtml(block.data.code)" class="my-4" />
     </template>
   </div>
 </template>
 
-<script>
-import { useSafeHtml } from '~/composables/useSafeHtml' setup lang="ts">
+<script setup lang="ts">
+import { useSafeHtml } from '~/composables/useSafeHtml'
 import { computed } from 'vue'
 
 const props = defineProps<{ content: string }>()
@@ -101,7 +98,9 @@ const blocks = computed<PageBlock[]>(() => {
   try {
     const parsed = JSON.parse(props.content)
     if (Array.isArray(parsed)) return parsed
-  } catch { /* not JSON */ }
+  } catch {
+    /* not JSON */
+  }
   // 回退：当作纯 HTML 内容
   return props.content ? [{ id: 'fallback', type: 'html', data: { code: props.content } }] : []
 })

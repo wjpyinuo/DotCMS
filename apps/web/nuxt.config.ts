@@ -13,13 +13,7 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-04-01',
   future: { compatibilityVersion: 4 },
 
-  modules: [
-    '@nuxtjs/tailwindcss',
-    '@nuxtjs/seo',
-    '@pinia/nuxt',
-    '@nuxt/icon',
-    '@nuxtjs/i18n',
-  ],
+  modules: ['@nuxtjs/tailwindcss', '@nuxtjs/seo', '@pinia/nuxt', '@nuxt/icon', '@nuxtjs/i18n'],
 
   // ---- Pinia 3 配置 ----
   pinia: {
@@ -79,12 +73,12 @@ export default defineNuxtConfig({
   },
 
   routeRules: {
-    '/':              { prerender: true },
-    '/articles/**':   { isr: 60, swr: 300 },
-    '/products/**':   { isr: 300, swr: 600 },
-    '/pages/**':      { isr: 300, swr: 600 },
-    '/member/**':     { ssr: false },
-    '/search':        { ssr: false },
+    '/': { prerender: true },
+    '/articles/**': { isr: 60, swr: 300 },
+    '/products/**': { isr: 300, swr: 600 },
+    '/pages/**': { isr: 300, swr: 600 },
+    '/member/**': { ssr: false },
+    '/search': { ssr: false },
   },
 
   nitro: {
@@ -106,7 +100,7 @@ export default defineNuxtConfig({
     ],
     defaultLocale: 'zh-CN',
     lazy: true,
-    langDir: 'i18n/locales/',
+    langDir: 'locales/',
     strategy: 'prefix_except_default',
     detectBrowserLanguage: {
       useCookie: true,

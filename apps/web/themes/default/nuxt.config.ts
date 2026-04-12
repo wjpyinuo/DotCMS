@@ -1,5 +1,10 @@
 // Default Theme — DotCMS 默认主题
 // 现代商务风格，蓝色主调
+import { fileURLToPath } from 'url'
+import { dirname, resolve } from 'path'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+
 export default defineNuxtConfig({
   app: {
     head: {
@@ -8,5 +13,5 @@ export default defineNuxtConfig({
       ],
     },
   },
-  css: ['~/assets/css/theme.css'],
+  css: [resolve(__dirname, 'assets/css/theme.css')],
 })

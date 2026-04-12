@@ -1,4 +1,9 @@
 // Corporate Theme — 企业官网风格
+import { fileURLToPath } from 'url'
+import { dirname, resolve } from 'path'
+
+const __dirname = dirname(fileURLToPath(import.meta.url))
+
 export default defineNuxtConfig({
   app: {
     head: {
@@ -7,5 +12,5 @@ export default defineNuxtConfig({
       ],
     },
   },
-  css: ['~/assets/css/theme.css'],
+  css: [resolve(__dirname, 'assets/css/theme.css')],
 })

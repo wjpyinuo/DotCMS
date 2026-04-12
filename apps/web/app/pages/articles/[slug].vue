@@ -17,8 +17,8 @@
   <div v-else class="max-w-4xl mx-auto px-4 py-24 text-center text-gray-500">文章不存在</div>
 </template>
 
-<script>
-import { useSafeHtml } from '~/composables/useSafeHtml' setup lang="ts">
+<script setup lang="ts">
+import { useSafeHtml } from '~/composables/useSafeHtml'
 definePageMeta({ name: 'articles-detail' })
 
 const config = useRuntimeConfig()
