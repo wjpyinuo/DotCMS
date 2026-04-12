@@ -10,7 +10,7 @@ import { logger } from './utils/logger'
 
 const port = Number(process.env.PORT) || 3000
 
-logger.info(`🚀 DotCMS v4 API 启动 - http://localhost:${port}`)
+logger.info(`🚀 DotCMS v3 API 启动 - http://localhost:${port}`)
 logger.info(`📖 健康检查 - http://localhost:${port}/health`)
 
 const server = serve({ fetch: app.fetch, port }, (info) => {
