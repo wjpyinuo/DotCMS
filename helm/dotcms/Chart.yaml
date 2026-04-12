@@ -3,7 +3,7 @@ name: dotcms
 description: DotCMS — 企业级智能建站系统
 type: application
 version: 1.0.0
-appVersion: "4.0.0"
+appVersion: "3.0.0"
 keywords:
   - cms
   - hono
