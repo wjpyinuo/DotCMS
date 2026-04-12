@@ -45,7 +45,7 @@ if (OTEL_ENABLED) {
   process.on('SIGTERM', shutdown)
   process.on('SIGINT', shutdown)
 
-  console.log(`[OTel] 追踪已启用 → ${exporterUrl} (采样率: ${sampleRate * 100}%)`)
+  const { logger } = await import("./utils/logger"); logger.info(`[OTel] 追踪已启用 → ${exporterUrl} (采样率: ${sampleRate * 100}%)`)
 }
 
 export {}
