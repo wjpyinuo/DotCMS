@@ -5,6 +5,7 @@
  * GET /health/ready  — 就绪检查（readiness）：DB + Redis + Queue
  */
 import { Hono } from 'hono'
+import { errorMessage } from '../utils/errors'
 import { getRedisClient } from '../services/cache'
 import { getQueue } from '../services/queue'
 import { systemRepository } from '../repositories/system.repository'
@@ -35,7 +36,7 @@ export const healthRoutes = new Hono()
       await systemRepository.ping()
       checks.db = { status: 'ok', latency: Date.now() - start }
     } catch (err: unknown) {
-      checks.db = { status: 'error', error: (err as Error).message }
+      checks.db = { status: 'error', error: errorMessage(err) }
       allHealthy = false
     }
 
@@ -47,7 +48,7 @@ export const healthRoutes = new Hono()
         await redis.ping()
         checks.redis = { status: 'ok', latency: Date.now() - start }
       } catch (err: unknown) {
-        checks.redis = { status: 'error', error: (err as Error).message }
+        checks.redis = { status: 'error', error: errorMessage(err) }
         allHealthy = false
       }
     } else {
@@ -63,7 +64,7 @@ export const healthRoutes = new Hono()
         ...(stats ? { pending: stats.pending, processing: stats.processing, deadLetter: stats.deadLetter } : {}),
       }
     } catch (err: unknown) {
-      checks.queue = { status: 'error', error: (err as Error).message }
+      checks.queue = { status: 'error', error: errorMessage(err) }
     }
 
     return c.json({
