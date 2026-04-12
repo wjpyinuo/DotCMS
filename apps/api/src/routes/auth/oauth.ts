@@ -8,7 +8,7 @@
  *   4. /accounts → 查看已绑定的 OAuth 账号
  *   5. /:provider/unbind → 解绑 OAuth 账号
  */
-import { AppError } from '../../utils/errors'
+import { AppError, errorMessage } from '../../utils/errors'
 import { Hono } from 'hono'
 import crypto from 'node:crypto'
 import { authGuard, generateToken, trackRefreshToken } from '../../middleware/auth'
@@ -396,7 +396,7 @@ export const oauthRoutes = new Hono()
 
       return c.redirect(`${siteUrl}/login?oauth=success`)
     } catch (err: unknown) {
-      logger.error(`[OAuth] ${provider} callback 异常:`, (err as Error).message)
+      logger.error(`[OAuth] ${provider} callback 异常:`, errorMessage(err))
       return c.redirect(`${siteUrl}/login?error=oauth_failed`)
     }
   })
