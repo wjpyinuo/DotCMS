@@ -1,4 +1,4 @@
-import { errorMessage } from '../../utils/errors'
+import { errorMessage } from '../utils/errors'
 /**
  * 审计日志中间件 — 自动记录敏感操作
  *
@@ -19,7 +19,7 @@ const AUDIT_PATHS = [
   '/api/v1/navigation',
   '/api/v1/categories',
   '/api/v1/media',
-  '/api/v1/articles',  // 文章增删改
+  '/api/v1/articles', // 文章增删改
   '/api/v1/pages',
   '/api/v1/members',
 ]
@@ -43,7 +43,7 @@ export async function auditLog(c: Context, next: Next) {
   if (!action) return next()
 
   const path = c.req.path
-  const shouldAudit = AUDIT_PATHS.some(p => path.startsWith(p))
+  const shouldAudit = AUDIT_PATHS.some((p) => path.startsWith(p))
   if (!shouldAudit) return next()
 
   await next()

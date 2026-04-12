@@ -9,4 +9,5 @@ export default defineConfig({
   sourcemap: true,
   splitting: true,
   minify: false,
+  external: ['@aws-sdk/client-secrets-manager'],
 })

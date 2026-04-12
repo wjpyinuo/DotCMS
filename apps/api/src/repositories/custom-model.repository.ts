@@ -56,7 +56,12 @@ export class ContentEntryRepository {
 
   findPaginated(modelId: string, page: number, pageSize = 20) {
     return Promise.all([
-      this._prisma.contentEntry.findMany({ where: { modelId }, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
+      this._prisma.contentEntry.findMany({
+        where: { modelId },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
       this._prisma.contentEntry.count({ where: { modelId } }),
     ]).then(([items, total]) => ({ items, total, page, pageSize, totalPages: Math.ceil(total / pageSize) }))
   }
@@ -78,3 +83,5 @@ export class ContentEntryRepository {
 export const contentModelRepository = new ContentModelRepository()
 export const contentModelFieldRepository = new ContentModelFieldRepository()
 export const contentEntryRepository = new ContentEntryRepository()
+
+export const customModelRepository = contentModelRepository

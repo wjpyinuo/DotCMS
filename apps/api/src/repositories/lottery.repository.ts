@@ -90,3 +90,5 @@ export const lotteryActivityRepository = new LotteryActivityRepository()
 export const lotteryPrizeRepository = new LotteryPrizeRepository()
 export const lotteryDrawRepository = new LotteryDrawRepository()
 export const lotteryRecordRepository = new LotteryRecordRepository()
+
+export const lotteryRepository = lotteryActivityRepository

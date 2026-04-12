@@ -131,3 +131,5 @@ export const memberInquiryRepository = {
     return prisma.inquiry.findMany({ where: { userId }, orderBy: { createdAt: 'desc' } })
   },
 }
+
+export const memberRepository = memberInquiryRepository

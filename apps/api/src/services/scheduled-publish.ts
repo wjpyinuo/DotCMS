@@ -1,4 +1,4 @@
-import { errorMessage } from './utils/errors'
+import { errorMessage } from '../utils/errors'
 /**
  * 定时发布服务
  *
@@ -30,23 +30,34 @@ export function startScheduledPublish(): void {
 
       if (articles.length === 0) return
 
-      const ids = articles.map(a => a.id)
+      const ids = articles.map((a) => a.id)
       await prisma.article.updateMany({
         where: { id: { in: ids } },
         data: { status: 1 },
       })
 
-      logger.info(`[Scheduler] 定时发布 ${articles.length} 篇文章: ${articles.map(a => a.title).join(', ')}`)
+      logger.info(`[Scheduler] 定时发布 ${articles.length} 篇文章: ${articles.map((a) => a.title).join(', ')}`)
 
       // 重新索引到搜索引擎
       for (const article of articles) {
         const full = await prisma.article.findFirst({
           where: { id: article.id },
           select: {
-            id: true, title: true, slug: true, excerpt: true, content: true,
-            cover: true, categoryId: true, status: true, isTop: true,
-            isRecommend: true, viewCount: true, seoKeywords: true,
-            publishedAt: true, deletedAt: true, createdAt: true,
+            id: true,
+            title: true,
+            slug: true,
+            excerpt: true,
+            content: true,
+            cover: true,
+            categoryId: true,
+            status: true,
+            isTop: true,
+            isRecommend: true,
+            viewCount: true,
+            seoKeywords: true,
+            publishedAt: true,
+            deletedAt: true,
+            createdAt: true,
           },
         })
         if (full) {

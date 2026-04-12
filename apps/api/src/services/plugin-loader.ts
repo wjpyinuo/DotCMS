@@ -1,4 +1,4 @@
-import { errorMessage } from './utils/errors'
+import { errorMessage } from '../utils/errors'
 /**
  * 插件加载器（A5 重构）— VM 沙箱 + 热重载 + 生命周期控制
  *
@@ -24,7 +24,11 @@ import { z } from 'zod'
 
 const pluginMetaSchema = z.object({
   name: z.string().min(1).max(100),
-  slug: z.string().min(1).max(50).regex(/^[a-z0-9][a-z0-9-]*$/, 'slug 只能包含小写字母、数字和连字符'),
+  slug: z
+    .string()
+    .min(1)
+    .max(50)
+    .regex(/^[a-z0-9][a-z0-9-]*$/, 'slug 只能包含小写字母、数字和连字符'),
   version: z.string().regex(/^\d+\.\d+\.\d+/, '版本号必须符合 semver 格式'),
   main: z.string().min(1).default('index.ts'),
   description: z.string().max(500).optional(),
@@ -43,9 +47,7 @@ const INSTALL_TIMEOUT_MS = 10_000
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return Promise.race([
     promise,
-    new Promise<T>((_, reject) =>
-      setTimeout(() => reject(new Error(`${label} 超时 (${ms}ms)`)), ms)
-    ),
+    new Promise<T>((_, reject) => setTimeout(() => reject(new Error(`${label} 超时 (${ms}ms)`)), ms)),
   ])
 }
 
@@ -153,9 +155,16 @@ async function loadSinglePlugin(pluginDir: string, slug?: string): Promise<Loade
     meta = pluginMetaSchema.parse(raw)
   } catch (err: unknown) {
     const isZod = err instanceof z.ZodError
-    const errorMsg = isZod ? (err as z.ZodError).issues.map(i => `${i.path.join('.')}: ${i.message}`).join('; ') : errorMessage(err)
+    const errorMsg = isZod
+      ? (err as z.ZodError).issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')
+      : errorMessage(err)
     const failed: LoadedPlugin = {
-      meta: { name: slug || path.basename(pluginDir), slug: slug || path.basename(pluginDir), version: '0.0.0', main: '?' } as PluginMeta,
+      meta: {
+        name: slug || path.basename(pluginDir),
+        slug: slug || path.basename(pluginDir),
+        version: '0.0.0',
+        main: '?',
+      } as PluginMeta,
       path: pluginDir,
       status: 'error',
       error: `元数据校验失败: ${errorMsg}`,
@@ -165,7 +174,7 @@ async function loadSinglePlugin(pluginDir: string, slug?: string): Promise<Loade
   }
 
   // 如果已有同 slug 插件，先卸载
-  const existing = loadedPlugins.findIndex(p => p.meta.slug === meta.slug)
+  const existing = loadedPlugins.findIndex((p) => p.meta.slug === meta.slug)
   if (existing >= 0) {
     await unloadPlugin(meta.slug)
   }
@@ -181,7 +190,12 @@ async function loadSinglePlugin(pluginDir: string, slug?: string): Promise<Loade
   if (meta.engine) {
     const currentVersion = '3.0.0'
     if (!isSemverCompatible(meta.engine, currentVersion)) {
-      const failed: LoadedPlugin = { meta, path: pluginDir, status: 'error', error: `要求引擎版本 ${meta.engine}，当前 ${currentVersion}` }
+      const failed: LoadedPlugin = {
+        meta,
+        path: pluginDir,
+        status: 'error',
+        error: `要求引擎版本 ${meta.engine}，当前 ${currentVersion}`,
+      }
       loadedPlugins.push(failed)
       return failed
     }
@@ -224,12 +238,16 @@ async function loadSinglePlugin(pluginDir: string, slug?: string): Promise<Loade
             logger.warn(`[Plugins] ${meta.slug}: 路径穿越尝试被拦截: ${relativePath}`)
             return null
           }
-          try { return fs.readFileSync(filePath, 'utf-8') } catch { return null }
+          try {
+            return fs.readFileSync(filePath, 'utf-8')
+          } catch {
+            return null
+          }
         },
       }
       await withTimeout(Promise.resolve(pluginModule.install(ctx)), INSTALL_TIMEOUT_MS, `${meta.slug}.install()`)
     } else {
-      for (const hookName of (meta.hooks || [])) {
+      for (const hookName of meta.hooks || []) {
         if (typeof pluginModule[hookName] === 'function') {
           eventBus.on(hookName, meta.slug, pluginModule[hookName], 50)
           hookIds.push(`${hookName}:${meta.slug}`)
@@ -261,15 +279,16 @@ export async function loadPlugins(dir?: string): Promise<LoadedPlugin[]> {
     return []
   }
 
-  const entries = fs.readdirSync(pluginsDir, { withFileTypes: true })
-    .filter(e => e.isDirectory())
+  const entries = fs
+    .readdirSync(pluginsDir, { withFileTypes: true })
+    .filter((e) => e.isDirectory())
     .sort((a, b) => a.name.localeCompare(b.name))
 
   for (const entry of entries) {
     await loadSinglePlugin(path.join(pluginsDir, entry.name), entry.name)
   }
 
-  const active = loadedPlugins.filter(p => p.status === 'active').length
+  const active = loadedPlugins.filter((p) => p.status === 'active').length
   logger.info(`[Plugins] 共加载 ${active}/${loadedPlugins.length} 个插件`)
 
   // 启动热重载（开发环境）
@@ -284,7 +303,7 @@ export async function loadPlugins(dir?: string): Promise<LoadedPlugin[]> {
 // ==================== 卸载 ====================
 
 export async function unloadPlugin(slug: string): Promise<boolean> {
-  const idx = loadedPlugins.findIndex(p => p.meta.slug === slug)
+  const idx = loadedPlugins.findIndex((p) => p.meta.slug === slug)
   if (idx === -1) return false
 
   const module = pluginModules.get(slug)
@@ -316,13 +335,16 @@ export async function unloadPlugin(slug: string): Promise<boolean> {
 // ==================== 暂停 / 恢复 ====================
 
 export async function pausePlugin(slug: string): Promise<boolean> {
-  const plugin = loadedPlugins.find(p => p.meta.slug === slug)
+  const plugin = loadedPlugins.find((p) => p.meta.slug === slug)
   if (!plugin || plugin.status !== 'active') return false
 
   const module = pluginModules.get(slug)
   if (module?.pause) {
-    try { await withTimeout(Promise.resolve(module.pause()), 5000, `${slug}.pause()`) }
-    catch (err: unknown) { logger.warn(`[Plugins] ${slug} pause 异常: ${errorMessage(err)}`) }
+    try {
+      await withTimeout(Promise.resolve(module.pause()), 5000, `${slug}.pause()`)
+    } catch (err: unknown) {
+      logger.warn(`[Plugins] ${slug} pause 异常: ${errorMessage(err)}`)
+    }
   }
 
   // 保留 hook 信息但暂不移除监听（pause 是轻量操作）
@@ -335,13 +357,16 @@ export async function pausePlugin(slug: string): Promise<boolean> {
 }
 
 export async function resumePlugin(slug: string): Promise<boolean> {
-  const plugin = loadedPlugins.find(p => p.meta.slug === slug)
+  const plugin = loadedPlugins.find((p) => p.meta.slug === slug)
   if (!plugin || plugin.status !== 'paused') return false
 
   const module = pluginModules.get(slug)
   if (module?.resume) {
-    try { await withTimeout(Promise.resolve(module.resume()), 5000, `${slug}.resume()`) }
-    catch (err: unknown) { logger.warn(`[Plugins] ${slug} resume 异常: ${errorMessage(err)}`) }
+    try {
+      await withTimeout(Promise.resolve(module.resume()), 5000, `${slug}.resume()`)
+    } catch (err: unknown) {
+      logger.warn(`[Plugins] ${slug} resume 异常: ${errorMessage(err)}`)
+    }
   }
 
   pausedHooks.delete(slug)
@@ -353,7 +378,7 @@ export async function resumePlugin(slug: string): Promise<boolean> {
 // ==================== 热重载（手动触发） ====================
 
 export async function reloadPlugin(slug: string): Promise<boolean> {
-  const plugin = loadedPlugins.find(p => p.meta.slug === slug)
+  const plugin = loadedPlugins.find((p) => p.meta.slug === slug)
   if (!plugin) return false
 
   const pluginDir = plugin.path
@@ -368,7 +393,7 @@ export async function healthCheckPlugins(): Promise<Map<string, { healthy: boole
   const results = new Map<string, { healthy: boolean; details?: string }>()
 
   for (const [slug, module] of pluginModules) {
-    const plugin = loadedPlugins.find(p => p.meta.slug === slug)
+    const plugin = loadedPlugins.find((p) => p.meta.slug === slug)
     if (plugin?.status === 'paused') {
       results.set(slug, { healthy: true, details: 'paused' })
       continue
@@ -396,5 +421,5 @@ export function getLoadedPlugins(): LoadedPlugin[] {
 }
 
 export function getPlugin(slug: string): LoadedPlugin | undefined {
-  return loadedPlugins.find(p => p.meta.slug === slug)
+  return loadedPlugins.find((p) => p.meta.slug === slug)
 }

@@ -1,4 +1,4 @@
-import { errorMessage } from '../../utils/errors'
+import { errorMessage } from '../utils/errors'
 import { prisma, PrismaClient } from '@dotcms/db'
 
 /**
@@ -37,31 +37,36 @@ const LOCK_FILE = path.resolve(process.cwd(), '.install.lock')
 
 // ========== 校验 Schema ==========
 
-const setupSchema = z.object({
-  username: z.string()
-    .min(3, '用户名至少 3 个字符')
-    .max(50, '用户名最多 50 个字符')
-    .regex(/^[a-zA-Z0-9_]+$/, '用户名只能包含字母、数字和下划线'),
-  password: z.string()
-    .min(8, '密码至少 8 个字符')
-    .max(128, '密码最多 128 个字符')
-    .regex(/[A-Z]/, '密码需包含至少一个大写字母')
-    .regex(/[a-z]/, '密码需包含至少一个小写字母')
-    .regex(/[0-9]/, '密码需包含至少一个数字')
-    .regex(/[^a-zA-Z0-9]/, '密码需包含至少一个特殊字符'),
-  confirmPassword: z.string(),
-  email: z.string().email('邮箱格式不正确').optional().or(z.literal('')),
-  siteName: z.string()
-    .min(1, '站点名称不能为空')
-    .max(100, '站点名称最多 100 个字符')
-    .transform(v => sanitizeInput(v)),
-  timezone: z.string().default('Asia/Shanghai'),
-  language: z.string().default('zh-CN'),
-  installToken: z.string().optional(),
-}).refine(data => data.password === data.confirmPassword, {
-  message: '两次密码不一致',
-  path: ['confirmPassword'],
-})
+const setupSchema = z
+  .object({
+    username: z
+      .string()
+      .min(3, '用户名至少 3 个字符')
+      .max(50, '用户名最多 50 个字符')
+      .regex(/^[a-zA-Z0-9_]+$/, '用户名只能包含字母、数字和下划线'),
+    password: z
+      .string()
+      .min(8, '密码至少 8 个字符')
+      .max(128, '密码最多 128 个字符')
+      .regex(/[A-Z]/, '密码需包含至少一个大写字母')
+      .regex(/[a-z]/, '密码需包含至少一个小写字母')
+      .regex(/[0-9]/, '密码需包含至少一个数字')
+      .regex(/[^a-zA-Z0-9]/, '密码需包含至少一个特殊字符'),
+    confirmPassword: z.string(),
+    email: z.string().email('邮箱格式不正确').optional().or(z.literal('')),
+    siteName: z
+      .string()
+      .min(1, '站点名称不能为空')
+      .max(100, '站点名称最多 100 个字符')
+      .transform((v) => sanitizeInput(v)),
+    timezone: z.string().default('Asia/Shanghai'),
+    language: z.string().default('zh-CN'),
+    installToken: z.string().optional(),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: '两次密码不一致',
+    path: ['confirmPassword'],
+  })
 
 // ========== 工具函数 ==========
 
@@ -71,11 +76,11 @@ const setupSchema = z.object({
  */
 function sanitizeInput(input: string): string {
   return input
-    .replace(/<[^>]*>/g, '')           // 移除所有 HTML 标签
-    .replace(/javascript\s*:/gi, '')   // 移除 javascript: 协议
-    .replace(/on\w+\s*=/gi, '')        // 移除事件处理器 onerror= 等
+    .replace(/<[^>]*>/g, '') // 移除所有 HTML 标签
+    .replace(/javascript\s*:/gi, '') // 移除 javascript: 协议
+    .replace(/on\w+\s*=/gi, '') // 移除事件处理器 onerror= 等
     .replace(/data\s*:\s*text\/html/gi, '') // 移除 data:text/html
-    .replace(/vbscript\s*:/gi, '')     // 移除 vbscript: 协议
+    .replace(/vbscript\s*:/gi, '') // 移除 vbscript: 协议
     .trim()
 }
 
@@ -90,11 +95,18 @@ function isInstalled(): boolean {
 function writeLockFileAtomic(meta: Record<string, unknown>): boolean {
   try {
     const fd = fs.openSync(LOCK_FILE, 'wx') // O_CREAT | O_EXCL：仅在文件不存在时创建
-    fs.writeSync(fd, JSON.stringify({
-      installedAt: new Date().toISOString(),
-      version: '3.0.0',
-      ...meta,
-    }, null, 2))
+    fs.writeSync(
+      fd,
+      JSON.stringify(
+        {
+          installedAt: new Date().toISOString(),
+          version: '3.0.0',
+          ...meta,
+        },
+        null,
+        2,
+      ),
+    )
     fs.closeSync(fd)
     return true
   } catch (err: unknown) {
@@ -113,8 +125,8 @@ function validateInstallToken(providedToken?: string): { ok: boolean; message?: 
   const requiredToken = process.env.INSTALL_TOKEN
   if (!requiredToken) {
     // 生产环境强制要求 INSTALL_TOKEN，防止抢装攻击
-    if (process.env.NODE_ENV === "production") {
-      return { ok: false, message: "生产环境必须设置 INSTALL_TOKEN 环境变量，请配置后重试" }
+    if (process.env.NODE_ENV === 'production') {
+      return { ok: false, message: '生产环境必须设置 INSTALL_TOKEN 环境变量，请配置后重试' }
     }
     // 未设置 INSTALL_TOKEN → 允许无 Token 安装（开发环境友好）
     return { ok: true }
@@ -144,7 +156,8 @@ function checkEnvironment(): {
   // DATABASE_URL
   if (!process.env.DATABASE_URL) {
     checks.push({
-      name: 'DATABASE_URL', status: 'error',
+      name: 'DATABASE_URL',
+      status: 'error',
       message: '未设置',
       fix: '在 .env 中添加: DATABASE_URL="mysql://user:password@localhost:3306/dotcms?charset=utf8mb4"',
     })
@@ -156,19 +169,22 @@ function checkEnvironment(): {
   const jwtSecret = process.env.JWT_SECRET || ''
   if (!jwtSecret) {
     checks.push({
-      name: 'JWT_SECRET', status: 'error',
+      name: 'JWT_SECRET',
+      status: 'error',
       message: '未设置',
       fix: '生成密钥: openssl rand -base64 48',
     })
   } else if (jwtSecret.length < 32) {
     checks.push({
-      name: 'JWT_SECRET', status: 'error',
+      name: 'JWT_SECRET',
+      status: 'error',
       message: `长度不足（当前 ${jwtSecret.length} 字符，需 ≥32）`,
       fix: '生成密钥: openssl rand -base64 48',
     })
   } else if (/^(change|secret|password|123456|default|test)/i.test(jwtSecret)) {
     checks.push({
-      name: 'JWT_SECRET', status: 'error',
+      name: 'JWT_SECRET',
+      status: 'error',
       message: '不应使用常见弱密码',
       fix: '生成密钥: openssl rand -base64 48',
     })
@@ -180,13 +196,15 @@ function checkEnvironment(): {
   const encKey = process.env.ENCRYPTION_KEY || ''
   if (!encKey) {
     checks.push({
-      name: 'ENCRYPTION_KEY', status: 'error',
+      name: 'ENCRYPTION_KEY',
+      status: 'error',
       message: '未设置',
       fix: '生成密钥: openssl rand -hex 32',
     })
   } else if (encKey.length < 32) {
     checks.push({
-      name: 'ENCRYPTION_KEY', status: 'error',
+      name: 'ENCRYPTION_KEY',
+      status: 'error',
       message: `长度不足（当前 ${encKey.length} 字符，需 ≥32）`,
       fix: '生成密钥: openssl rand -hex 32',
     })
@@ -197,7 +215,8 @@ function checkEnvironment(): {
   // INSTALL_TOKEN（可选，仅提醒）
   if (!process.env.INSTALL_TOKEN) {
     checks.push({
-      name: 'INSTALL_TOKEN', status: 'warning',
+      name: 'INSTALL_TOKEN',
+      status: 'warning',
       message: '未设置，任何人可触发安装（开发环境可忽略，生产环境建议设置）',
       fix: '生成令牌: openssl rand -hex 24',
     })
@@ -208,7 +227,8 @@ function checkEnvironment(): {
   // REDIS_URL（可选）
   if (!process.env.REDIS_URL) {
     checks.push({
-      name: 'REDIS_URL', status: 'warning',
+      name: 'REDIS_URL',
+      status: 'warning',
       message: '未配置，将使用内存缓存和内存限流（仅适用于单实例部署）',
       fix: '添加: REDIS_URL=redis://localhost:6379',
     })
@@ -219,7 +239,8 @@ function checkEnvironment(): {
   // SMTP（可选）
   if (!process.env.SMTP_HOST) {
     checks.push({
-      name: 'SMTP', status: 'warning',
+      name: 'SMTP',
+      status: 'warning',
       message: '未配置，邮件功能将不可用',
       fix: '添加 SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS',
     })
@@ -230,7 +251,8 @@ function checkEnvironment(): {
   // NODE_ENV
   if (process.env.NODE_ENV !== 'production') {
     checks.push({
-      name: 'NODE_ENV', status: 'warning',
+      name: 'NODE_ENV',
+      status: 'warning',
       message: `当前为 ${process.env.NODE_ENV || '未设置'}，生产部署请设置 NODE_ENV=production`,
       fix: '添加: NODE_ENV=production',
     })
@@ -238,7 +260,7 @@ function checkEnvironment(): {
     checks.push({ name: 'NODE_ENV', status: 'pass', message: 'production' })
   }
 
-  const ok = checks.every(c => c.status !== 'error')
+  const ok = checks.every((c) => c.status !== 'error')
   return { ok, checks }
 }
 
@@ -265,26 +287,33 @@ async function testDatabase(): Promise<{
       `SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (${placeholders})`,
       ...coreTables,
     )
-    const existingNames = new Set(existingTables.map(t => t.TABLE_NAME))
-    const missingTables = coreTables.filter(t => !existingNames.has(t))
+    const existingNames = new Set(existingTables.map((t) => t.TABLE_NAME))
+    const missingTables = coreTables.filter((t) => !existingNames.has(t))
 
     if (missingTables.length > 0) {
       return {
-        connected: true, schemaReady: false, latency,
+        connected: true,
+        schemaReady: false,
+        latency,
         message: `数据库已连接，但缺少 ${missingTables.length} 张核心表`,
         missingTables,
       }
     }
 
     return {
-      connected: true, schemaReady: true, latency,
+      connected: true,
+      schemaReady: true,
+      latency,
       message: `数据库连接正常，Schema 就绪 (${latency}ms)`,
     }
   } catch (err: unknown) {
     const msg = errorMessage(err) || String(err)
-    if (msg.includes('ECONNREFUSED')) return { connected: false, schemaReady: false, message: '数据库连接被拒绝，请检查地址和端口' }
-    if (msg.includes('Access denied')) return { connected: false, schemaReady: false, message: '数据库认证失败，请检查用户名和密码' }
-    if (msg.includes('Unknown database')) return { connected: false, schemaReady: false, message: '数据库不存在，请先创建数据库' }
+    if (msg.includes('ECONNREFUSED'))
+      return { connected: false, schemaReady: false, message: '数据库连接被拒绝，请检查地址和端口' }
+    if (msg.includes('Access denied'))
+      return { connected: false, schemaReady: false, message: '数据库认证失败，请检查用户名和密码' }
+    if (msg.includes('Unknown database'))
+      return { connected: false, schemaReady: false, message: '数据库不存在，请先创建数据库' }
     return { connected: false, schemaReady: false, message: `数据库连接失败: ${msg}` }
   }
 }
@@ -340,7 +369,9 @@ export const installRoutes = new Hono()
     if (db.connected) {
       try {
         hasUsers = (await prisma.user.count()) > 0
-      } catch { /* 忽略 */ }
+      } catch {
+        /* 忽略 */
+      }
     }
 
     // 5. 安装 Token 状态
@@ -361,9 +392,7 @@ export const installRoutes = new Hono()
           message: db.message,
           latency: db.latency,
           missingTables: db.missingTables,
-          fix: db.missingTables?.length
-            ? '运行: pnpm db:push  (或 pnpm db:migrate) 以创建缺失的表'
-            : undefined,
+          fix: db.missingTables?.length ? '运行: pnpm db:push  (或 pnpm db:migrate) 以创建缺失的表' : undefined,
         },
       },
     })
@@ -387,13 +416,16 @@ export const installRoutes = new Hono()
     const env = checkEnvironment()
     if (!env.ok) {
       const errorDetails = env.checks
-        .filter(c => c.status === 'error')
-        .map(c => ({ name: c.name, message: c.message, fix: c.fix }))
-      return c.json({
-        code: 400,
-        message: '环境配置不满足安装要求',
-        errors: errorDetails,
-      }, 400)
+        .filter((c) => c.status === 'error')
+        .map((c) => ({ name: c.name, message: c.message, fix: c.fix }))
+      return c.json(
+        {
+          code: 400,
+          message: '环境配置不满足安装要求',
+          errors: errorDetails,
+        },
+        400,
+      )
     }
 
     // 4. 数据库检查
@@ -402,12 +434,15 @@ export const installRoutes = new Hono()
       return c.json({ code: 400, message: db.message }, 400)
     }
     if (!db.schemaReady) {
-      return c.json({
-        code: 400,
-        message: db.message,
-        missingTables: db.missingTables,
-        fix: '请先运行 pnpm db:push 或 pnpm db:migrate 创建数据表',
-      }, 400)
+      return c.json(
+        {
+          code: 400,
+          message: db.message,
+          missingTables: db.missingTables,
+          fix: '请先运行 pnpm db:push 或 pnpm db:migrate 创建数据表',
+        },
+        400,
+      )
     }
 
     // 5. 检查是否已有用户
@@ -416,9 +451,7 @@ export const installRoutes = new Hono()
       throw AppError.conflict('数据库中已存在用户，系统可能已安装')
     }
 
-    const clientIp = c.req.header('x-forwarded-for')
-      || c.req.header('x-real-ip')
-      || 'unknown'
+    const clientIp = c.req.header('x-forwarded-for') || c.req.header('x-real-ip') || 'unknown'
 
     // 6. 事务内执行初始化
     try {
@@ -442,7 +475,8 @@ export const installRoutes = new Hono()
           where: { slug: 'editor' },
           update: {},
           create: {
-            name: '编辑', slug: 'editor',
+            name: '编辑',
+            slug: 'editor',
             permissions: JSON.stringify(['article:*', 'page:*', 'category:*', 'tag:*', 'media:*', 'comment:*']),
           },
         })
@@ -484,7 +518,8 @@ export const installRoutes = new Hono()
         if (!existingHeader) {
           await tx.navigation.create({
             data: {
-              name: '顶部导航', location: 'header',
+              name: '顶部导航',
+              location: 'header',
               items: JSON.stringify([
                 { label: '首页', url: '/' },
                 { label: '文章', url: '/articles' },
@@ -500,7 +535,8 @@ export const installRoutes = new Hono()
         if (!existingFooter) {
           await tx.navigation.create({
             data: {
-              name: '底部导航', location: 'footer',
+              name: '底部导航',
+              location: 'footer',
               items: JSON.stringify([
                 { label: '首页', url: '/' },
                 { label: '隐私政策', url: '/pages/privacy' },
@@ -534,16 +570,22 @@ export const installRoutes = new Hono()
               slug: 'welcome',
               excerpt: '这是您的第一篇文章，编辑或删除后开始创作吧！',
               content: `<h2>欢迎使用 ${body.siteName}</h2><p>这是一套企业级智能建站系统，开始创建您的内容吧。</p>`,
-              status: 1, isTop: true,
+              status: 1,
+              isTop: true,
               categoryId: uncategorized?.id,
-              authorId: admin?.id ?? "",
+              authorId: admin?.id ?? '',
             },
           })
 
           await tx.page.createMany({
             data: [
               { title: '关于我们', slug: 'about', content: '<h2>关于我们</h2><p>在这里填写公司介绍。</p>', status: 1 },
-              { title: '联系我们', slug: 'contact', content: '<h2>联系我们</h2><p>在这里填写联系方式。</p>', status: 1 },
+              {
+                title: '联系我们',
+                slug: 'contact',
+                content: '<h2>联系我们</h2><p>在这里填写联系方式。</p>',
+                status: 1,
+              },
               { title: '隐私政策', slug: 'privacy', content: '<h2>隐私政策</h2>', status: 1 },
               { title: '服务条款', slug: 'terms', content: '<h2>服务条款</h2>', status: 1 },
             ],
@@ -563,13 +605,15 @@ export const installRoutes = new Hono()
       })
 
       // 7. 原子写入安装锁（防竞态）
-      if (!writeLockFileAtomic({
-        username: body.username,
-        siteName: body.siteName,
-        language: body.language,
-        timezone: body.timezone,
-        database: process.env.DATABASE_URL?.replace(/:[^@]+@/, ':***@'), // 脱敏
-      })) {
+      if (
+        !writeLockFileAtomic({
+          username: body.username,
+          siteName: body.siteName,
+          language: body.language,
+          timezone: body.timezone,
+          database: process.env.DATABASE_URL?.replace(/:[^@]+@/, ':***@'), // 脱敏
+        })
+      ) {
         // 竞态检测：其他进程已写入锁文件
         logger.warn('[Install] 竞态检测：锁文件已存在，安装由其他进程完成')
         throw AppError.conflict('系统已被其他请求安装，请刷新检查状态')

@@ -1,4 +1,4 @@
-import { errorMessage } from './utils/errors'
+import { errorMessage } from '../utils/errors'
 /**
  * Redis Pub/Sub — 跨实例消息广播
  *
@@ -18,7 +18,7 @@ type MessageHandler = (data: Record<string, unknown>) => void
 
 const CHANNELS = {
   WS_BROADCAST: 'dotcms:ws:broadcast',
-  WS_USER: 'dotcms:ws:user:',         // + userId
+  WS_USER: 'dotcms:ws:user:', // + userId
   CACHE_INVALIDATE: 'dotcms:cache:invalidate',
 } as const
 
@@ -101,8 +101,7 @@ class RedisPubSub {
     // Redis 广播给其他实例
     if (this.connected && this.pub) {
       try {
-        await (this.pub as { publish(ch: string, msg: string): Promise<number> })
-          .publish(channel, JSON.stringify(msg))
+        await (this.pub as { publish(ch: string, msg: string): Promise<number> }).publish(channel, JSON.stringify(msg))
       } catch (err) {
         logger.error(`[PubSub] 发布失败: ${errorMessage(err)}`)
       }
@@ -146,7 +145,9 @@ class RedisPubSub {
     if (!this.handlers.has(channel) && this.connected && this.sub) {
       try {
         await (this.sub as { unsubscribe(...ch: string[]): Promise<void> }).unsubscribe(channel)
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     }
   }
 
@@ -184,17 +185,29 @@ class RedisPubSub {
    */
   async close(): Promise<void> {
     if (this.pub) {
-      try { await (this.pub as { quit(): Promise<string> }).quit() } catch { /* ignore */ }
+      try {
+        await (this.pub as { quit(): Promise<string> }).quit()
+      } catch {
+        /* ignore */
+      }
     }
     if (this.sub) {
-      try { await (this.sub as { quit(): Promise<string> }).quit() } catch { /* ignore */ }
+      try {
+        await (this.sub as { quit(): Promise<string> }).quit()
+      } catch {
+        /* ignore */
+      }
     }
     this.connected = false
     this.handlers.clear()
   }
 
-  get isConnected() { return this.connected }
-  get currentInstanceId() { return this.instanceId }
+  get isConnected() {
+    return this.connected
+  }
+  get currentInstanceId() {
+    return this.instanceId
+  }
 }
 
 export const pubsub = new RedisPubSub()
