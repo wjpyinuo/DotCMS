@@ -10,24 +10,57 @@ import { loginSchema, registerSchema } from "@dotcms/shared/schemas"
 import { authGuard, getSecret } from "../middleware/auth"
 import { setAuthCookies, clearAuthCookies, getCookie, generateDeviceFingerprint } from "../services/auth-cookies"
 import { strictRateLimiter } from "../middleware/rate-limit"
+import { isAccountLocked, recordFailedAttempt, clearFailedAttempts, isIpLocked, recordIpFailure } from "../services/account-lockout"
 import { getService } from '../../container-setup'
 const authService = getService('authService')
 import { AppError } from "../utils/errors"
 import type { ApiResponse, LoginResponse } from "@dotcms/shared"
 
+/** 从请求中提取客户端 IP */
+function getClientIp(c: Parameters<Parameters<typeof authRoutes.post>[2]>[0]): string {
+  return c.req.header('x-forwarded-for')?.split(',')[0]?.trim()
+    || c.req.header('x-real-ip')
+    || c.req.header('cf-connecting-ip')
+    || 'unknown'
+}
+
 export const authRoutes = new Hono()
   .post("/login", strictRateLimiter(), zValidator("json", loginSchema), async (c) => {
     const input = c.req.valid("json")
-    const fp = generateDeviceFingerprint(c, getSecret())
-    const { user, tokens } = await authService.login(input, fp)
+    const ip = getClientIp(c)
 
-    setAuthCookies(c, tokens.accessToken, tokens.refreshToken)
+    // 检查 IP 级锁定
+    const ipLock = await isIpLocked(ip)
+    if (ipLock.locked) {
+      const minutes = Math.ceil(ipLock.remainingSeconds / 60)
+      throw AppError.tooManyRequests(`IP 请求过于频繁，请 ${minutes} 分钟后再试`)
+    }
 
-    return c.json<ApiResponse<LoginResponse>>({
-      code: 200,
-      message: "登录成功",
-      data: { user },
-    })
+    // 检查账户级锁定
+    const accountLock = await isAccountLocked(input.username)
+    if (accountLock.locked) {
+      const minutes = Math.ceil(accountLock.remainingSeconds / 60)
+      throw AppError.tooManyRequests(`账户已锁定，请 ${minutes} 分钟后再试`)
+    }
+
+    try {
+      const fp = generateDeviceFingerprint(c, getSecret())
+      const { user, tokens } = await authService.login(input, fp)
+      // 登录成功 → 清零失败计数
+      await clearFailedAttempts(input.username)
+      setAuthCookies(c, tokens.accessToken, tokens.refreshToken)
+
+      return c.json<ApiResponse<LoginResponse>>({
+        code: 200,
+        message: "登录成功",
+        data: { user },
+      })
+    } catch (err) {
+      // 登录失败 → 记录失败计数
+      await recordFailedAttempt(input.username)
+      await recordIpFailure(ip)
+      throw err
+    }
   })
 
   .post("/register", strictRateLimiter(), zValidator("json", registerSchema), async (c) => {
