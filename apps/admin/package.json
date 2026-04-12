@@ -37,7 +37,6 @@
     "dompurify": "^3.2.4"
   },
   "devDependencies": {
-    "@dotcms/api": "workspace:*",
     "@unocss/preset-attributify": "^66.6.8",
     "@unocss/preset-icons": "^66.6.8",
     "@unocss/preset-uno": "^66.6.8",
