@@ -11,7 +11,7 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { getOpenApiSpec } from '../services/openapi'
+import { getOpenApiSpec } from '../src/services/openapi'
 
 // ---- Zod Schema 定义（与 OpenAPI spec 对应） ----
 

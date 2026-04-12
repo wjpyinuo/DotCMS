@@ -70,3 +70,18 @@ vi.mock('@prisma/client', () => ({
   PrismaClient: vi.fn(),
   Prisma: {},
 }))
+
+// Mock graphql（未安装的可选依赖）
+vi.mock('graphql', () => ({
+  GraphQLSchema: vi.fn(),
+  GraphQLObjectType: vi.fn(),
+  GraphQLString: vi.fn(),
+  GraphQLInt: vi.fn(),
+  GraphQLFloat: vi.fn(),
+  GraphQLBoolean: vi.fn(),
+  GraphQLList: vi.fn((t: any) => t),
+  GraphQLNonNull: vi.fn((t: any) => t),
+  GraphQLID: vi.fn(),
+  buildSchema: vi.fn(),
+  graphql: vi.fn(),
+}))

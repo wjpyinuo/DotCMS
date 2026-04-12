@@ -6,27 +6,45 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-// ---- Prisma mock (模拟真实数据库行为) ----
-const prismaMock = {
-  article: {
-    create: vi.fn(),
-    findFirst: vi.fn(),
-    findMany: vi.fn(),
-    count: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-  },
-  articleTag: {
-    createMany: vi.fn(),
-    deleteMany: vi.fn(),
-  },
-  $transaction: vi.fn((fn: any) => fn(prismaMock)),
-}
+// Mock 必须在 factory 中定义（vi.mock 会被提升）
+vi.mock('@dotcms/db', () => {
+  const mock = {
+    article: {
+      create: vi.fn(),
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      count: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+    },
+    articleTag: {
+      createMany: vi.fn(),
+      deleteMany: vi.fn(),
+    },
+    $transaction: vi.fn((fn: any) => fn(mock)),
+  }
+  return { prisma: mock }
+})
 
-vi.mock('@dotcms/db', () => ({ prisma: prismaMock }))
+vi.mock('../../src/utils/sanitize', () => ({
+  sanitizeHtml: (s: string) => s,
+  sanitizeText: (s: string) => s,
+}))
+
+vi.mock('../../src/services/search', () => ({
+  indexArticle: vi.fn(),
+  removeArticleFromIndex: vi.fn(),
+}))
+
+vi.mock('../../src/utils/safe-async', () => ({
+  fireAndForget: (fn: any) => { try { fn?.() } catch {} },
+}))
 
 import { articleService } from '../../src/services/domain/article.service'
 import { AppError } from '../../src/utils/errors'
+import { prisma } from '@dotcms/db'
+
+const prismaMock = prisma as any
 
 const mockArticle = {
   id: '01HQX7Y8Z9A0B1C2D3E4F5G6H7',
