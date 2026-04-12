@@ -78,14 +78,15 @@
       <!-- 自定义 HTML -->
       <div
         v-else-if="block.type === 'html'"
-        v-html="block.data.code"
+        :innerHTML="safeHtml(block.data.code)"
         class="my-4"
       />
     </template>
   </div>
 </template>
 
-<script setup lang="ts">
+<script>
+import { useSafeHtml } from '~/composables/useSafeHtml' setup lang="ts">
 import { computed } from 'vue'
 
 const props = defineProps<{ content: string }>()
