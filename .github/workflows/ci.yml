@@ -5,6 +5,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '0 2 * * 1'  # 每周一凌晨 2 点 UTC 跑 mutation testing
+  workflow_dispatch:       # 手动触发
 
 jobs:
   lint-and-typecheck:
@@ -145,6 +148,37 @@ jobs:
           fail_ci_if_error: false
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+
+  mutation-test:
+    runs-on: ubuntu-latest
+    needs: test
+    # 仅 main 分支 nightly 或手动触发（mutation testing 较慢）
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: test
+          MYSQL_DATABASE: test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Run mutation tests
+        run: pnpm --filter @dotcms/api test:mutation
+        env:
+          DATABASE_URL: mysql://root:test@localhost:3306/test
+        timeout-minutes: 30
 
   build:
     runs-on: ubuntu-latest
