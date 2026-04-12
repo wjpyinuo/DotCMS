@@ -203,4 +203,18 @@ function handleLogout() {
   .ant-table { font-size: 13px; }
   .ant-table-cell { padding: 8px 4px !important; }
 }
+
+/* 路由过渡动画 */
+.fade-slide-enter-active,
+.fade-slide-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.fade-slide-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.fade-slide-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
 </style>
