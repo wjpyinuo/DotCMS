@@ -8,7 +8,7 @@
  *   - 索引同步（启动时全量同步 + 运行时增量更新）
  *   - 优雅降级（MeiliSearch 不可用时回退 SQL LIKE）
  */
-import { AppError, errorMessage } from '../utils/errors'
+import { AppError } from '../utils/errors'
 import { logger } from '../utils/logger'
 
 const MEILI_URL = process.env.MEILI_URL || 'http://localhost:7700'
@@ -157,7 +157,7 @@ export async function initSearchIndex(): Promise<void> {
 
     logger.info('[Search] 所有索引配置完成')
   } catch (err: unknown) {
-    logger.error('[Search] 索引初始化失败:', errorMessage(err))
+    logger.error('[Search] 索引初始化失败:', (err as Error).message)
     throw err
   }
 }
@@ -344,7 +344,8 @@ export async function suggest(q: string, limit: number = 8): Promise<string[]> {
       }
     }
     return [...suggestions]
-  } catch {
+  } catch (err) {
+    logger.debug('[Search] suggest 查询失败:', errorMessage(err))
     return []
   }
 }
@@ -514,7 +515,7 @@ export async function fullSyncArticles(): Promise<number> {
     )
     return total
   } catch (err: unknown) {
-    logger.error('[Search] 全量同步失败:', errorMessage(err))
+    logger.error('[Search] 全量同步失败:', (err as Error).message)
     return 0
   }
 }
@@ -556,7 +557,8 @@ export async function isSearchHealthy(): Promise<boolean> {
   try {
     const res = await meiliFetch('/health')
     return (res as Record<string, unknown>).status === 'available'
-  } catch {
+  } catch (err) {
+    logger.debug('[Search] 健康检查失败:', errorMessage(err))
     return false
   }
 }
