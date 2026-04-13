@@ -198,7 +198,7 @@ jobs:
           pattern: 'apps/admin/dist/**/*.{js,css}'
           strip-hash: "\\.(\\w{8})\\."
         continue-on-error: true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist
           path: |
@@ -273,7 +273,7 @@ jobs:
           BASE_URL: http://localhost:3001
           API_URL: http://localhost:3000
       - name: Upload E2E report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: e2e-report
@@ -336,7 +336,7 @@ jobs:
         env:
           LHCI_GITHUB_APP_TOKEN: ${{ secrets.LHCI_GITHUB_APP_TOKEN }}
       - name: Upload Lighthouse results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: lighthouse-results
