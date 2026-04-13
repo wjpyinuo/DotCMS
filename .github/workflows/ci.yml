@@ -193,7 +193,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - name: Check bundle size
-        uses: preactjs/compressed-size-action@v2
+        uses: preactjs/compressed-size-action@v3
         with:
           pattern: 'apps/admin/dist/**/*.{js,css}'
           strip-hash: "\\.(\\w{8})\\."
