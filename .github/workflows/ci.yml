@@ -141,7 +141,7 @@ jobs:
           JWT_SECRET: test-jwt-secret-for-ci-only-32chars!
           ENCRYPTION_KEY: test-encryption-key-for-ci-only-32!
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@v6
         with:
           files: ./apps/api/coverage/lcov.info
           flags: api
