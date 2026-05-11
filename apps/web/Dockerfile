@@ -1,5 +1,5 @@
 # ---- 构建阶段 ----
-FROM node:22-alpine AS builder
+FROM node:26-alpine AS builder
 RUN corepack enable
 WORKDIR /app
 
@@ -17,7 +17,7 @@ RUN pnpm --filter @dotcms/web postinstall
 RUN pnpm --filter @dotcms/web build
 
 # ---- 生产阶段 ----
-FROM node:22-alpine AS production
+FROM node:26-alpine AS production
 RUN corepack enable && addgroup -g 1001 -S web && adduser -S web -u 1001
 
 WORKDIR /app
