@@ -14,7 +14,7 @@ RUN pnpm --filter @dotcms/shared build
 RUN pnpm --filter @dotcms/admin build
 
 # ---- Production Stage ----
-FROM nginx:1.29.8-alpine
+FROM nginx:1.31.1-alpine
 COPY --from=build /app/apps/admin/dist /usr/share/nginx/html
 COPY apps/admin/nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80
